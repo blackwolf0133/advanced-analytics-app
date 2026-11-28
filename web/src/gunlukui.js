@@ -1,5 +1,6 @@
 // Kombine sekmesinin "Gunluk" bolumu: veri hattinin iddaa oranlariyla her sabah dondurdugu banko kombine,
 // 6+ gol ve iki yarida KG listeleri; dunun sonuclari ve 15 gunluk deneme.
+import { liveTag } from './livekupon.js';
 import { read, write } from './store.js';
 import { esc, num } from './ui.js';
 import { VERI } from './today.js';
@@ -24,7 +25,7 @@ const closeTag = (l) => { if (!(l.close > 1)) return ''; const c = l.odd / l.clo
 function comboCard(c, title, cls = 'banko') {
   const st = c.res === 'W' ? '<b class="hit">TUTTU ✓ 🎯</b>' : c.res === 'L' ? '<b class="miss">YATTI ✗ 😞</b>' : c.res === 'V' ? 'iptal' : '';
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">toplam oran ${o2(c.odds)}</span></h2>
-    ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div></div>
+    ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div></div>
       <div class="kpick"><b>${esc(l.label)}</b><div class="muted">oran ${o2(l.odd)} · %${Math.round(l.p * 100)}</div>${closeTag(l)}</div></div>`).join('')}
     <div class="ktot"><span>Tutma olasılığı (tahmin) <b>${pct(c.p)}</b></span><span>${st || `Oran ${o2(c.odds)}`}</span></div>
     ${c.p && c.odds ? `<p class="muted" style="margin:6px 0 0">Uzun vadede 100 TL'nin beklenen dönüşü ≈ <b>${Math.round(c.p * c.odds * 100)} TL</b> (iddaa'nın kâr payı yüzünden 100'ün altında; maç sayısı arttıkça düşer).</p>` : ''}
@@ -33,7 +34,7 @@ function comboCard(c, title, cls = 'banko') {
 const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">📉 oran %${Math.round(-mv * 100)} düştü</span>` : mv != null && mv >= 0.08 ? ` · 📈 oran %${Math.round(mv * 100)} yükseldi` : '');
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
-  const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div></div>
+  const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div></div>
     <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div></div></div>`;
   const exp = top.reduce((s, l) => s + l.p, 0);
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu` : '7 maç'}</span></h2>
@@ -172,4 +173,11 @@ export function dailySection(key, busy) {
   if (key === 'iyu') { const k = read('kb_iyu', 'iu05'); return `<div class="row seg" id="k-iyu">${[['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']].map(([v, l]) => `<button data-iyu="${v}" class="grow ${k === v ? 'primary' : ''}" style="min-height:38px">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
   if (LISTS[key]) return listPart(G, key, today, yest);
   return '';
+}
+
+/** Ekrandaki (bugun + dun) butun kupon ve liste secimleri: canli skor icin. */
+export function screenLegs() {
+  const out = [], { today, yest } = days();
+  for (const G of [loadDaily(), loadDailyB()]) for (const d of [today, yest]) { const x = G?.days?.[d]; if (!x) continue; for (const v of Object.values(x)) if (v?.legs) out.push(...v.legs); }
+  return out;
 }

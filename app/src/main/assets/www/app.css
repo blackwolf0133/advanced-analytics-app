@@ -109,3 +109,5 @@ b.hit{color:#58e08f}
 .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.themes button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;font-size:12.5px}
 .themes .sw{display:flex;gap:3px}.themes .sw i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.15)}
 .themes button.on{outline:2px solid var(--accent);outline-offset:1px}
+.lv:empty{display:none}.lvb{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:1px 7px;border-radius:8px;font-size:12.5px;background:rgba(255,255,255,.07);color:inherit;white-space:nowrap}
+.lvb.lok{background:rgba(88,224,143,.16);color:#7af0a8}.lvb.lno{background:rgba(255,107,107,.15);color:#ff9a9a}.lvb .dot{width:7px;height:7px;border-radius:50%;background:#ff4d4d;animation:blink 1.2s infinite}

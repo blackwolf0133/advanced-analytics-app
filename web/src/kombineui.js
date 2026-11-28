@@ -5,7 +5,8 @@ import * as B from './basket.js';
 import { read, write } from './store.js';
 import { $, esc, pct, num } from './ui.js';
 import { httpGet } from './net.js';
-import { dailySection, dailyBadges, downloadDaily, loadDaily } from './gunlukui.js';
+import { dailySection, dailyBadges, downloadDaily, loadDaily, screenLegs } from './gunlukui.js';
+import { watchLive } from './livekupon.js';
 import { viewPara } from './paraui.js';
 
 const st = { sport: read('kb_sport', 'f'), when: read('kb_when', 'today'), n: read('kb_n', 3), mine: read('kb_mine', false), busy: false, cache: {} };
@@ -95,7 +96,7 @@ export function viewKombine(toast) {
   else if (sec === 'mine') { resolveSaved(); body = (savedCard() || '<div class="card"><h2>Kuponlarım</h2><p class="muted" style="margin:0">Henüz kayıtlı kupon yok. “Model kuponları” bölümünde bir kuponu “Kaydet ve takip et” ile ekleyin; maçlar bittikçe ✓ / ✗ işaretlenir.</p></div>') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Sonuçları güncelle'}</button>`; }
   else body = modelHtml();
   $('#main').innerHTML = secGrid(sec) + body + `<div class="warn" style="margin-top:4px">Olasılıklar oranlardan ve istatistik modelinden hesaplanır; sakatlık, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur; eğlence içindir. Küçük tutarlarla ve kendine bir sınır koyarak oyna.</div>`;
-  bindSec();
+  bindSec(); if (DAILY.has(sec)) watchLive(screenLegs());
   if ($('#k-dd')) $('#k-dd').onclick = () => update(true);
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);
