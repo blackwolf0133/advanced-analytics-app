@@ -91,17 +91,36 @@ public class DailyNotify extends BroadcastReceiver {
         } catch (Exception e) { return null; }
     }
 
+    /** Dunun kupon sonucu ve guncel seri: "TUTTU ✓ (seri 3)" ya da "YATTI ✗". */
+    private static String result(String json, String day) {
+        try {
+            JSONObject root = new JSONObject(json), d = root.getJSONObject("days").optJSONObject(day);
+            JSONObject c = d == null ? null : d.optJSONObject("combo");
+            if (c == null) return null;
+            String r = c.optString("res", "");
+            JSONObject sum = root.optJSONObject("sum"), cs = sum == null ? null : sum.optJSONObject("combo");
+            int streak = cs == null ? 0 : cs.optInt("streak", 0);
+            if ("W".equals(r)) return "TUTTU ✓" + (streak > 1 ? " (seri " + streak + " gün)" : "");
+            if ("L".equals(r)) return "YATTI ✗";
+            if ("V".equals(r)) return "iptal";
+            return "sonuç bekleniyor";
+        } catch (Exception e) { return null; }
+    }
+
     private static void show(Context c) {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US); f.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
         String today = f.format(new java.util.Date());
         String fb = get("f/gunluk.json"), bb = get("b/gunluk.json");
         String a = fb == null ? null : combo(fb, today), b = bb == null ? null : combo(bb, today);
-        if (a == null && b == null) return;
+        String yest = f.format(new java.util.Date(System.currentTimeMillis() - 86400000L));
+        String ya = fb == null ? null : result(fb, yest), yb = bb == null ? null : result(bb, yest);
+        if (a == null && b == null && ya == null && yb == null) return;
         String text = (a != null ? "⚽ " + a : "") + (a != null && b != null ? "\n" : "") + (b != null ? "🏀 " + b : "");
+        if (ya != null || yb != null) text += (text.isEmpty() ? "" : "\n") + "Dün: " + (ya != null ? "⚽ " + ya : "") + (ya != null && yb != null ? " · " : "") + (yb != null ? "🏀 " + yb : "");
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel(CH, "Günlük banko", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(c, 8, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_launcher).setContentTitle("Günlük banko kombinen hazır")
+        Notification n = new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_launcher).setContentTitle(a != null || b != null ? "Günlük banko kombinen hazır" : "Dünün kupon sonuçları")
             .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text + "\nEğlence içindir; oynarken güncel orana bakın."))
             .setContentIntent(open).setAutoCancel(true).build();
         nm.notify(730, n);

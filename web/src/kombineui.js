@@ -7,6 +7,7 @@ import { $, esc, pct, num } from './ui.js';
 import { httpGet } from './net.js';
 import { dailySection, dailyBadges, downloadDaily, loadDaily, screenLegs } from './gunlukui.js';
 import { watchLive } from './livekupon.js';
+import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
 
 const st = { sport: read('kb_sport', 'f'), when: read('kb_when', 'today'), n: read('kb_n', 3), mine: read('kb_mine', false), busy: false, cache: {} };
@@ -66,18 +67,18 @@ function couponCard(c, mode, ctx) {
     ${ctx.lines.map(([bt, label]) => btLine(bt, mode, st.n, label)).join('')}
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
-const SECS = [['banko', '⭐', 'Günlük banko', 'futbol kombine'], ['basket', '🏀', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['g6', '⚽', '6+ gol', '7 maçlık liste'], ['kk2', '🔁', 'İki yarıda KG', '1. ve 2. yarı KG var'], ['u35', '📈', '3,5 Üst', '4+ gol listesi'], ['kgv', '🤝', 'KG Var', 'karşılıklı gol'],
-  ['iykg', '⏱️', 'İlk yarı KG', '1. yarı KG var'], ['iyu', '⚡', 'İlk yarı üst', '0,5 · 1,5 üst'],
-  ['model', '🧮', 'Model kuponları', 'banko · MS · sürpriz'], ['mine', '📌', 'Kuponlarım', 'kaydettiklerin'], ['karne', '📊', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', '💰', 'Para akışı', 'büyük bahisler']];
-const DAILY = new Set(['banko', 'basket', 'g6', 'kk2', 'u35', 'kgv', 'iykg', 'iyu', 'karne']);
+const SECS = [['ozet', '🏠', 'Bugün', 'özet ve canlı skor'], ['banko', '⭐', 'Günlük banko', 'futbol kombine'], ['basket', '🏀', 'Basketbol kuponları', 'banko · orta · sürpriz'],
+  ['gol', '⚽', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['iyms', '🔄', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', '📒', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['karne', '📊', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', '💰', 'Para akışı', 'büyük bahisler'], ['mine', '📌', 'Kuponlarım', 'kaydettiklerin'], ['model', '🧪', 'Model kuponları', 'deneysel']];
+const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'iyms', 'karne']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
+  b.defter = defterBadge();
   b.mine = list.length ? `${list.length} kupon${wait ? ` · ${wait} sürüyor` : ''}` : 'henüz yok';
   return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}"><b>${ic} ${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
 }
 export function viewKombine(toast) {
-  let sec = read('kb_sec', 'banko'); if (!SECS.some((x) => x[0] === sec)) sec = 'banko';
+  let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol' }[sec] || 'ozet';
   const re = () => viewKombine(toast);
   const bindSec = () => { $('#ksec').onclick = (e) => { const b = e.target.closest('[data-sec]'); if (b) { write('kb_sec', b.dataset.sec); re(); window.scrollTo(0, 0); } }; };
   if (sec === 'para') { $('#main').innerHTML = secGrid('para') + '<div id="k-para"></div>'; bindSec(); viewPara(toast, $('#k-para')); return; }
@@ -92,7 +93,8 @@ export function viewKombine(toast) {
     st.busy = false; resolveSaved(); toast(errs.length ? `${errs.join(', ')} verisi alınamadı.` : 'Veriler güncellendi.'); re();
   };
   let body = '';
-  if (DAILY.has(sec)) body = dailySection(sec, st.busy) + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Yenile'}</button>`;
+  if (sec === 'defter') body = viewDefter();
+  else if (DAILY.has(sec)) body = dailySection(sec, st.busy) + (sec === 'ozet' && loadDaily() ? defterMini() : '') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Yenile'}</button>`;
   else if (sec === 'mine') { resolveSaved(); body = (savedCard() || '<div class="card"><h2>Kuponlarım</h2><p class="muted" style="margin:0">Henüz kayıtlı kupon yok. “Model kuponları” bölümünde bir kuponu “Kaydet ve takip et” ile ekleyin; maçlar bittikçe ✓ / ✗ işaretlenir.</p></div>') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Sonuçları güncelle'}</button>`; }
   else body = modelHtml();
   $('#main').innerHTML = secGrid(sec) + body + `<div class="warn" style="margin-top:4px">Olasılıklar oranlardan ve istatistik modelinden hesaplanır; sakatlık, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur; eğlence içindir. Küçük tutarlarla ve kendine bir sınır koyarak oyna.</div>`;
@@ -100,7 +102,8 @@ export function viewKombine(toast) {
   if ($('#k-dd')) $('#k-dd').onclick = () => update(true);
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);
-  if ($('#k-iyu')) $('#k-iyu').onclick = (e) => { const b = e.target.closest('[data-iyu]'); if (b) { write('kb_iyu', b.dataset.iyu); re(); } };
+  if ($('#k-sub')) $('#k-sub').onclick = (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const v = b.dataset.sub; if (v.startsWith('hf')) write('kb_hf', v.slice(2)); else write('kb_gol', v); re(); };
+  if (sec === 'defter') bindDefter(re, toast);
   document.querySelectorAll('.kdel').forEach((x) => { x.onclick = () => { write('kb_saved', saved().filter((c) => c.id !== x.dataset.id)); re(); }; });
   // gunluk veri: ilk acilista ya da 30 dakikadan eskiyse kendiliginden iner
   if (!loadDaily() && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(re, () => {}); }
@@ -114,8 +117,8 @@ function modelHtml() {
   const coupons = Object.fromEntries(modes.map((m) => [m, K.coupon(legs, m, st.n)]));
   st.coupons = coupons;
   const chip = (k, v, cur, attr) => `<button data-${attr}="${k}" class="grow ${cur === k ? 'primary' : ''}" style="min-height:38px;padding:4px 6px">${v}</button>`;
-  return `<h3 style="margin:4px 4px 8px">Model kuponları</h3>
-  <p class="muted" style="margin:0 4px 10px">Bizim istatistik modelimizin kurduğu kuponlar (oran sitesinden bağımsız). Günlük iddaa oranlı kuponlar için üstteki “Günlük banko” ve “Basketbol kuponları”na bakın.</p>
+  return `<h3 style="margin:4px 4px 8px">Model kuponları <span class="tag">deneysel</span></h3>
+  <div class="warn" style="margin:0 0 10px">Bu kuponlar yalnızca bizim istatistik modelimizle kurulur, iddaa oranlarını kullanmaz. 71.000+ maçlık araştırmada oranlar modelden daha isabetli çıktı; bu yüzden asıl kuponlar “Günlük banko” ve “Basketbol kuponları”dır. Bu bölüm karşılaştırma ve merak için duruyor.</div>
   <div class="row seg" id="k-sport">${[['f', '⚽ Futbol'], ['b', '◍ Basketbol'], ['fb', 'Karışık']].map(([k, v]) => chip(k, v, st.sport, 'sp')).join('')}</div>
   <div class="row seg" id="k-when">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['72', '3 gün']].map(([k, v]) => chip(k, v, st.when, 'w')).join('')}</div>
   <div class="row seg" id="k-n"><span class="muted" style="align-self:center;margin-right:4px">Maç sayısı</span>${[2, 3, 4].map((k) => chip(k, k, st.n, 'n')).join('')}</div>

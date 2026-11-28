@@ -28,7 +28,7 @@ try:
         assert "63'" in b0 and "2-0" in b0 and pg.locator(".lv >> nth=0 >> .lvb.lok").count() == 1      # MS 1, 2-0 onde: yesil
         assert "Bitti" in b1 and "3-1" in b1 and "✗" in b1 and pg.locator(".lv >> nth=1 >> .lvb.lno").count() == 1   # 3,5 Alt, 4 gol: kaybetti
         pg.locator(".kcard >> nth=0").screenshot(path="/tmp/live_kupon.png")
-        pg.click('#ksec [data-sec="g6"]'); pg.wait_for_selector(".lvb", timeout=5000); g = pg.locator(".lv >> nth=0").inner_text(); print("6+:", pg.locator(".lv >> nth=0").inner_html(), pg.locator(".lv").count()); assert "2-0" in g and pg.locator(".lv >> nth=0 >> .lvb.lno").count() == 1
+        pg.click('#ksec [data-sec="gol"]'); pg.click('#k-sub [data-sub="g6"]'); pg.wait_for_selector(".lvb", timeout=5000); g = pg.locator(".lv >> nth=0").inner_text(); print("6+:", pg.locator(".lv >> nth=0").inner_html(), pg.locator(".lv").count()); assert "2-0" in g and pg.locator(".lv >> nth=0 >> .lvb.lno").count() == 1
         pg.click('#ksec [data-sec="basket"]'); pg.wait_for_selector(".lvb", timeout=15000); k = pg.locator(".lv >> nth=0").inner_text(); print("basket:", k)
         assert "Q3" in k and "71-60" in k and pg.locator(".lv >> nth=0 >> .lvb.lok").count() == 1          # -4,5 handikap, 11 fark: yesil
         pg.locator(".kcard >> nth=0").screenshot(path="/tmp/live_basket.png")

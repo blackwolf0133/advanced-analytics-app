@@ -6,7 +6,7 @@ export const IDDAA_EVENT = (id) => `https://sportsbookv2.iddaa.com/sportsbook/ev
 
 const MK = {   // tip_alttip -> kisa ad ; secenek adlari sirasiyla
   '1_1': ['ms', ['1', '0', '2']], '2_92': ['cs', ['1 ve 0', '1 ve 2', '0 ve 2']], '2_89': ['kg', ['Var', 'Yok']], '2_4': ['tg', ['0-1 gol', '2-3 gol', '4-5 gol', '6+ gol']],
-  '2_720': ['iykg', ['Var', 'Yok']], '2_821': ['y2kg', ['Var', 'Yok']], '2_866': ['kk2', ['Evet / Evet', 'Evet / Hayır', 'Hayır / Evet', 'Hayır / Hayır']], '2_88': ['iy', ['1', '0', '2']],
+  '2_720': ['iykg', ['Var', 'Yok']], '2_821': ['y2kg', ['Var', 'Yok']], '2_866': ['kk2', ['Evet / Evet', 'Evet / Hayır', 'Hayır / Evet', 'Hayır / Hayır']], '2_88': ['iy', ['1', '0', '2']], '2_90': ['iyms', ['1/1', '1/0', '1/2', '0/1', '0/0', '0/2', '2/1', '2/0', '2/2']],
   '2_101': ['ou', ['Alt', 'Üst']], '2_60': ['iou', ['Alt', 'Üst']], '2_603': ['hou', ['Alt', 'Üst']], '2_604': ['aou', ['Alt', 'Üst']], '2_722': ['hiou', ['Alt', 'Üst']], '2_723': ['aiou', ['Alt', 'Üst']],
 };
 const LINE = new Set(['ou', 'iou', 'hou', 'aou', 'hiou', 'aiou', 'hcp', 'tot', 'h1t', 'h1h', 'qt']);
@@ -112,6 +112,10 @@ export function marketProbs(od, f = 0.443) {
   if (od.iou?.['0.5']) P.IU05m = fair(od.iou['0.5'])[1];
   if (od.iou?.['1.5']) P.IU15m = fair(od.iou['1.5'])[1];
   if (P.xg) { const [lh, la] = P.xg, l1 = (lh + la) * f; P.IYKGd = sc(lh * f) * sc(la * f); P.IU05d = 1 - Math.exp(-l1); P.IU15d = 1 - Math.exp(-l1) * (1 + l1); }
+  // ilk yari / mac sonu (IY/MS): dogrudan pazar + yarilara bolunmus gol beklentisinden (Poisson, iki yari bagimsiz)
+  if (od.iyms?.every((x) => x > 1)) fair(od.iyms).forEach((p, i) => { P[`HF${HF[i]}m`] = p; });
+  if (P.xg) { const d = htft(P.xg[0], P.xg[1], f); HF.forEach((k, i) => { P[`HF${k}d`] = d[i]; }); }
+  for (const k of HF) P[`HF${k}`] = mix(P[`HF${k}m`], P[`HF${k}d`]);
   P.IYKG = mix(P.IYKGm, P.IYKGd); P.IU05 = mix(P.IU05m, P.IU05d); P.IU15 = mix(P.IU15m, P.IU15d);
   if (P['U3.5'] == null && P.U35d != null) P['U3.5'] = P.U35d;
   if (P.KGV == null && P.KGVd != null) P.KGV = P.KGVd;
@@ -178,4 +182,20 @@ export function benzerOf(B, od, min = 200) {
     if (acc) { const n = acc.reduce((s, c) => s + c.n, 0), f = (x) => acc.reduce((s, c) => s + c[x], 0) / n; out.ou = { n, pu, o25: f('o25'), o35: f('o35'), u15: f('u15'), kg: f('kg') }; }
   }
   return out.ms || out.ou ? out : null;
+}
+
+/** IY/MS secenekleri (iddaa sirasiyla): ilk hane ilk yari, ikinci hane mac sonu; 0 = beraberlik. */
+export const HF = ['11', '10', '12', '01', '00', '02', '21', '20', '22'];
+const res3 = (h, a) => (h > a ? '1' : h === a ? '0' : '2');
+export const hfHit = (k, h, a, h1, a1) => res3(h1, a1) + res3(h, a) === k;
+/** Gol beklentisinden IY/MS olasiliklari: ilk yari payi f, iki yari bagimsiz Poisson. */
+export function htft(lh, la, f = 0.443, N = 8) {
+  const po = (l) => { const o = [Math.exp(-l)]; for (let i = 1; i <= N; i++) o.push((o[i - 1] * l) / i); return o; };
+  const H1 = po(lh * f), A1 = po(la * f), H2 = po(lh * (1 - f)), A2 = po(la * (1 - f));
+  // ikinci yari gol farki dagilimi
+  const D2 = new Map(); for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const d = i - j; D2.set(d, (D2.get(d) || 0) + H2[i] * A2[j]); }
+  const out = Object.fromEntries(HF.map((k) => [k, 0]));
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const p1 = H1[i] * A1[j], r1 = res3(i, j);
+    for (const [d, p2] of D2) { const fd = i - j + d; out[r1 + (fd > 0 ? '1' : fd === 0 ? '0' : '2')] += p1 * p2; } }
+  const s = Object.values(out).reduce((a, b) => a + b, 0); return HF.map((k) => out[k] / s);
 }

@@ -20,6 +20,10 @@ export function footState(mk, sc, ht, fin, firstHalfOver) {
   mk = { G6: 'U5.5', IU05: 'IU0.5', IU15: 'IU1.5' }[mk] || mk;
   const end = (ok) => (fin ? (ok ? 'won' : 'lost') : ok ? 'ok' : 'no');
   if (mk === 'KK2') { if (!firstHalfOver || !ht) return fin ? 'lost' : 'no'; if (!(ht[0] > 0 && ht[1] > 0)) return 'lost'; return h - ht[0] > 0 && a - ht[1] > 0 ? 'won' : fin ? 'lost' : 'no'; }
+  if ((m = mk.match(/^HF(\d)(\d)$/))) { const r = (x, y) => (x > y ? '1' : x === y ? '0' : '2');
+    if (!firstHalfOver) return r(h, a) === m[1] ? 'ok' : 'no';
+    if (!ht) return null; if (r(ht[0], ht[1]) !== m[1]) return 'lost';
+    return end(r(h, a) === m[2]); }
   if (mk === '1') return end(h > a); if (mk === 'X') return end(h === a); if (mk === '2') return end(h < a);
   if (mk === '1X') return end(h >= a); if (mk === 'X2') return end(h <= a); if (mk === '12') return end(h !== a);
   if ((m = mk.match(/^U([\d.]+)$/))) return T > +m[1] ? 'won' : end(false);

@@ -1,0 +1,79 @@
+// Kombine -> Oyun defterim: gercekten oynadigin kuponlar (tutar, oran), kar / zarar ve kendi koydugun haftalik limit.
+// Sanal kasa uygulamanin performansini gosterir; defter senin gercek durumunu. Veriler yalnizca telefonda (yedeklemeye dahil).
+import { read, write } from './store.js';
+import { $, esc, num } from './ui.js';
+import { loadDaily, loadDailyB } from './gunlukui.js';
+
+const ist = (ms) => new Date(ms + 3 * 36e5);
+const dayOf = (ms) => ist(ms).toISOString().slice(0, 10);
+const weekStart = (ms = Date.now()) => { const d = ist(ms), wd = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - wd) - 3 * 36e5; };
+const monthStart = (ms = Date.now()) => { const d = ist(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 3 * 36e5; };
+const tl = (x) => `${num(x, Math.abs(x) < 100 && x % 1 ? 1 : 0)} TL`;
+const st = { warn: null };
+export const loadDefter = () => read('defter', { limit: null, list: [] });
+const save = (D) => write('defter', D);
+
+/** Uygulamanin kendi kuponlarina bagli kayitlar sonuc gelince kendiliginden isaretlenir. */
+function autoSettle(D) {
+  let ch = false; const src = { f: loadDaily(), b: loadDailyB() };
+  for (const e of D.list) { if (e.res || !e.ref) continue; const c = src[e.ref.src]?.days?.[e.ref.day]?.[e.ref.tier]; if (c?.res) { e.res = c.res; ch = true; } }
+  if (ch) save(D); return D;
+}
+const ret = (e) => (e.res === 'W' ? e.stake * e.odds : e.res === 'V' ? e.stake : 0);
+function totals(list, from = 0) {
+  const L = list.filter((e) => e.at >= from), done = L.filter((e) => e.res);
+  const staked = L.reduce((a, e) => a + e.stake, 0), back = done.reduce((a, e) => a + ret(e), 0), settledStake = done.reduce((a, e) => a + e.stake, 0);
+  return { n: L.length, staked, back, net: back - settledStake, open: L.filter((e) => !e.res).reduce((a, e) => a + e.stake, 0), won: done.filter((e) => e.res === 'W').length, done: done.length, roi: settledStake ? (back - settledStake) / settledStake : null };
+}
+export function defterBadge() { const D = loadDefter(); if (!D.list.length) return 'kâr / zarar · limit'; const w = totals(D.list, weekStart()); return w.n ? `bu hafta net ${w.net >= 0 ? '+' : ''}${tl(w.net)}` : 'bu hafta kayıt yok'; }
+const limitBar = (D, w) => { if (!D.limit) return ''; const r = w.staked / D.limit, col = r >= 1 ? 'var(--bad, #ff6b6b)' : r >= 0.8 ? '#ffb454' : 'var(--accent)';
+  return `<div class="dlim"><div class="sbar"><i style="width:${Math.min(100, r * 100)}%;background:${col}"></i></div><div class="muted" style="margin-top:4px">Haftalık limit ${tl(D.limit)} · kullanılan ${tl(w.staked)} · ${r >= 1 ? '<b class="miss">limit doldu</b>' : `kalan <b>${tl(D.limit - w.staked)}</b>`}</div></div>`; };
+/** Bugun ozetindeki kucuk kart. */
+export function defterMini() {
+  const D = autoSettle(loadDefter()), w = totals(D.list, weekStart());
+  if (!D.list.length && !D.limit) return `<div class="card"><h2>📒 Oyun defterim</h2><p class="muted" style="margin:0">Gerçekten oynadığın kuponları “Oyun defterim”e kaydet; kâr/zararını ve kendi koyduğun haftalık limiti burada görürsün.</p></div>`;
+  return `<div class="card"><h2>📒 Bu hafta</h2><div class="pa-k"><span>Yatırılan</span><b>${tl(w.staked)}</b></div><div class="pa-k"><span>Net (sonuçlanan)</span><b class="${w.net > 0 ? 'hit' : w.net < 0 ? 'miss' : ''}">${w.net >= 0 ? '+' : ''}${tl(w.net)}</b></div>${w.open ? `<div class="pa-k"><span>Sonuç bekleyen</span><span>${tl(w.open)}</span></div>` : ''}${limitBar(D, w)}</div>`;
+}
+export function viewDefter() {
+  const D = autoSettle(loadDefter()), now = Date.now(), w = totals(D.list, weekStart()), m = totals(D.list, monthStart()), all = totals(D.list);
+  const today = dayOf(now), F = loadDaily()?.days?.[today]?.combo, B = loadDailyB()?.days?.[today]?.combo;
+  const recent = D.list.slice().sort((a, b) => b.at - a.at).slice(0, 40);
+  const lost2 = D.list.filter((e) => e.res).sort((a, b) => b.at - a.at).slice(0, 3), streakL = lost2.length === 3 && lost2.every((e) => e.res === 'L');
+  const row = (k, t) => `<tr><td>${k}</td><td>${tl(t.staked)}</td><td class="${t.net > 0 ? 'hit' : t.net < 0 ? 'miss' : ''}">${t.net >= 0 ? '+' : ''}${tl(t.net)}</td><td>${t.roi == null ? '–' : `${t.roi >= 0 ? '+' : ''}%${Math.round(t.roi * 100)}`}</td><td>${t.won}/${t.done}</td></tr>`;
+  return `<h3 style="margin:4px 4px 8px">📒 Oyun defterim</h3>
+    <div class="card"><h2>Özet</h2><table class="ktab"><tr><th></th><th>Yatırılan</th><th>Net</th><th>Getiri</th><th>Tutan</th></tr>${row('Bu hafta', w)}${row('Bu ay', m)}${row('Toplam', all)}</table>
+      ${limitBar(D, w)}${streakL ? '<p class="miss" style="margin:8px 0 0">Son 3 kupon yattı. Kaybı geri almak için tutarı artırmak en sık yapılan hatadır; bir mola vermek iyi bir fikir olabilir.</p>' : ''}</div>
+    <div class="card"><h2>Kupon ekle</h2>
+      ${F || B ? `<div class="row" style="gap:8px;margin-bottom:8px">${F ? `<button class="grow" id="dq-f">+ Futbol banko (${num(F.odds, 2)})</button>` : ''}${B ? `<button class="grow" id="dq-b">+ Basketbol banko (${num(B.odds, 2)})</button>` : ''}</div>` : ''}
+      <input type="text" id="d-desc" placeholder="Açıklama (ör. Günlük banko)" style="width:100%;margin-bottom:8px" value="${esc(st.draft?.desc || '')}">
+      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" id="d-stake" placeholder="Tutar (TL)" class="grow" value="${st.draft?.stake ?? ''}"><input type="text" inputmode="decimal" id="d-odds" placeholder="Toplam oran" class="grow" value="${st.draft?.odds ?? ''}"></div>
+      ${st.warn ? `<p class="miss" style="margin:8px 0 0">${st.warn}</p>` : ''}
+      <button class="primary" id="d-add" style="width:100%;margin-top:8px">${st.warn ? 'Yine de ekle' : 'Ekle'}</button></div>
+    <div class="card"><h2>Kayıtlar <span class="tag">${D.list.length}</span></h2>
+      ${recent.length ? recent.map((e) => `<div class="drow"><div class="grow"><b>${esc(e.desc || 'Kupon')}</b><div class="muted">${e.d.slice(8)}.${e.d.slice(5, 7)} · ${tl(e.stake)} × ${num(e.odds, 2)}${e.res === 'W' ? ` → <b class="hit">${tl(e.stake * e.odds)}</b>` : ''}${e.ref ? ' · otomatik' : ''}</div></div>
+        <div class="dbtn">${[['W', '✓'], ['L', '✗'], ['', '…']].map(([r, t]) => `<button data-res="${r}" data-id="${e.id}" class="${(e.res || '') === r ? (r === 'W' ? 'on-w' : r === 'L' ? 'on-l' : 'on') : ''}">${t}</button>`).join('')}<button data-del="${e.id}">🗑</button></div></div>`).join('') : '<p class="muted" style="margin:0">Henüz kayıt yok.</p>'}</div>
+    <div class="card"><h2>Haftalık limit</h2><p class="muted" style="margin:0 0 8px">Bir haftada en fazla ne kadar oynayacağını kendin belirle. Limit dolunca uygulama uyarır.</p>
+      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" id="d-lim" class="grow" placeholder="ör. 200" value="${D.limit ?? ''}"><button id="d-lims">Kaydet</button></div></div>
+    <p class="muted" style="margin:0 4px 12px">Kayıtlar yalnızca bu telefonda tutulur ve Ayarlar'daki yedeklemeye dahildir. Uygulamanın kuponlarından eklenenler sonuç gelince kendiliğinden işaretlenir.</p>`;
+}
+const numIn = (v) => { const x = Number(String(v || '').replace(',', '.').replace(/[^\d.]/g, '')); return x > 0 ? x : null; };
+export function bindDefter(re, toast) {
+  const D = loadDefter(), today = dayOf(Date.now());
+  const quick = (src, c) => { st.draft = { desc: src === 'f' ? 'Günlük futbol banko' : 'Basketbol banko', stake: st.draft?.stake ?? '', odds: num(c.odds, 2), ref: { src, day: today, tier: 'combo' } }; st.warn = null; re(); };
+  if ($('#dq-f')) $('#dq-f').onclick = () => quick('f', loadDaily().days[today].combo);
+  if ($('#dq-b')) $('#dq-b').onclick = () => quick('b', loadDailyB().days[today].combo);
+  $('#d-add').onclick = () => {
+    const desc = $('#d-desc').value.trim(), stake = numIn($('#d-stake').value), odds = numIn($('#d-odds').value);
+    st.draft = { ...st.draft, desc, stake: $('#d-stake').value, odds: $('#d-odds').value };
+    if (!stake || !odds || odds < 1) { toast('Tutar ve oranı yaz (oran 1\'den büyük olmalı).'); return; }
+    const w = totals(D.list, weekStart());
+    if (!st.warn && D.limit && w.staked + stake > D.limit) { st.warn = `Bu kupon haftalık limitini aşıyor: bu hafta ${tl(w.staked)} oynadın, limitin ${tl(D.limit)}. Emin değilsen bu hafta burada durmak en iyisi.`; re(); return; }
+    const avg = D.list.length ? D.list.reduce((a, e) => a + e.stake, 0) / D.list.length : null, last = D.list.filter((e) => e.res).sort((a, b) => b.at - a.at)[0];
+    if (!st.warn && avg && last?.res === 'L' && stake > avg * 1.5) { st.warn = `Son kupon yattı ve bu tutar ortalamanın (${tl(avg)}) çok üstünde. Kaybı geri almak için tutarı artırmak riskli; yine de eklemek istiyor musun?`; re(); return; }
+    D.list.push({ id: Date.now().toString(36), at: Date.now(), d: today, desc, stake, odds, res: null, ...(st.draft?.ref ? { ref: st.draft.ref } : {}) });
+    save(D); st.draft = null; st.warn = null; toast('Deftere eklendi.'); re();
+  };
+  document.querySelectorAll('.dbtn [data-res]').forEach((b) => { b.onclick = () => { const e = D.list.find((x) => x.id === b.dataset.id); if (e) { e.res = b.dataset.res || null; if (!e.res) delete e.ref; save(D); re(); } }; });
+  document.querySelectorAll('.dbtn [data-del]').forEach((b) => { b.onclick = () => { save({ ...D, list: D.list.filter((x) => x.id !== b.dataset.del) }); re(); }; });
+  $('#d-lims').onclick = () => { const v = numIn($('#d-lim').value); save({ ...D, limit: v }); toast(v ? `Haftalık limit ${tl(v)}.` : 'Limit kaldırıldı.'); re(); };
+}
