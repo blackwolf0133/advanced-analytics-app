@@ -5,6 +5,7 @@ HERE = pathlib.Path(__file__).parent; WWW = HERE.resolve().parents[1] / "app/src
 G = json.loads((HERE / "fixtures/veri_gun.json").read_text()); now = dt.datetime.now(dt.timezone.utc); up = dt.datetime.fromisoformat(G["updated"].replace("Z", "+00:00"))
 for m in G["matches"]: m["t"] = (now + (dt.datetime.fromisoformat(m["t"].replace("Z", "+00:00")) - up)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 G["updated"] = now.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+for _i, _m in enumerate(G["matches"]): _m["io"] = 5000 + _i   # hepsi iddaa bulteninde (model kuponlari yalnizca iddaa maclarindan)
 _D = json.loads((HERE / "fixtures/veri_gunluk.json").read_text()); _ist = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)
 _ks = sorted(_D["days"]); _D["days"] = {(_ist - dt.timedelta(days=len(_ks) - 1 - i)).strftime("%Y-%m-%d"): _D["days"][k] for i, k in enumerate(_ks)}   # dun / bugun
 _T = _D["days"][max(_D["days"])]

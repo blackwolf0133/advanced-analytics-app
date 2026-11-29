@@ -23,7 +23,7 @@ function inWindow(t) {
 function footLegs() {
   const g = T.load(); if (!g) return { legs: [], ok: false };
   const sel = st.mine ? new Set(read('fg_sel', []) || []) : null, cal = g.kb?.cal || null;
-  const ms = g.matches.filter((m) => m.st === 'pre' && m.pr && m.pr.nh >= 8 && m.pr.na >= 8 && !g.leagues[m.lg]?.nat && inWindow(m.t) && (!sel || !sel.size || sel.has(m.lg)));
+  const ms = g.matches.filter((m) => m.st === 'pre' && m.io && m.pr && m.pr.nh >= 8 && m.pr.na >= 8 && !g.leagues[m.lg]?.nat && inWindow(m.t) && (!sel || !sel.size || sel.has(m.lg)));
   return { legs: ms.flatMap((m) => K.footLegs({ ...m, f: g.leagues[m.lg]?.f }, cal).map((l) => ({ ...l, lgName: g.leagues[m.lg]?.name || m.lg }))), ok: true, cal: !!cal, bt: g.kb?.bt, n: ms.length };
 }
 function modelOf(id) {
@@ -38,7 +38,9 @@ function basketLegs() {
     const db = B.loadLeague(l.id); if (!db) continue; any = true;
     const up = (db.upcoming || []).filter(([utc]) => inWindow(utc)); if (!up.length) continue;
     const M = modelOf(l.id); if (!M) continue;
+    const O = B.loadLines()?.g || {};
     for (const [utc, h, a, neu] of up) {
+      if (!O[`${l.id}|${utc}|${h}`]) continue;   // yalnizca iddaa bulteninde olan maclar
       const p = B.predict(M, h, a, neu); if (!p.known) continue; n++;
       legs.push(...K.basketLegs({ id: `${l.id}|${utc}|${h}`, t: utc, lg: l.id, h, a, pHome: p.pHome }, cal).map((x) => ({ ...x, lgName: l.name })));
     }
@@ -124,7 +126,7 @@ function modelHtml() {
   <div class="row seg" id="k-n"><span class="muted" style="align-self:center;margin-right:4px">Maç sayısı</span>${[2, 3, 4].map((k) => chip(k, k, st.n, 'n')).join('')}</div>
   ${st.sport !== 'b' ? `<label style="display:flex;gap:8px;align-items:center;margin:0 4px 10px"><input type="checkbox" id="k-mine" ${st.mine ? 'checked' : ''}> Futbolda yalnızca Bugün ekranında seçtiğim ligler</label>` : ''}
   ${need ? `<div class="card"><p class="muted">${st.sport === 'f' ? 'Futbol' : 'Basketbol'} verisi yok.</p><button id="k-dl" class="primary" style="width:100%">${st.busy ? 'İndiriliyor…' : 'Verileri indir'}</button></div>` : ''}
-  <p class="muted" style="margin:0 4px 10px">${legs.length ? `${(f.n || 0) + (b.n || 0)} maç tarandı (başlamamış, iki takımın da yeterli maçı olan).` : 'Bu aralıkta uygun maç bulunamadı.'}${(st.sport !== 'b' && f.ok && !f.cal) || (st.sport !== 'f' && b.ok && !b.cal) ? ' Kalibrasyon verisi henüz inmedi; “Verileri güncelle”ye dokunun.' : ''}</p>
+  <p class="muted" style="margin:0 4px 10px">${legs.length ? `${(f.n || 0) + (b.n || 0)} maç tarandı (başlamamış, iddaa'da oynanabilen${st.sport !== 'f' ? ' (basketbolda iddaa barajı olan)' : ''}, iki takımın da yeterli maçı olan).` : 'Bu aralıkta uygun maç bulunamadı.'}${(st.sport !== 'b' && f.ok && !f.cal) || (st.sport !== 'f' && b.ok && !b.cal) ? ' Kalibrasyon verisi henüz inmedi; “Verileri güncelle”ye dokunun.' : ''}</p>
   ${modes.map((m) => couponCard(coupons[m], m, { lines })).join('')}
   <button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Verileri ve sonuçları güncelle'}</button>
   <details class="card"><summary><b>Nasıl kurulur?</b></summary><p class="muted" style="margin:8px 0 0">Olasılıklar istatistik modelinden gelir ve geçmiş testte gerçekte ne sıklıkla tuttuğuna göre düzeltilir (kalibrasyon). Kupon olasılığı seçimlerin çarpımıdır; maçların birbirinden bağımsız olduğu varsayılır. “Adil oran” = 1 ÷ olasılık; bahis sitelerinin oranları kâr payı yüzünden genelde bundan düşüktür.</p></details>`;

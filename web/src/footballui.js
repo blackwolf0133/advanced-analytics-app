@@ -63,8 +63,7 @@ function card(home, away, when, odds, neutral = 0, note = '') {
     <div class="tiles"><div class="tile ${top === 0 ? 'gold' : ''}"><span>Ev sahibi (1)</span><b>${pct(p.p[0], 0)}</b></div><div class="tile ${top === 1 ? 'gold' : ''}"><span>Beraberlik (X)</span><b>${pct(p.p[1], 0)}</b></div><div class="tile ${top === 2 ? 'gold' : ''}"><span>Deplasman (2)</span><b>${pct(p.p[2], 0)}</b></div>
       <div class="tile"><span>Beklenen gol</span><b>${num(p.lambda)} – ${num(p.mu)}</b></div><div class="tile"><span>2,5 üst</span><b>${pct(p.over25, 0)}</b></div><div class="tile"><span>Karşılıklı gol</span><b>${pct(p.btts, 0)}</b></div></div>
     ${bar}
-    <p class="muted" style="margin:6px 0 0">En olası skorlar: ${p.scores.map((s) => `${s.score} (${pct(s.p, 0)})`).join(', ')}
-      <br>Gol modeli ${p.dc.map((x) => pct(x, 0)).join(' / ')} · Elo ${p.elo.map((x) => pct(x, 0)).join(' / ')}
+    <p class="muted" style="margin:6px 0 0">Gol modeli ${p.dc.map((x) => pct(x, 0)).join(' / ')} · Elo ${p.elo.map((x) => pct(x, 0)).join(' / ')}
       ${im ? `<br>Bahis oranları (${odds.map((o) => num(o, 2)).join(' / ')}) şunu söylüyor: ${im.map((x) => pct(x, 0)).join(' / ')}` : ''}${p.known ? '' : '<br>Takımlardan biri için geçmiş veri yok; lig ortalaması kullanıldı.'}</p></div>`;
 }
 function tabWeek() {
@@ -142,7 +141,7 @@ function viewAll() {
   <div class="card"><h2>Lig <span class="tag">${have.length} / ${S.CATALOG.length} lig indirili</span></h2>${divSelect()}
     <button id="fa-dl" class="primary" style="width:100%" ${st.busy ? 'disabled' : ''}>${st.busy ? 'İndiriliyor…' : have.length ? 'Hepsini güncelle' : 'Hepsini indir'}</button>
     <div class="muted" id="fa-prog">${progTxt()}</div>
-    <p class="muted" style="margin:10px 0 0">${at ? 'Son toplu güncelleme: ' + trTime(at) + '. ' : ''}Bütün liglerin sonuçları ve fikstürleri tek dokunuşla iner (birkaç dakika sürebilir, Wi-Fi önerilir). Aşağıda bütün liglerin yaklaşan maçları tek listede gösterilir; tek bir lige girmek için listeden seçin.</p></div>
+    <p class="muted" style="margin:10px 0 0">${at ? 'Son toplu güncelleme: ' + trTime(at) + '. ' : ''}Bütün liglerin sonuçları ve fikstürleri tek dokunuşla iner (birkaç dakika sürebilir, Wi-Fi önerilir). Aşağıda bütün liglerin yaklaşan maçları tek listede gösterilir; tek bir lige girmek için listeden seçin. Bu bölüm istatistik analizidir; iddaa'da oynanabilir maçlar ve açık skor bahisleri için “Günün maçları”na bakın.</p></div>
   ${have.length ? `<div class="row seg" id="fa-w">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['3', '3 gün']].map(([k, v]) => `<button data-w="${k}" class="grow ${A.w === k ? 'primary' : ''}" style="min-height:38px">${v}</button>`).join('')}</div><div id="fa-list"><div class="card muted">Modeller hesaplanıyor…</div></div>` : ''}
   <div class="warn">Olasılıklar geçmiş maç sonuçlarından hesaplanır. Sakatlık, ceza, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur.</div>`;
   bindMode(); bindDiv();

@@ -76,9 +76,10 @@ function totalLine(p, key) {
   const text = `<br>Toplam sayı: iddaa barajı <b>${num(L)}</b> (Alt ${num(oA, 2)} / Üst ${num(oU, 2)}). Model ${num(p.total)} bekliyor → ${side ? `<b class="${cls}">${side}</b> tarafı, model olasılığı ${pct(mp, 0)}${mk != null ? ` · iddaa ${pct(mk, 0)}` : ''}${Math.abs(mp - 0.5) < 0.06 ? ' (fark küçük, güçlü sinyal değil)' : ''}` : 'baraja çok yakın, belirgin taraf yok'}.`;
   return { tile, text };
 }
+const iTag = (key) => { const O = B.loadLines(); if (!O || !key) return ''; return O.g?.[key] ? ' <span class="itag">iddaa</span>' : ' <span class="itag no">iddaa bülteninde değil</span>'; };
 function card(home, away, when, neutral = 0, M = st.model, league = '', key = '') {
   const p = B.predict(M, home, away, neutral), ph = p.pHome, pick = ph >= 0.5 ? home : away, conf = Math.max(ph, 1 - ph), tl = totalLine(p, key);
-  return `<div class="card">${league ? `<p class="lgtag">${esc(league)}</p>` : ''}<h2>${esc(away)} <span class="muted">@</span> ${esc(home)}</h2>
+  return `<div class="card">${league || iTag(key) ? `<p class="lgtag">${esc(league)}${iTag(key)}</p>` : ''}<h2>${esc(away)} <span class="muted">@</span> ${esc(home)}</h2>
     ${when ? `<p class="muted" style="margin:-4px 0 8px">${when} (Türkiye saati)${neutral ? ' · tarafsız saha' : ''}</p>` : neutral ? '<p class="muted" style="margin:-4px 0 8px">Tarafsız saha</p>' : ''}
     <div class="tiles"><div class="tile ${conf >= 0.7 ? 'gold' : ''}"><span>Favori</span><b style="font-size:15px">${esc(pick)} ${pct(conf, 0)}</b></div>
       <div class="tile"><span>Beklenen fark</span><b>${num(Math.abs(p.margin))}</b></div><div class="tile"><span>Beklenen toplam</span><b>${num(p.total)}</b>${tl.tile}</div></div>
@@ -180,13 +181,15 @@ function allGames(ls) {
   for (const l of ls) {
     const db = B.loadLeague(l.id), list = (db.upcoming || []).map(([utc, home, away, neutral]) => ({ t: Date.parse(utc), utc, home, away, neutral, l })).filter((g) => g.t > now - 3 * 3600e3 && g.t <= until);
     if (!list.length) continue; const M = modelOf(l.id, false); if (!M) continue;
-    for (const g of list) { const p = B.predict(M, g.home, g.away, g.neutral).pHome; if (Math.max(p, 1 - p) >= st.min) items.push({ ...g, M }); }
+    const O = B.loadLines()?.g || {}, onlyI = read('bb_iddaa', false);
+    for (const g of list) { if (onlyI && !O[`${l.id}|${g.utc}|${g.home}`]) continue; const p = B.predict(M, g.home, g.away, g.neutral).pHome; if (Math.max(p, 1 - p) >= st.min) items.push({ ...g, M }); }
   }
   items.sort((a, b) => a.t - b.t);
   const shown = items.slice(0, 120);
-  $('#b-body').innerHTML = chipsAll() + (shown.length ? `<p class="muted" style="margin:0 4px 10px">Önümüzdeki 3 günde bu seçime uyan ${items.length} maç${items.length > shown.length ? ` (ilk ${shown.length} tanesi gösteriliyor)` : ''}.</p>` + shown.map((g) => card(g.home, g.away, trTime(g.utc), g.neutral, g.M, g.l.name, `${g.l.id}|${g.utc}|${g.home}`)).join('')
+  $('#b-body').innerHTML = chipsAll() + `<label style="display:flex;gap:8px;align-items:center;margin:0 4px 10px"><input type="checkbox" id="b-iddaa" ${read('bb_iddaa', false) ? 'checked' : ''}> Sadece iddaa'da oynanabilen maçlar</label>` + (shown.length ? `<p class="muted" style="margin:0 4px 10px">Önümüzdeki 3 günde bu seçime uyan ${items.length} maç${items.length > shown.length ? ` (ilk ${shown.length} tanesi gösteriliyor)` : ''}.</p>` + shown.map((g) => card(g.home, g.away, trTime(g.utc), g.neutral, g.M, g.l.name, `${g.l.id}|${g.utc}|${g.home}`)).join('')
     : `<div class="card"><p class="muted">Önümüzdeki 3 günde bu seçime uyan maç yok. Bölgeyi “Hepsi” yapın, eşiği düşürün ya da “Bütün ligleri güncelle”ye dokunun.</p></div>`);
   bindChips(() => allGames(ls));
+  $('#b-iddaa').onchange = (e) => { write('bb_iddaa', e.target.checked); allGames(ls); };
 }
 /* ---------------- canli skorlar ---------------- */
 let liveTimer = null;

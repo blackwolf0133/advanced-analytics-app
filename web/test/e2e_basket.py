@@ -24,9 +24,11 @@ try:
         assert pg.input_value("#b-lg") == "all" and "veri yok" in pg.inner_text("#main"); pg.click("#b-all"); pg.wait_for_selector("#b-tabs", timeout=60000)
         print("bildirim:", pg.inner_text("#toast")[:120]); assert "2 lig indirildi" in pg.inner_text("#toast")
         opts = pg.eval_on_selector_all("#b-lg option", "o => o.map(x => x.textContent)"); print("ligler:", len(opts), opts[:4]); assert len(opts) == 15 and pg.eval_on_selector_all("#b-lg optgroup", "g => g.map(x => x.label)")[:2] == ["Türkiye", "Avrupa"]
-        tags = pg.eval_on_selector_all("#b-body .lgtag", "t => t.map(x => x.textContent)"); print("yaklasan (butun ligler):", len(tags), sorted(set(tags))); assert len(tags) == 11 and set(tags) == {"EuroLeague", "FIBA Şampiyonlar Ligi (BCL)"}
+        tags = pg.eval_on_selector_all("#b-body .lgtag", "t => t.map(x => x.firstChild.textContent.trim())"); print("yaklasan (butun ligler):", len(tags), sorted(set(tags))); assert len(tags) == 11 and set(tags) == {"EuroLeague", "FIBA Şampiyonlar Ligi (BCL)"}
         body = pg.inner_text("#b-body"); assert "baraj 140,5" in body and "ÜST +" in body and "baraj 190,5" in body and "ALT −" in body and "iddaa barajı" in body, body[:900]
         pg.locator("#b-body .card", has_text="baraj 140,5").first.screenshot(path="/tmp/bb_line.png")
+        assert "iddaa bülteninde değil" in pg.inner_text("#b-body") and pg.locator("#b-body .itag:not(.no)").count() == 2
+        pg.check("#b-iddaa"); pg.wait_for_timeout(250); assert pg.locator("#b-body .card .tiles").count() == 2, pg.locator("#b-body .card .tiles").count(); pg.uncheck("#b-iddaa"); pg.wait_for_timeout(250)
         pg.click('#b-tabs [data-t="line"]'); pg.wait_for_timeout(300); lt = pg.inner_text("#b-body"); print("baraj farki:", lt[:400].replace("\n", " | "))
         assert "Baraj farkı" in lt and "140,5" in lt and "190,5" in lt and "Hepsi (%58+)" in lt and "12/20" in lt
         pg.screenshot(path="/tmp/bb_baraj.png"); pg.click('#b-tabs [data-t="games"]')

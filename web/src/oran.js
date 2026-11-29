@@ -18,7 +18,10 @@ export const IDDAA_BASKET = 'https://sportsbookv2.iddaa.com/sportsbook/events?st
 export function parseIddaa(ev, comps = new Map(), map = MK) {
   const od = {}, mb = {};
   for (const m of ev.m || []) {
-    const def = map[`${m.t}_${m.st}`]; if (!def || m.s === 0) continue;
+    const id = `${m.t}_${m.st}`;
+    // skor pazarlari degisken secenekli: Mac Skoru (2_86) ve Ilk Yari Skoru (2_717); "h:a" -> oran
+    if (map === MK && (id === '2_86' || id === '2_717') && m.s !== 0) { const o = Object.fromEntries((m.o || []).filter((x) => x.odd > 1 && /^\d+:\d+$/.test(String(x.n).trim())).map((x) => [String(x.n).trim(), x.odd])); if (Object.keys(o).length) { od[id === '2_86' ? 'skor' : 'iyskor'] = o; mb[id === '2_86' ? 'skor' : 'iyskor'] = m.mbc ?? ev.mbc; } continue; }
+    const def = map[id]; if (!def || m.s === 0) continue;
     const [k, names] = def, by = new Map((m.o || []).map((o) => [String(o.n).trim(), o.odd]));
     const vals = names.map((n) => by.get(n));
     if (vals.some((v) => !(v > 1))) continue;

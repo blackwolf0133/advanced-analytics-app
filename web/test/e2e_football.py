@@ -35,7 +35,7 @@ try:
         pg.select_option("#f-div", "SP1"); pg.click("#f-dl"); pg.wait_for_selector("#f-tabs", timeout=20000)
         assert "1028 maç · 4 sezon" in pg.inner_text("#main"), pg.inner_text("#main")[:200]
         assert pg.locator("#f-body .card").count() == 3; print("hafta:", pg.inner_text("#f-body .card >> nth=0").replace("\n", " | ")[:330]); pg.screenshot(path="/tmp/phone_fb.png")
-        pg.click('[data-t="match"]'); pg.select_option("#f-a", "Takım 7"); assert "En olası skorlar" in pg.inner_text("#f-body")
+        pg.click('[data-t="match"]'); pg.select_option("#f-a", "Takım 7"); assert "En olası skorlar" not in pg.inner_text("#f-body") and "Gol modeli" in pg.inner_text("#f-body")
         pg.click('[data-t="eval"]'); pg.click("#f-ev"); pg.wait_for_selector("#f-body table", timeout=30000); print("karne:", pg.inner_text("#f-body table >> nth=0").replace("\n", " | ").replace("\t", " ")[:260]); pg.screenshot(path="/tmp/phone_fb_eval.png", full_page=False)
         pg.click('[data-t="table"]'); assert pg.locator("#f-body tbody tr").count() == 18
         pg.click('#nav [data-v="basket"]'); pg.click('#nav [data-v="football"]'); assert pg.input_value("#f-div") == "SP1" and pg.locator("#f-tabs").count() == 1

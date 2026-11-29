@@ -5,9 +5,18 @@ HERE = pathlib.Path(__file__).parent; WWW = HERE.resolve().parents[1] / "app/src
 G = json.loads((HERE / "fixtures/veri_gun.json").read_text()); now = dt.datetime.now(dt.timezone.utc); up = dt.datetime.fromisoformat(G["updated"].replace("Z", "+00:00"))
 for m in G["matches"]: m["t"] = (now + (dt.datetime.fromisoformat(m["t"].replace("Z", "+00:00")) - up)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 G["updated"] = now.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+# iddaa: tahminli maclarin hepsi bultende, sonuncusu haric; ilkinde skor bahisleri acik
+_ist = lambda t: (dt.datetime.fromisoformat(t.replace("Z", "+00:00")) + dt.timedelta(hours=3)).date()
+_pr = [m for m in G["matches"] if m.get("pr") and _ist(m["t"]) == (now + dt.timedelta(hours=3)).date() and m["st"] == "pre"]
+_pr = _pr[:1] + [m for m in _pr[1:] if m["lg"] != "uefa.nations"]
+for m in G["matches"]:
+    if m.get("pr") and m is not _pr[-1]: m["io"] = 1000 + G["matches"].index(m); m["mbs"] = 1; m["od"] = {"ms": [2.0, 3.2, 3.6]}
+_pr[0]["od"]["skor"] = {f"{h}:{a}": 7.5 for h in range(6) for a in range(6)}; _pr[0]["od"]["iyskor"] = {f"{h}:{a}": 3.1 for h in range(3) for a in range(3)}
+SKOR_ID = _pr[0]["id"]; NOT_I = _pr[-1]["id"]
 # canli mac: tahmini olan, baslamamis bir mac 50 dakika once baslamis sayilir; ESPN taklidi 1-0 ve 67. dakika dondurur
 live = next(m for m in G["matches"] if m["st"] == "pre" and m["pr"] and m["lg"] == "uefa.nations")
 live["t"] = (now - dt.timedelta(minutes=50)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+live["io"] = 999; live["od"] = {"ms": [2.1, 3.1, 3.5], "skor": dict(_pr[0]["od"]["skor"]), "iyskor": dict(_pr[0]["od"]["iyskor"])}
 ESPN = {"events": [{"id": live["id"], "date": live["t"], "status": {"type": {"name": "STATUS_SECOND_HALF", "state": "in", "shortDetail": "67'"}},
   "competitions": [{"status": {"displayClock": "67'"}, "competitors": [{"homeAway": "home", "team": {"id": "1", "displayName": live["h"]}, "score": "1"}, {"homeAway": "away", "team": {"id": "2", "displayName": live["a"]}, "score": "0"}],
   "details": [{"scoringPlay": True, "team": {"id": "1"}, "clock": {"displayValue": "23'"}}]}]}]}
@@ -25,10 +34,18 @@ try:
         pg.click("#fg-lgh"); n_lg = pg.locator("#fg-ch input").count(); pg.click('#fg-ch [data-a="none"]'); assert pg.locator("#fg-list .fm").count() == 0
         pg.check('#fg-ch input[data-l="%s"]' % live["lg"]); cards = pg.locator("#fg-list .fm").count(); print("lig sayisi:", n_lg, "| yalniz Uluslar Ligi:", cards, "mac"); assert cards >= 1
         pg.click('#fg-ch [data-a="all"]'); total = pg.locator("#fg-list .fm").count(); print("hepsi:", total); assert total > cards
-        assert "tahmin yok" not in pg.inner_text("#fg-list") and pg.locator("#fg-list .fm .tiles").count() == total and "gizlendi" in pg.inner_text("#fg-body")
+        body = pg.inner_text("#fg-body"); assert "iddaa bülteninde olmayan" in body, body[:600]
+        c0 = pg.locator(f'.fm[data-id="{SKOR_ID}"]')
+        if c0.count(): t0 = c0.inner_text(); print("skorlu kart:", t0[:300].replace("\n", " | ")); assert "Maç skoru tahmini" in t0 and "iddaa 7,50" in t0 and "İY skor tahmini" in t0
+        assert pg.locator(f'.fm[data-id="{NOT_I}"]').count() == 0
+        others = [x for x in pg.locator("#fg-list .fm").all_inner_texts() if "Maç skoru tahmini" not in x]
+        assert others and all("skor bahsi henüz açılmadı" in x for x in others), others[:1]
+        pg.uncheck("#fg-iddaa"); pg.wait_for_timeout(200); n_all2 = pg.locator("#fg-list .fm").count(); assert pg.locator(f'.fm[data-id="{NOT_I}"]').count() <= 1
+        assert "iddaa'da yok" in pg.inner_text("#fg-list") or n_all2 >= 1; pg.check("#fg-iddaa"); pg.wait_for_timeout(200)
+        assert "tahmin yok" not in pg.inner_text("#fg-list") and pg.locator("#fg-list .fm .tiles").count() == pg.locator("#fg-list .fm").count() and "gizlendi" in pg.inner_text("#fg-body")
         pg.click("#fg-lgh"); pg.click('[data-s="conf"]'); confs = pg.eval_on_selector_all("#fg-list .fm .tile.gold b", "b => b.map(x => parseInt(x.textContent.replace(/[^0-9]/g, '')))"); assert confs == sorted(confs, reverse=True) and len(confs) > 5
         pg.click('[data-s="time"]'); c = pg.locator('#fg-list .fm[data-id="%s"]' % live["id"]); t = c.inner_text(); print("kart:", t.replace("\n", " | ")[:260])
-        assert "İY skor tahmini" in t and "Maç sonucu skor tahmini" in t and "İkinci yarı sonucu" in t and "YZ ortak analiz" in t
+        assert "İY skor tahmini" in t and "Maç skoru tahmini" in t and "İkinci yarı sonucu" in t and "YZ ortak analiz" in t
         for _ in range(30):
             if "67" in c.locator(".lb").inner_text(): break
             time.sleep(0.5)

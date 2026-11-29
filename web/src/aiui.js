@@ -2,7 +2,7 @@
 import { PROVIDERS, DEFAULT_ON, matchBrief, debate } from './aicore.js';
 import { read, write } from './store.js';
 import { httpPost } from './net.js';
-import { $, esc, pct } from './ui.js';
+import { $, esc, pct, num } from './ui.js';
 
 export const cfg = () => { const c = read('ai_cfg', null); return { on: c?.on || DEFAULT_ON, keys: c?.keys || {} }; };
 export const active = () => { const c = cfg(); return PROVIDERS.filter((p) => c.on.includes(p.id) && (!p.key || c.keys[p.id])); };
@@ -26,13 +26,16 @@ export async function run(m, leagueName, whenTxt, onStep = () => {}) {
 const L = ['1', 'X', '2'], oc = (s) => { const [x, y] = s.split('-').map(Number); return x > y ? 0 : x === y ? 1 : 2; };
 const mark = (score, real) => { if (!score || !real) return ''; const hit = score === `${real[0]}-${real[1]}`; return hit ? '<em class="ok">✓ tuttu 🎯</em>' : `<em class="no">✗ (${real[0]}-${real[1]})</em>`; };
 const pv = (a) => `1 ${Math.round(a.p1)}% · X ${Math.round(a.px)}% · 2 ${Math.round(a.p2)}%`;
+/** iddaa skor bulteninde "1-0" seklindeki skorun orani (yoksa null). */
+const iOdd = (o, sc) => (o && sc ? o[String(sc).replace(/\s/g, '').replace('-', ':')] || null : null);
 export function render(m, res) {
   const c = res.cons, ok = res.agents.filter((a) => a.final), model = m.pr ? m.pr.p.indexOf(Math.max(...m.pr.p)) : null;
   const done = m.st === 'post' && m.r, y = done ? (m.r[0] > m.r[1] ? 0 : m.r[0] === m.r[1] ? 1 : 2) : null;
   return `<div class="aicard"><h3>🤖 YZ ortak analiz · ${ok.length} yapay zekâ, ${res.rounds} tur</h3>
     <div class="tiles">${c.p.map((x, i) => `<div class="tile ${i === c.pick ? 'gold' : ''}"><span>${L[i]}</span><b>${pct(x, 0)}</b></div>`).join('')}</div>
-    ${c.iy ? `<div class="sline"><span>İY skor tahmini <small>(${c.iy.votes}/${c.iy.of} oy)</small></span><b>${c.iy.score}</b>${mark(c.iy.score, m.r1)}</div>` : ''}
-    ${c.ms ? `<div class="sline"><span>Maç sonucu skor tahmini <small>(${c.ms.votes}/${c.ms.of} oy)</small></span><b>${c.ms.score}</b>${mark(c.ms.score, done ? m.r : null)}</div>` : ''}
+    ${c.iy && iOdd(m.od?.iyskor, c.iy.score) ? `<div class="sline"><span>İY skor tahmini <small>(${c.iy.votes}/${c.iy.of} oy · iddaa ${num(iOdd(m.od.iyskor, c.iy.score), 2)})</small></span><b>${c.iy.score}</b>${mark(c.iy.score, m.r1)}</div>` : ''}
+    ${c.ms && iOdd(m.od?.skor, c.ms.score) ? `<div class="sline"><span>Maç sonucu skor tahmini <small>(${c.ms.votes}/${c.ms.of} oy · iddaa ${num(iOdd(m.od.skor, c.ms.score), 2)})</small></span><b>${c.ms.score}</b>${mark(c.ms.score, done ? m.r : null)}</div>` : ''}
+    ${(c.iy || c.ms) && !iOdd(m.od?.skor, c.ms?.score) && !iOdd(m.od?.iyskor, c.iy?.score) ? '<p class="muted" style="margin:4px 0 0;font-size:12.5px">Skor önerisi verilmedi: iddaa\'da bu maçın skor bahsi açık değil ya da tahmin edilen skor bültende yok.</p>' : ''}
     <p class="fpred muted">${c.n} yapay zekânın ${c.agree} tanesi aynı sonucu (${L[c.pick]}) seçti${c.ust25 != null ? ` · 2,5 üst %${Math.round(c.ust25)}` : ''}${c.kg != null ? ` · karşılıklı gol %${Math.round(c.kg)}` : ''}${model == null ? '' : model === c.pick ? ' · istatistik modeliyle aynı sonuç' : ` · istatistik modeli farklı düşünüyor (${L[model]})`}
       ${done ? `<br><b class="${c.pick === y ? 'ok' : 'no'}">Ortak karar ${c.pick === y ? 'tuttu ✓' : 'tutmadı ✗ 😞'}</b>` : ''}</p>
     ${res.agents.map((a) => `<div class="aiag"><b>Analist ${a.letter} · ${esc(a.prov.name)}</b> <span class="muted">(${esc(a.prov.host)})</span><br>
