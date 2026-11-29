@@ -1,10 +1,13 @@
+// birlesik pazarlar: MS+A/U, MS+KG, A/U+KG kodlari ve cizgileri
 import fs from 'fs';
 const H = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' };
-const r = await (await fetch('https://statisticsv2.iddaa.com/statistics/eventsummary/1/3336919', { headers: H })).json();
-const d = r.data, lm = d.lastEventModel;
-console.log('KEYS', Object.keys(d), Object.keys(lm));
-console.log('HOME0', JSON.stringify(lm.homeOverAll?.[0]));
-console.log('HOME1', JSON.stringify(lm.homeOverAll?.[1]));
-for (const k of Object.keys(d)) if (k !== 'lastEventModel') console.log('D.' + k, JSON.stringify(d[k]).slice(0, 600));
-for (const u of ['https://statisticsv2.iddaa.com/statistics/matchinfo/1/3336919', 'https://statisticsv2.iddaa.com/statistics/eventdetail/1/3336919', 'https://statisticsv2.iddaa.com/statistics/event/1/3336919', 'https://statisticsv2.iddaa.com/statistics/scoreboard/1/3336919']) { try { const x = await fetch(u, { headers: H }); console.log('U', x.status, u, (await x.text()).slice(0, 400)); } catch (e) { console.log('U err', u); } }
-fs.mkdirSync('probe-out', { recursive: true }); fs.writeFileSync('probe-out/summary.json', JSON.stringify(r).slice(0, 200000));
+const j = await (await fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: H })).json();
+const evs = (j.data?.events || []).filter((e) => e.d * 1000 > Date.now() + 3600e3).slice(0, 6); const out = [];
+for (const e of evs) {
+  const d = await (await fetch(`https://sportsbookv2.iddaa.com/sportsbook/event/${e.i}`, { headers: H })).json();
+  const ms = (d.data?.m || []).find((m) => m.t === 1 && m.st === 1), ou = (d.data?.m || []).filter((m) => m.t === 2 && m.st === 101 || (m.o || []).some((o) => /^(Alt|Üst)$/.test(o.n)));
+  out.push(`== ${e.hn}-${e.an} MS ${(ms?.o || []).map((o) => o.odd).join('/')}`);
+  for (const m of d.data?.m || []) { if (!(m.o || []).some((o) => / ve /.test(o.n))) continue; const { o, ...rest } = m; out.push(`${m.t}_${m.st} ${JSON.stringify(rest).slice(0, 160)} :: ${o.map((x) => x.n + '@' + x.odd).join(', ')}`); }
+  for (const m of d.data?.m || []) { if (!(m.o || []).some((o) => o.n === 'Üst')) continue; const { o, ...rest } = m; out.push(`  AU ${m.t}_${m.st} ${JSON.stringify(rest).slice(0, 120)} :: ${o.map((x) => x.n + '@' + x.odd).join(', ')}`); }
+}
+console.log(out.join('\n')); fs.mkdirSync('probe-out', { recursive: true }); fs.writeFileSync('probe-out/birlesik.txt', out.join('\n'));
