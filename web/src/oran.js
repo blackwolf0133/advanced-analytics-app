@@ -121,9 +121,9 @@ export function marketProbs(od, f = 0.443) {
   if (P.xg) { const d = htft(P.xg[0], P.xg[1], f); HF.forEach((k, i) => { P[`HF${k}d`] = d[i]; }); }
   for (const k of HF) P[`HF${k}`] = mix(P[`HF${k}m`], P[`HF${k}d`]);
   // birlesik pazarlar: MS + 2,5/3,5 Alt-Ust (2_7), MS + KG (2_698), 2,5 Alt-Ust + KG (2_700)
-  for (const L of ['2.5', '3.5']) { const v = od.msou?.[L]; if (v?.every((x) => x > 1)) { const g = fair(v); ['1', '0', '2'].forEach((r, i) => { P[`C${r}U${L}m`] = g[3 + i]; }); } }
-  if (od.mskg?.every((x) => x > 1)) { const g = fair(od.mskg); ['1', '0', '2'].forEach((r, i) => { P[`C${r}KGm`] = g[2 * i]; }); }
-  if (od.oukg?.['2.5']?.every((x) => x > 1)) P['CUKG2.5m'] = fair(od.oukg['2.5'])[1];
+  for (const L of ['2.5', '3.5']) { const v = od.msou?.[L]; if (v?.every((x) => x > 1)) { const g = fair(v); ['1', '0', '2'].forEach((r, i) => { P[`C${r}A${L}m`] = g[i]; P[`C${r}U${L}m`] = g[3 + i]; }); } }
+  if (od.mskg?.every((x) => x > 1)) { const g = fair(od.mskg); ['1', '0', '2'].forEach((r, i) => { P[`C${r}KGm`] = g[2 * i]; P[`C${r}KYm`] = g[2 * i + 1]; }); }
+  if (od.oukg?.['2.5']?.every((x) => x > 1)) { const g = fair(od.oukg['2.5']); P['CAKG2.5m'] = g[0]; P['CUKG2.5m'] = g[1]; P['CAKY2.5m'] = g[2]; P['CUKY2.5m'] = g[3]; }
   if (P.xg) { const J = joint(P.xg[0], P.xg[1]); for (const k of CMB) P[k + 'd'] = J[k]; }
   for (const k of CMB) P[k] = mix(P[k + 'm'], P[k + 'd']);
   P.IYKG = mix(P.IYKGm, P.IYKGd); P.IU05 = mix(P.IU05m, P.IU05d); P.IU15 = mix(P.IU15m, P.IU15d);
@@ -211,23 +211,29 @@ export function htft(lh, la, f = 0.443, N = 8) {
 }
 
 /* ---------------- birlesik pazarlar ---------------- */
-/** C1U2.5 = MS 1 ve 2,5 Ust; C0KG = Beraberlik ve KG Var; CUKG2.5 = 2,5 Ust ve KG Var. */
-export const CMB = ['C1U2.5', 'C0U2.5', 'C2U2.5', 'C1U3.5', 'C0U3.5', 'C2U3.5', 'C1KG', 'C0KG', 'C2KG', 'CUKG2.5'];
+/**
+ * C1U2.5 = MS 1 ve 2,5 Ust, C0A3.5 = MS X ve 3,5 Alt, C2KY = MS 2 ve KG Yok, CAKG2.5 = 2,5 Alt ve KG Var, CUKY2.5 = 2,5 Ust ve KG Yok.
+ * iddaa: MS ve Alt/Ust (2_7, baremli: 1A 0A 2A 1U 0U 2U), MS ve KG (2_698: 1V 1Y 0V 0Y 2V 2Y), Alt/Ust ve KG (2_700: AV UV AY UY).
+ */
+const SIDES = ['1', '0', '2'];
+export const CMB = [...['2.5', '3.5'].flatMap((L) => SIDES.flatMap((r) => [`C${r}U${L}`, `C${r}A${L}`])), ...SIDES.flatMap((r) => [`C${r}KG`, `C${r}KY`]), 'CUKG2.5', 'CAKG2.5', 'CUKY2.5', 'CAKY2.5'];
 const RN = { 1: 'MS 1', 0: 'MS X', 2: 'MS 2' }, LN = (L) => L.replace('.', ',');
-export function cmbLabel(k) { let m;
-  if ((m = k.match(/^C([102])U([\d.]+)$/))) return `${RN[m[1]]} ve ${LN(m[2])} Üst`;
-  if ((m = k.match(/^C([102])KG$/))) return `${RN[m[1]]} ve KG Var`;
-  if (k === 'CUKG2.5') return '2,5 Üst ve KG Var'; return k; }
-export function cmbHit(k, h, a) { let m; const r = h > a ? '1' : h === a ? '0' : '2';
-  if ((m = k.match(/^C([102])U([\d.]+)$/))) return r === m[1] && h + a > +m[2];
-  if ((m = k.match(/^C([102])KG$/))) return r === m[1] && h > 0 && a > 0;
-  if (k === 'CUKG2.5') return h + a > 2.5 && h > 0 && a > 0; return null; }
-/** iddaa orani ve MBS anahtari. */
-export function cmbOdd(k, od) { let m;
-  if ((m = k.match(/^C([102])U([\d.]+)$/))) return od.msou?.[m[2]]?.[3 + '102'.indexOf(m[1])] ?? null;
-  if ((m = k.match(/^C([102])KG$/))) return od.mskg?.[2 * '102'.indexOf(m[1])] ?? null;
-  if (k === 'CUKG2.5') return od.oukg?.['2.5']?.[1] ?? null; return null; }
-export const cmbMbKey = (k) => { const m = k.match(/^C[102]U([\d.]+)$/); return m ? `msou${m[1]}` : k === 'CUKG2.5' ? 'oukg2.5' : 'mskg'; };
+const parse = (k) => { let m;
+  if ((m = k.match(/^C([102])([UA])([\d.]+)$/))) return { t: 'msou', r: m[1], ou: m[2], L: m[3] };
+  if ((m = k.match(/^C([102])K([GY])$/))) return { t: 'mskg', r: m[1], kg: m[2] };
+  if ((m = k.match(/^C([UA])K([GY])([\d.]+)$/))) return { t: 'oukg', ou: m[1], kg: m[2], L: m[3] };
+  return null; };
+export function cmbLabel(k) { const q = parse(k); if (!q) return k; const ou = (x, L) => `${LN(L)} ${x === 'U' ? 'Üst' : 'Alt'}`, kg = (x) => `KG ${x === 'G' ? 'Var' : 'Yok'}`;
+  return q.t === 'msou' ? `${RN[q.r]} ve ${ou(q.ou, q.L)}` : q.t === 'mskg' ? `${RN[q.r]} ve ${kg(q.kg)}` : `${ou(q.ou, q.L)} ve ${kg(q.kg)}`; }
+export function cmbHit(k, h, a) { const q = parse(k); if (!q) return null; const r = h > a ? '1' : h === a ? '0' : '2', T = h + a, both = h > 0 && a > 0;
+  const ouOk = (x, L) => (x === 'U' ? T > +L : T < +L), kgOk = (x) => (x === 'G' ? both : !both);
+  return q.t === 'msou' ? r === q.r && ouOk(q.ou, q.L) : q.t === 'mskg' ? r === q.r && kgOk(q.kg) : ouOk(q.ou, q.L) && kgOk(q.kg); }
+/** iddaa orani. */
+export function cmbOdd(k, od) { const q = parse(k); if (!q) return null; const i = SIDES.indexOf(q.r);
+  if (q.t === 'msou') return od.msou?.[q.L]?.[(q.ou === 'U' ? 3 : 0) + i] ?? null;
+  if (q.t === 'mskg') return od.mskg?.[2 * i + (q.kg === 'G' ? 0 : 1)] ?? null;
+  return od.oukg?.[q.L]?.[{ AG: 0, UG: 1, AY: 2, UY: 3 }[q.ou + q.kg]] ?? null; }
+export const cmbMbKey = (k) => { const q = parse(k); return !q ? k : q.t === 'msou' ? `msou${q.L}` : q.t === 'oukg' ? `oukg${q.L}` : 'mskg'; };
 /** Gol beklentisinden (bagimsiz Poisson) birlesik olasiliklar. */
 export function joint(lh, la, N = 10) {
   const po = (l) => { const o = [Math.exp(-l)]; for (let i = 1; i <= N; i++) o.push((o[i - 1] * l) / i); return o; };

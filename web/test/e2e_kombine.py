@@ -15,6 +15,9 @@ _cl = lambda l, mk, lab, o, p, i: {**l, "mk": mk, "label": lab, "odd": o, "p": p
 _g = _T["g6"]["legs"]
 for _k, _mk, _lab in (("msu25", "C1U2.5", "MS 1 ve 2,5 Üst"), ("msu35", "C1U3.5", "MS 1 ve 3,5 Üst"), ("mskg", "C0KG", "MS X ve KG Var"), ("ukg", "CUKG2.5", "2,5 Üst ve KG Var")):
     _T[_k] = {"built": _T["g6"]["built"], "legs": [_cl(l, _mk, _lab, 2.2 + i / 10, 0.5 - i * 0.02, i) for i, l in enumerate(_g)]}
+for _k, _mk, _lab in (("msx", "C0A2.5", "MS X ve 2,5 Alt"), ("aky", "CAKY2.5", "2,5 Alt ve KG Yok")):
+    _T[_k] = {"built": _T["g6"]["built"], "legs": [_cl(l, _mk, _lab, 3.4 + i / 10, 0.3 - i * 0.01, i) for i, l in enumerate(_g)]}
+_T["cmbC"] = {"built": _T["g6"]["built"], "odds": 3.3, "p": 0.33, "legs": [_cl(_g[4], "C1A3.5", "MS 1 ve 3,5 Alt", 1.8, 0.58, 4), _cl(_g[5], "CAKY2.5", "2,5 Alt ve KG Yok", 1.85, 0.57, 5)]}
 _T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
 _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
 D = json.dumps(_D)
@@ -45,11 +48,14 @@ try:
         pg.click('#k-sub [data-sub="iu15"]'); pg.wait_for_timeout(150); assert "İlk yarı 1,5 Üst ·" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="kgv"]'); pg.wait_for_timeout(150); pg.click('#k-sub [data-sub="u35"]'); pg.wait_for_timeout(150)
         sec("msgol"); txt = pg.inner_text("#main"); print("MSGOL:", txt[:700])
-        assert "MS + Üst kuponu" in txt and "MS + KG / Üst + KG kuponu" in txt and "MS 1 ve 2,5 Üst" in txt and pg.locator("#k-sub button").count() == 4
+        assert "MS + Üst kuponu" in txt and "MS + KG / Üst + KG kuponu" in txt and "Karışık kupon" in txt and "MS 1 ve 3,5 Alt" in txt and "MS 1 ve 2,5 Üst" in txt and pg.locator("#k-sub button").count() == 9
         assert "MS ve 2,5 Üst ·" in txt; pg.click('#k-sub [data-sub="mskg"]'); pg.wait_for_timeout(150); assert "MS X ve KG Var" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="ukg"]'); pg.wait_for_timeout(150); assert "2,5 Üst ve KG Var ·" in pg.inner_text("#main")
+        pg.click('#k-sub [data-sub="msx"]'); pg.wait_for_timeout(150); t = pg.inner_text("#main"); assert "MS X ve Alt ·" in t and "0-0 ya da 1-1" in t
+        pg.click('#k-sub [data-sub="akg"]'); pg.wait_for_timeout(150); assert "yalnızca 1-1" in pg.inner_text("#main")
+        pg.click('#k-sub [data-sub="aky"]'); pg.wait_for_timeout(150); assert "2,5 Alt ve KG Yok ·" in pg.inner_text("#main")
         pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
-        assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]')
+        assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
         sec("iyms"); txt = pg.inner_text("#main"); print("IYMS:", txt[:800])
         assert pg.locator("#k-sub button").count() == 9 and pg.locator(".kcard.iyms").first.locator(".kleg").count() == 2 and len(set(pg.locator(".kcard.iyms").first.locator(".kleg b").all_inner_texts())) >= 3 and "En olası İY/MS ikilisi" in txt and "İY/MS 1/1 ·" in txt and "0 = beraberlik" in txt
         pg.screenshot(path="/tmp/kombine_iyms.png", full_page=True)

@@ -119,10 +119,15 @@ LISTS.msu25 = ['MS ve 2,5 Üst', 'cmb', 'Maçı kazanan taraf ve maçta en az 3 
 LISTS.msu35 = ['MS ve 3,5 Üst', 'cmb', 'Maçı kazanan taraf ve maçta en az 4 gol. Güçlü favorilerin gollü maçlarında çıkar; olasılıklar 2,5\'e göre belirgin düşüktür, oranlar yüksektir.'];
 LISTS.mskg = ['MS ve KG Var', 'cmb', 'Maç sonucu ve iki takımın da gol atması. Her maç için 1, X ya da 2\'den en olası olanı seçilir; dengeli maçlarda “X ve KG Var” (1-1, 2-2) öne çıkabilir.'];
 LISTS.ukg = ['2,5 Üst ve KG Var', 'cmb', 'Maçta en az 3 gol ve iki takımın da gol atması (2-1, 1-2, 2-2, 3-1 …). Taraf seçmez; gollü, karşılıklı oynanan maçlar.'];
-export const CMBL = [['msu25', 'MS & 2,5 Üst'], ['msu35', 'MS & 3,5 Üst'], ['mskg', 'MS & KG Var'], ['ukg', '2,5 Üst & KG Var']];
+LISTS.msa25 = ['MS ve 2,5 Alt', 'cmb', 'Kazanan taraf ve en fazla 2 gol: 1-0, 2-0 (ya da 0-1, 0-2). Favorinin az gollü kazandığı maçlar; her maç için daha olası taraf seçilir.'];
+LISTS.msa35 = ['MS ve 3,5 Alt', 'cmb', 'Kazanan taraf ve en fazla 3 gol: 1-0, 2-0, 2-1, 3-0 (ya da tersleri). Favorilerde en sık tutan birleşik seçenektir; “MS ve 3,5 Üst”ün tam tersidir.'];
+LISTS.msx = ['MS X ve Alt', 'cmb', 'Beraberlik ve az gol. Dikkat: “MS X ve 2,5 Alt” ile “MS X ve 3,5 Alt” aynı sonuçtur, çünkü beraberlikte gol sayısı çifttir; ikisi de yalnızca 0-0 ya da 1-1 ile tutar. iddaa ikisini ayrı fiyatladığı için her maçta oranı yüksek olan barem seçilir.'];
+LISTS.akg = ['2,5 Alt ve KG Var', 'cmb', 'Dikkat: bu seçenek yalnızca 1-1 ile tutar (en fazla 2 gol ve iki takım da gol atar). Olasılıklar düşüktür (%10–14), oranlar yüksektir; dengeli, az gollü maçlar seçilir.'];
+LISTS.aky = ['2,5 Alt ve KG Yok', 'cmb', 'En fazla 2 gol ve bir takım gol atamaz: 0-0, 1-0, 0-1, 2-0, 0-2. Az gollü, tek taraflı ya da kilitli maçlarda en sık tutan seçenek.'];
+export const CMBL = [['msu25', 'MS & 2,5 Üst'], ['msu35', 'MS & 3,5 Üst'], ['msa25', 'MS & 2,5 Alt'], ['msa35', 'MS & 3,5 Alt'], ['msx', 'MS X & Alt'], ['mskg', 'MS & KG Var'], ['ukg', '2,5 Üst & KG Var'], ['akg', '2,5 Alt & KG Var'], ['aky', '2,5 Alt & KG Yok']];
 export const GOL = [['g6', '6+ gol'], ['u35', '3,5 Üst'], ['kgv', 'KG Var'], ['kk2', '2 yarı KG'], ['iykg', 'İY KG'], ['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']];
 export const HFORD = ['11', '22', '10', '20', '12', '21', '01', '00', '02'];
-const LN = { g6: '6+ gol', kk2: '2 yarı KG', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
+const LN = { g6: '6+ gol', kk2: '2 yarı KG', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
 const RESEARCH = `<details class="card"><summary><b>Neden 7 maçta 1-2 tutuyor?</b> <span class="muted">(araştırma)</span></summary>
     <p class="muted" style="margin:8px 0 0">22 Avrupa liginin 2021-2026 arasındaki 41.373 maçında (football-data.co.uk, Pinnacle kapanış oranları) test ettim. Oranlardan hesaplanan olasılık gerçekle çok iyi uyuştu: bahisçinin en yüksek gördüğü %1'lik maçlarda bile 6+ gol %28,5, iki yarıda KG %13,5 oranında çıktı. Lig, güç farkı ve gol ortalaması gibi ek bilgiler eklemek tahmini iyileştirmedi; yani bu pazarlarda piyasayı geçmek çok zor. Bu yüzden 7 maçlık listede ortalama 1–2 maç tutması normal; liste “en olası maçlar”dır, kombine değildir. Daha sık tutan seçenek isterseniz 3,5 Üst ve KG Var listelerine bakın.</p>
     <p class="muted" style="margin:6px 0 0">📉 işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
@@ -139,7 +144,7 @@ export function dailyBadges() {
     out.banko = T?.combo ? `bugün oran ${o2(T.combo.odds)}${T.combo.res === 'W' ? ' ✓' : T.combo.res === 'L' ? ' ✗' : ''}` : 'bugün hazırlanıyor';
     for (const k of Object.keys(LISTS)) out[k] = Y?.[k] ? `dün ${Y[k].hits ?? 0}/7 tuttu` : T?.[k] ? 'bugün hazır' : 'hazırlanıyor';
     const nG = GOL.filter(([k]) => T?.[k]).length; out.gol = nG ? `bugün ${nG} liste hazır` : 'hazırlanıyor';
-    out.msgol = T?.cmbA || T?.cmbB ? `bugün ${[T.cmbA, T.cmbB].filter(Boolean).map((c) => o2(c.odds)).join(' · ')}` : Y?.cmbA ? `dün ${Y.cmbA.res === 'W' ? '✓' : Y.cmbA.res === 'L' ? '✗' : '…'}` : 'hazırlanıyor';
+    out.msgol = T?.cmbA || T?.cmbB || T?.cmbC ? `bugün ${[T.cmbA, T.cmbB, T.cmbC].filter(Boolean).map((c) => o2(c.odds)).join(' · ')}` : Y?.cmbA ? `dün ${Y.cmbA.res === 'W' ? '✓' : Y.cmbA.res === 'L' ? '✗' : '…'}` : 'hazırlanıyor';
     out.iyms = T?.hf11 ? 'bugün 9 liste hazır' : Y?.hf11 ? `dün 1/1 ${Y.hf11.hits ?? 0}/7` : 'hazırlanıyor';
     out.karne = G.sum?.combo?.days ? `kombine ${G.sum.combo.won}/${G.sum.combo.days}` : 'sonuçlar birikiyor';
   }
@@ -149,7 +154,7 @@ export function dailyBadges() {
 function listPart(G, k, today, yest) {
   const [title, cls, info] = LISTS[k], T = G.days[today], Y = G.days[yest], S = G.sum?.[k];
   const parts = [`<h3 style="margin:4px 4px 8px">${title} · ${dm(today)}</h3>`];
-  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">${T?.eksik?.[k] ? `Bugün iddaa'da bu bahsi açık ve henüz başlamamış yalnızca <b>${T.eksik[k][0]}</b> maç var; liste en az 7 maçla kurulur. Veri hattı her turda (yaklaşık saatte bir) yeniden dener; maç detayları geldikçe sayı artabilir.` : `Bugün için henüz hazır değil. ${stale(G)}`}</p></div>`);
+  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">${T?.eksik?.[k] ? `Bugün iddaa'da bu bahsi açık ve henüz başlamamış yalnızca <b>${T.eksik[k][0]}</b> maç var; liste en az 7 maçla kurulur. Veri hattı her turda (yaklaşık saatte bir) yeniden dener; maç detayları geldikçe sayı artabilir.` : `Bugün için henüz hazır değil. ${stale(G)}`}</p>${info ? `<p class="muted" style="margin:6px 0 0;font-size:12.5px">${info}</p>` : ''}</div>`);
   if (Y?.[k]) parts.push(listCard(Y[k], `Dün · ${title}`, '', cls, true));
   const ds = Object.keys(G.days).sort().filter((d) => d < today && G.days[d][k]).slice(-10).reverse();
   if (ds.length) parts.push(`<div class="card"><h2>Son günler <span class="tag">${S ? `${S.hits ?? 0} maç tuttu · beklenen ${num(S.exp ?? 0, 1)}` : ''}</span></h2><table class="ktab"><tr><th>Gün</th><th>Tutan</th><th>Beklenen</th></tr>
@@ -224,10 +229,10 @@ function ozetPart(G, today, yest) {
   const lists = [...GOL, ...HFORD.slice(0, 2).map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])].filter(([k]) => Y[k]);
   const sF = G.sum?.combo, sB = Bk?.sum?.combo;
   return `<h3 style="margin:4px 4px 8px">Bugün · ${dm(today)}</h3>
-    <div class="card">${box(T.combo, '⭐ Futbol banko')}${box(BT.combo, '🏀 Basketbol banko')}${BT.orta ? box(BT.orta, '🏀 Basketbol orta') : ''}${T.cmbA ? box(T.cmbA, '🎯 MS + Üst') : ''}${T.cmbB ? box(T.cmbB, '🎯 MS + KG') : ''}</div>
+    <div class="card">${box(T.combo, '⭐ Futbol banko')}${box(BT.combo, '🏀 Basketbol banko')}${BT.orta ? box(BT.orta, '🏀 Basketbol orta') : ''}${T.cmbA ? box(T.cmbA, '🎯 MS + Üst') : ''}${T.cmbB ? box(T.cmbB, '🎯 MS + KG') : ''}${T.cmbC ? box(T.cmbC, '🎯 Karışık') : ''}</div>
     <div class="card"><h2>Dün</h2>
       <div class="pa-k"><span>⭐ Futbol banko</span>${res(Y.combo)}</div><div class="pa-k"><span>🏀 Basketbol banko</span>${res(BY.combo)}</div>
-      ${Y.cmbA ? `<div class="pa-k"><span>🎯 MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>🎯 MS + KG</span>${res(Y.cmbB)}</div>` : ''}
+      ${Y.cmbA ? `<div class="pa-k"><span>🎯 MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>🎯 MS + KG</span>${res(Y.cmbB)}</div>` : ''}${Y.cmbC ? `<div class="pa-k"><span>🎯 Karışık</span>${res(Y.cmbC)}</div>` : ''}
       ${BY.orta ? `<div class="pa-k"><span>🏀 Orta</span>${res(BY.orta)}</div>` : ''}${BY.surpriz ? `<div class="pa-k"><span>🏀 Sürpriz</span>${res(BY.surpriz)}</div>` : ''}
       ${lists.length ? `<p class="muted" style="margin:8px 0 0">Listeler (tutan/7): ${lists.map(([k, n]) => `${n} <b>${Y[k].hits ?? '–'}</b>`).join(' · ')}</p>` : ''}</div>
     <div class="card"><h2>Seriler</h2><div class="pa-k"><span>⭐ Futbol banko</span><span><b>${sF?.won ?? 0}/${sF?.days ?? 0}</b> tuttu · seri <b>${sF?.streak ?? 0}</b> gün</span></div>
@@ -240,10 +245,10 @@ function msgolPart(G, today, yest) {
   const coupon = (c, title, ck) => (c ? comboCard(c, title, 'cmb') : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`);
   const rate = (o) => (o?.days ? `<b>${o.won}/${o.days}</b> tuttu (beklenen ${num(o.exp, 1)})${o.streak > 1 ? ` · seri ${o.streak}` : ''}` : '<span class="muted">sonuç birikiyor</span>');
   return `<h3 style="margin:4px 4px 8px">MS + Gol · ${dm(today)}</h3>
-    <div class="card"><p class="muted" style="margin:0">Birleşik bahisler: maç sonucu ile gol bahsi aynı seçimde (iddaa'da “MS ve Alt/Üst”, “MS ve KG”, “Alt/Üst ve KG”). Tek seçim olarak oranları 1,6–3 arasıdır; kuponlar 2–3 maçla 3–8 oran aralığında, iddaa'nın MBS kuralına uyarak, tutma olasılığı en yüksek olacak şekilde kurulur. Yalnızca iddaa'da bu pazarı açık maçlar kullanılır.</p></div>
-    ${coupon(T.cmbA, 'MS + Üst kuponu', 'cmbA')}${coupon(T.cmbB, 'MS + KG / Üst + KG kuponu', 'cmbB')}
-    <div class="card"><h2>Karne</h2><div class="pa-k"><span>MS + Üst kuponu</span><span>${rate(S.cmbA)}</span></div><div class="pa-k"><span>MS + KG / Üst + KG</span><span>${rate(S.cmbB)}</span></div>
-      ${Y.cmbA || Y.cmbB ? `<p class="muted" style="margin:6px 0 0">Dün: MS + Üst ${Y.cmbA ? (Y.cmbA.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbA.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'} · MS + KG ${Y.cmbB ? (Y.cmbB.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbB.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'}</p>` : ''}</div>
-    ${Y.cmbA ? comboCard(Y.cmbA, `Dün · MS + Üst kuponu`, 'cmb') : ''}${Y.cmbB ? comboCard(Y.cmbB, `Dün · MS + KG kuponu`, 'cmb') : ''}
+    <div class="card"><p class="muted" style="margin:0">Birleşik bahisler: maç sonucu ile gol bahsi aynı seçimde (iddaa'da “MS ve Alt/Üst”, “MS ve KG”, “Alt/Üst ve KG”). Karışık kupon bunların hepsinden (üst, alt, KG var/yok) en sağlam seçimleri birleştirir. Tek seçim olarak oranları 1,6–3 arasıdır; kuponlar 2–3 maçla 3–8 oran aralığında, iddaa'nın MBS kuralına uyarak, tutma olasılığı en yüksek olacak şekilde kurulur. Yalnızca iddaa'da bu pazarı açık maçlar kullanılır.</p></div>
+    ${coupon(T.cmbA, 'MS + Üst kuponu', 'cmbA')}${coupon(T.cmbB, 'MS + KG / Üst + KG kuponu', 'cmbB')}${coupon(T.cmbC, 'Karışık kupon (Üst + Alt + KG)', 'cmbC')}
+    <div class="card"><h2>Karne</h2><div class="pa-k"><span>MS + Üst kuponu</span><span>${rate(S.cmbA)}</span></div><div class="pa-k"><span>MS + KG / Üst + KG</span><span>${rate(S.cmbB)}</span></div><div class="pa-k"><span>Karışık kupon</span><span>${rate(S.cmbC)}</span></div>
+      ${Y.cmbA || Y.cmbB || Y.cmbC ? `<p class="muted" style="margin:6px 0 0">Dün: MS + Üst ${Y.cmbA ? (Y.cmbA.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbA.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'} · MS + KG ${Y.cmbB ? (Y.cmbB.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbB.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'} · Karışık ${Y.cmbC ? (Y.cmbC.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbC.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'}</p>` : ''}</div>
+    ${Y.cmbA ? comboCard(Y.cmbA, `Dün · MS + Üst kuponu`, 'cmb') : ''}${Y.cmbB ? comboCard(Y.cmbB, `Dün · MS + KG kuponu`, 'cmb') : ''}${Y.cmbC ? comboCard(Y.cmbC, `Dün · Karışık kupon`, 'cmb') : ''}
     <div class="chips" id="k-sub">${CMBL.map(([v, l]) => `<button data-sub="${v}" class="${k === v ? 'primary' : ''}">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest);
 }

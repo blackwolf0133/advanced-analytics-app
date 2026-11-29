@@ -70,7 +70,7 @@ function couponCard(c, mode, ctx) {
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
 const SECS = [['ozet', '🏠', 'Bugün', 'özet ve canlı skor'], ['banko', '⭐', 'Günlük banko', 'futbol kombine'], ['basket', '🏀', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['gol', '⚽', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', '🎯', 'MS + Gol', 'MS & Üst · MS & KG'], ['iyms', '🔄', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', '📒', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['gol', '⚽', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', '🎯', 'MS + Gol', 'MS & Üst/Alt · KG'], ['iyms', '🔄', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', '📒', 'Oyun defterim', 'kâr / zarar · limit'],
   ['karne', '📊', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', '💰', 'Para akışı', 'büyük bahisler'], ['mine', '📌', 'Kuponlarım', 'kaydettiklerin'], ['model', '🧪', 'Model kuponları', 'deneysel']];
 const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'iyms', 'karne']);
 function secGrid(cur) {
@@ -104,7 +104,7 @@ export function viewKombine(toast) {
   if ($('#k-dd')) $('#k-dd').onclick = () => update(true);
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);
-  if ($('#k-sub')) $('#k-sub').onclick = (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const v = b.dataset.sub; if (v.startsWith('hf')) write('kb_hf', v.slice(2)); else if (['msu25', 'msu35', 'mskg', 'ukg'].includes(v)) write('kb_cmb', v); else write('kb_gol', v); re(); };
+  if ($('#k-sub')) $('#k-sub').onclick = (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const v = b.dataset.sub; if (v.startsWith('hf')) write('kb_hf', v.slice(2)); else if (['msu25', 'msu35', 'msa25', 'msa35', 'msx', 'mskg', 'ukg', 'akg', 'aky'].includes(v)) write('kb_cmb', v); else write('kb_gol', v); re(); };
   if (sec === 'defter') bindDefter(re, toast);
   document.querySelectorAll('.kdel').forEach((x) => { x.onclick = () => { write('kb_saved', saved().filter((c) => c.id !== x.dataset.id)); re(); }; });
   // gunluk veri: ilk acilista ya da 30 dakikadan eskiyse kendiliginden iner
