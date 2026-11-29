@@ -120,3 +120,4 @@ b.hit{color:#58e08f}
 .dlim{margin-top:10px}.dlim .sbar{height:10px}
 .kcard.iyms{border-color:#6b5aa8}
 .itag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:10.5px;letter-spacing:.3px;text-transform:none;background:rgba(88,224,143,.15);color:#7af0a8;vertical-align:1px}.itag.no{background:rgba(255,255,255,.07);color:var(--muted)}
+.klabel{font-size:13px;color:var(--accent);font-weight:600;margin-top:2px}.kcard.cmb{border-color:#3d7a8a}

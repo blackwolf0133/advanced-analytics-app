@@ -4,7 +4,7 @@
 import { httpGet } from './net.js';
 import { parseEvents } from './espn.js';
 import { fetchLive } from './bblive.js';
-import { nameSim } from './oran.js';
+import { nameSim, cmbHit } from './oran.js';
 import { esc } from './ui.js';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
@@ -24,6 +24,7 @@ export function footState(mk, sc, ht, fin, firstHalfOver) {
     if (!firstHalfOver) return r(h, a) === m[1] ? 'ok' : 'no';
     if (!ht) return null; if (r(ht[0], ht[1]) !== m[1]) return 'lost';
     return end(r(h, a) === m[2]); }
+  if (/^C/.test(mk)) { const ok = cmbHit(mk, h, a); return ok == null ? null : end(ok); }   // birlesik pazar: su anki skorla tutuyor mu
   if (mk === '1') return end(h > a); if (mk === 'X') return end(h === a); if (mk === '2') return end(h < a);
   if (mk === '1X') return end(h >= a); if (mk === 'X2') return end(h <= a); if (mk === '12') return end(h !== a);
   if ((m = mk.match(/^U([\d.]+)$/))) return T > +m[1] ? 'won' : end(false);

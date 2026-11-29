@@ -1,7 +1,7 @@
 // Gunluk: iddaa bulteninin gercek oranlariyla gunluk banko kombine (toplam oran 1,35-1,45), 6+ gol ve
 // iki yarida karsilikli gol listeleri. Her gun bir kez, maclar baslamadan dondurulur; ertesi gun sonuclari islenir.
 // Ayrica her macin mac oncesi son oranlari saklanir (f/oran.json): sonuc biriktikce oran olasiliklari kalibre edilir.
-import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim } from '../web/src/oran.js';
+import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
 import { consensus } from './konsensus.mjs';
@@ -36,7 +36,20 @@ const SPECIAL = {
 };
 // IY/MS: dokuz secenek, her biri ayri liste (hf11 = IY 1 / MS 1, hf10 = IY 1 / MS 0 ...)
 HF.forEach((k, i) => { SPECIAL[`HF${k}`] = { key: `hf${k}`, hit: (h, a, h1, a1) => hfHit(k, h, a, h1, a1), ht: true, odd: (od) => od.iyms?.[i], mb: 'iyms' }; });
-export const LIST_KEYS = Object.values(SPECIAL).map((S) => S.key);
+// Birlesik pazar listeleri: her mac icin ailenin en olasi secenegi (or. MS 1 ve 2,5 Ust ya da MS 2 ve 2,5 Ust)
+export const FAM = { msu25: ['C1U2.5', 'C2U2.5'], msu35: ['C1U3.5', 'C2U3.5'], mskg: ['C1KG', 'C0KG', 'C2KG'], ukg: ['CUKG2.5'] };
+// Birlesik kuponlar: A = MS + Ust (2,5 / 3,5), B = MS + KG Var ve 2,5 Ust + KG Var
+export const CMB_COUPONS = { cmbA: ['msu25', 'msu35'], cmbB: ['mskg', 'ukg'] };
+export const LIST_KEYS = [...Object.values(SPECIAL).map((S) => S.key), ...Object.keys(FAM)];
+/** Birlesik kupon: 2-3 farkli mac, toplam oran lo-hi, MBS kurali; en yuksek tutma olasiligi. */
+export function bestCmb(legs, lo = 3, hi = 8) {
+  const C = legs.filter((l) => l.odd > 1 && l.p >= 0.3).sort((a, b) => b.p - a.p).slice(0, 60); let best = null;
+  const consider = (ls) => { const odds = ls.reduce((s, l) => s * l.odd, 1); if (odds < lo || odds > hi || Math.max(...ls.map((l) => l.mbs ?? 3)) > ls.length) return;
+    const p = ls.reduce((s, l) => s * l.p, 1); if (!best || p > best.p) best = { legs: ls, odds, p }; };
+  for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) { if (C[i].id === C[j].id) continue; consider([C[i], C[j]]);
+    for (let k = j + 1; k < C.length; k++) { if (C[k].id === C[i].id || C[k].id === C[j].id) continue; consider([C[i], C[j], C[k]]); } }
+  return best;
+}
 
 /** Kombine: 2-3 secim, farkli maclar, toplam oran [lo, hi], MBS kurali; tutma olasiligi en yuksek olan. */
 export function bestCombo(legs, lo = 1.35, hi = 1.45, minLegs = 2) {
@@ -102,6 +115,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const l of marketLegs(h.od)) { if (l.ht && sc[2] == null) continue; (samples[l.fam] ||= []).push([l.pm, l.hit(...sc) ? 1 : 0]); }
     const P = marketProbs(h.od, leagues[h.lg]?.f);
     for (const [k, S] of Object.entries(SPECIAL)) if (P[k] != null && !(S.ht && sc[2] == null)) (samples[k] ||= []).push([P[k], S.hit(...sc) ? 1 : 0]);
+    for (const k of CMB) if (P[k] != null) (samples[k] ||= []).push([P[k], cmbHit(k, sc[0], sc[1]) ? 1 : 0]);
   }
   const mcal = {}; for (const [k, s] of Object.entries(samples)) mcal[k] = { n: s.length, knots: s.length >= 400 ? isotonic(s, 50) : null };
   const P = (fam, p) => (mcal[fam]?.knots ? calib(mcal[fam].knots, p) : p);
@@ -158,12 +172,31 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     console.log(`gunluk: ${key} listesinde ${legs.length - keep.length} oynanamaz secim degistirildi`);
   }
 
+  // 4a) birlesik pazarlar: listeler (her ailede 7+ mac) ve iki kupon; yalnizca iddaa'da o pazari ACIK maclar
+  const cmbLeg = (m, k) => { const odd = cmbOdd(k, m.od); if (!(odd > 1)) return null; const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[k] == null) return null;
+    return { id: m.id, io: m.io, mk: k, label: cmbLabel(k), t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, p: r3(P(k, pr[k])), pm: r3(pr[k + 'm'] ?? null), pd: r3(pr[k + 'd'] ?? null), odd, mbs: iddaa.find((e) => e.io === m.io)?.mb?.[cmbMbKey(k)] ?? m.mbs ?? 3, res: null }; };
+  if (upcoming.length && !early) {
+    for (const [key, sides] of Object.entries(FAM)) {
+      const L = upcoming.map((m) => sides.map((k) => cmbLeg(m, k)).filter(Boolean).sort((x, y) => y.p - x.p)[0]).filter(Boolean).sort((x, y) => y.p - x.p);
+      if (!day[key]) { if (L.length >= 7) day[key] = { built: NOW.toISOString(), legs: L.slice(0, 10) }; continue; }
+      const legs = day[key].legs, keep = legs.filter((l) => startedL(l) || (inBulletin.has(l.io) && cmbOdd(l.mk, matches.find((m) => m.id === l.id)?.od || {}) > 1));
+      if (keep.length === legs.length) continue;
+      const have = new Set(keep.map((l) => l.id)), add = L.filter((c) => !have.has(c.id)).slice(0, legs.length - keep.length);
+      day[key].legs = [...keep, ...add].sort((x, y) => y.p - x.p); day[key].fixed = NOW.toISOString();
+    }
+    for (const [ck, fams] of Object.entries(CMB_COUPONS)) {
+      if (day[ck]) continue;
+      const pool = upcoming.flatMap((m) => fams.flatMap((f) => FAM[f].map((k) => cmbLeg(m, k)))).filter(Boolean), b = bestCmb(pool, 3, 8);
+      if (b) { day[ck] = { built: NOW.toISOString(), odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log(`gunluk: ${ck}`, JSON.stringify(day[ck].legs.map((l) => [l.h, l.label, l.odd, l.p]))); }
+    }
+  }
   // 4b) kapanis orani: baslamamis secimlerin guncel oranı her calismada yazilir; mac baslayinca son deger kapanis olur
   const byIo = new Map(iddaa.map((e) => [e.io, e]));
   for (const d of Object.values(store.days)) {
     const upd = (l, oddOf) => { if (Date.parse(l.t) <= now || !l.io) return; const e = byIo.get(l.io); if (!e) return; const o = oddOf(e.od); if (o > 1) { l.close = o; l.closeAt = NOW.toISOString().slice(0, 16); } };
     if (d.combo) for (const l of d.combo.legs) upd(l, (od) => marketLegs(od).find((x) => x.mk === l.mk)?.odd);
     for (const S of Object.values(SPECIAL)) if (d[S.key]) for (const l of d[S.key].legs) upd(l, S.odd);
+    for (const key of [...Object.keys(FAM), ...Object.keys(CMB_COUPONS)]) if (d[key]) for (const l of d[key].legs) upd(l, (od) => cmbOdd(l.mk, od));
   }
   // 4c) oran hareketi dosyasi (telefondaki "Oran hareketi" sekmesi): son 30 saat ve onumuzdeki 48 saat
   const mv = [];
@@ -187,6 +220,10 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     };
     if (d.combo) { for (const l of d.combo.legs) { const R = legRule(l.mk); settle(l, R.hit, R.ht); }
       const rs = d.combo.legs.map((l) => l.res); d.combo.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
+    for (const key of Object.keys(FAM)) { if (!d[key]) continue; for (const l of d[key].legs) settle(l, (h, a) => cmbHit(l.mk, h, a), false);
+      const top = d[key].legs.slice(0, 7); d[key].hits = top.filter((l) => l.res === 'W').length; d[key].done = top.every((l) => l.res); d[key].exp = r3(top.reduce((s, l) => s + l.p, 0)); }
+    for (const ck of Object.keys(CMB_COUPONS)) { const c = d[ck]; if (!c) continue; for (const l of c.legs) settle(l, (h, a) => cmbHit(l.mk, h, a), false);
+      const rs = c.legs.map((l) => l.res); c.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
     for (const [k, S] of Object.entries(SPECIAL)) { const key = S.key; if (!d[key]) continue; for (const l of d[key].legs) settle(l, S.hit, S.ht);
       const top = d[key].legs.slice(0, 7); d[key].hits = top.filter((l) => l.res === 'W').length; d[key].done = top.every((l) => l.res); d[key].exp = r3(top.reduce((s, l) => s + l.p, 0)); }
   }
@@ -196,7 +233,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   let streak = 0; for (let i = done.length - 1; i >= 0 && done[i].res === 'W'; i--) streak++;
   let best = 0, run = 0; for (const c of done) { run = c.res === 'W' ? run + 1 : 0; best = Math.max(best, run); }
   const lists = (key) => { const L = ds.map((d) => store.days[d][key]).filter((x) => x && x.done); return { days: L.length, hits: L.reduce((s, x) => s + x.hits, 0), exp: r3(L.reduce((s, x) => s + x.exp, 0)) }; };
-  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
+  const cstat = (ck) => { const D = ds.map((d) => store.days[d][ck]).filter((c) => c && c.res && c.res !== 'V'); let st = 0; for (let i = D.length - 1; i >= 0 && D[i].res === 'W'; i--) st++; return { days: D.length, won: D.filter((c) => c.res === 'W').length, exp: r3(D.reduce((s, c) => s + c.p, 0)), streak: st }; };
+  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
   store.ozet = summarize(store.days, LIST_KEYS);
   store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots }]));
   store.updated = NOW.toISOString();

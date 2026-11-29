@@ -11,6 +11,12 @@ _ks = sorted(_D["days"]); _D["days"] = {(_ist - dt.timedelta(days=len(_ks) - 1 -
 _T = _D["days"][max(_D["days"])]
 for _k, _o in (("hf11", 2.1), ("hf22", 2.6)):
     _T[_k] = {"built": _T["g6"]["built"], "legs": [{**l, "mk": "HF" + _k[2:], "odd": _o + i / 10, "mbs": 1, "p": 0.42 - i * 0.02, "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3 + i)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "id": f"{_k}{i}", "res": None} for i, l in enumerate(_T["g6"]["legs"])]}
+_cl = lambda l, mk, lab, o, p, i: {**l, "mk": mk, "label": lab, "odd": o, "p": p, "mbs": 2, "id": f"c{mk}{i}", "h": f"Ev{i}", "a": f"Dep{i}", "res": None, "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=4 + i)).strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+_g = _T["g6"]["legs"]
+for _k, _mk, _lab in (("msu25", "C1U2.5", "MS 1 ve 2,5 Üst"), ("msu35", "C1U3.5", "MS 1 ve 3,5 Üst"), ("mskg", "C0KG", "MS X ve KG Var"), ("ukg", "CUKG2.5", "2,5 Üst ve KG Var")):
+    _T[_k] = {"built": _T["g6"]["built"], "legs": [_cl(l, _mk, _lab, 2.2 + i / 10, 0.5 - i * 0.02, i) for i, l in enumerate(_g)]}
+_T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
+_T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
 D = json.dumps(_D)
 _leg = lambda h, a, lab, o, p: {"id": h, "lg": "nba", "ln": "NBA", "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "h": h, "a": a, "mk": "1", "label": lab, "odd": o, "mbs": 1, "p": p, "pm": p, "q": p, "res": None}
 _t = _ist.strftime("%Y-%m-%d")
@@ -25,7 +31,7 @@ try:
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8820/index.html")
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
-        assert pg.locator("#ksec button").count() == 10
+        assert pg.locator("#ksec button").count() == 11
         pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True)
@@ -38,6 +44,12 @@ try:
         pg.click('#k-sub [data-sub="iykg"]'); pg.wait_for_timeout(150); assert "İlk yarı KG Var" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="iu15"]'); pg.wait_for_timeout(150); assert "İlk yarı 1,5 Üst ·" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="kgv"]'); pg.wait_for_timeout(150); pg.click('#k-sub [data-sub="u35"]'); pg.wait_for_timeout(150)
+        sec("msgol"); txt = pg.inner_text("#main"); print("MSGOL:", txt[:700])
+        assert "MS + Üst kuponu" in txt and "MS + KG / Üst + KG kuponu" in txt and "MS 1 ve 2,5 Üst" in txt and pg.locator("#k-sub button").count() == 4
+        assert "MS ve 2,5 Üst ·" in txt; pg.click('#k-sub [data-sub="mskg"]'); pg.wait_for_timeout(150); assert "MS X ve KG Var" in pg.inner_text("#main")
+        pg.click('#k-sub [data-sub="ukg"]'); pg.wait_for_timeout(150); assert "2,5 Üst ve KG Var ·" in pg.inner_text("#main")
+        pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
+        assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]')
         sec("iyms"); txt = pg.inner_text("#main"); print("IYMS:", txt[:800])
         assert pg.locator("#k-sub button").count() == 9 and pg.locator(".kcard.iyms").first.locator(".kleg").count() == 2 and len(set(pg.locator(".kcard.iyms").first.locator(".kleg b").all_inner_texts())) >= 3 and "En olası İY/MS ikilisi" in txt and "İY/MS 1/1 ·" in txt and "0 = beraberlik" in txt
         pg.screenshot(path="/tmp/kombine_iyms.png", full_page=True)
