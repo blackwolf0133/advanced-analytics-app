@@ -124,7 +124,9 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const k of CMB) if (P[k] != null) (samples[k] ||= []).push([P[k], cmbHit(k, sc[0], sc[1]) ? 1 : 0]);
   }
   const mcal = {}; for (const [k, s] of Object.entries(samples)) mcal[k] = { n: s.length, knots: s.length >= 400 ? isotonic(s, 50) : null };
-  const P = (fam, p) => (mcal[fam]?.knots ? calib(mcal[fam].knots, p) : p);
+  // Kalibrasyon buzulmesi: duzeltme ornek sayisiyla orantili agirlik alir (w = n / (n + 3000)). 400 ornekte w ~ %12, 3000'de %50.
+  // Az ornekte isotonik egri basamakli ve gurultuludur (farkli maclar ayni olasiliga duser, sira bozulur); oranlar zaten iyi kalibre.
+  const P = (fam, p) => { const c = mcal[fam]; if (!c?.knots || p == null) return p; const w = c.n / (c.n + 3000); return (1 - w) * p + w * calib(c.knots, p); };
 
   // 4) bugunun kombinesi ve listeleri (bir kez kurulur, sonra degismez)
   const htLeague = new Map(); { const c = {}; for (const r of Object.values(ev)) { const o = (c[r[1]] ||= [0, 0]); o[0]++; if (r[7] != null) o[1]++; } for (const [k, [n, h]] of Object.entries(c)) htLeague.set(k, n >= 10 && h / n >= 0.8); }
@@ -162,6 +164,10 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     if (b) { day.combo = { built: NOW.toISOString(), odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log('gunluk kombine:', JSON.stringify(day.combo)); }
   }
   const move = (m) => { const a = hist.ev[m.id]?.od0?.ou?.['2.5']?.[1], b = m.od?.ou?.['2.5']?.[1]; return a && b ? r3(b / a - 1) : null; };   // 2,5 ust oraninin ilk gorulenden degisimi
+  if (day.crv !== 2) {   // bir kerelik: gurultulu kalibrasyonla kurulmus, hic secimi baslamamis birlesik liste ve kuponlar yeniden kurulur
+    for (const key of [...Object.keys(FAM), ...Object.keys(CMB_COUPONS), ...Object.values(SPECIAL).map((S) => S.key)]) if (day[key] && !day[key].legs.some((l) => Date.parse(l.t) <= now + 5 * 6e4)) delete day[key];
+    day.crv = 2;
+  }
   // Listeler yalnizca iddaa'da o pazari ACIK olan maclardan kurulur (oran yoksa secim verilmez). Gun icinde, baslamamis bir secimin
   // pazari kapanir ya da mac bultenden kalkarsa, o secim siradaki oynanabilir macla degistirilir (baslamis secimler kalir).
   const inBulletin = new Set(iddaa.map((e) => e.io)), startedL = (l) => Date.parse(l.t) <= now + 5 * 6e4;
@@ -243,7 +249,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   const cstat = (ck) => { const D = ds.map((d) => store.days[d][ck]).filter((c) => c && c.res && c.res !== 'V'); let st = 0; for (let i = D.length - 1; i >= 0 && D[i].res === 'W'; i--) st++; return { days: D.length, won: D.filter((c) => c.res === 'W').length, exp: r3(D.reduce((s, c) => s + c.p, 0)), streak: st }; };
   store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), cmbC: cstat('cmbC'), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
   store.ozet = summarize(store.days, LIST_KEYS);
-  store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots }]));
+  store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots, w: o.knots ? r3(o.n / (o.n + 3000)) : 0 }]));
   store.updated = NOW.toISOString();
   writeJson('f/gunluk.json', store);
   console.log('gunluk ozet:', JSON.stringify(store.sum), 'kalibrasyon:', JSON.stringify(store.cal));
