@@ -12,11 +12,12 @@ _pr = _pr[:1] + [m for m in _pr[1:] if m["lg"] != "uefa.nations"]
 for m in G["matches"]:
     if m.get("pr") and m is not _pr[-1]: m["io"] = 1000 + G["matches"].index(m); m["mbs"] = 1; m["od"] = {"ms": [2.0, 3.2, 3.6]}
 _pr[0]["od"]["skor"] = {f"{h}:{a}": 7.5 for h in range(6) for a in range(6)}; _pr[0]["od"]["iyskor"] = {f"{h}:{a}": 3.1 for h in range(3) for a in range(3)}
+_pr[0]["sk"] = {"ft": [["2-0", 0.142, 5.3], ["1-0", 0.117, 6.59], ["2-1", 0.11, 7.99], ["3-0", 0.09, 8.5]], "ht": [["1-0", 0.281, 2.9], ["0-0", 0.263, 3.1], ["2-0", 0.148, 5.2]], "xg": [2.1, 0.7], "mk": True}
 SKOR_ID = _pr[0]["id"]; NOT_I = _pr[-1]["id"]
 # canli mac: tahmini olan, baslamamis bir mac 50 dakika once baslamis sayilir; ESPN taklidi 1-0 ve 67. dakika dondurur
 live = next(m for m in G["matches"] if m["st"] == "pre" and m["pr"] and m["lg"] == "uefa.nations")
 live["t"] = (now - dt.timedelta(minutes=50)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-live["io"] = 999; live["od"] = {"ms": [2.1, 3.1, 3.5], "skor": dict(_pr[0]["od"]["skor"]), "iyskor": dict(_pr[0]["od"]["iyskor"])}
+live["io"] = 999; live["od"] = {"ms": [2.1, 3.1, 3.5], "skor": dict(_pr[0]["od"]["skor"]), "iyskor": dict(_pr[0]["od"]["iyskor"])}; live["sk"] = {"ft": [["1-1", 0.13, 7.0], ["1-0", 0.11, 8.0], ["2-1", 0.09, 9.0]], "ht": [["0-0", 0.33, 3.0], ["1-0", 0.2, 4.0], ["0-1", 0.17, 5.0]], "xg": [1.3, 1.1], "mk": True}
 ESPN = {"events": [{"id": live["id"], "date": live["t"], "status": {"type": {"name": "STATUS_SECOND_HALF", "state": "in", "shortDetail": "67'"}},
   "competitions": [{"status": {"displayClock": "67'"}, "competitors": [{"homeAway": "home", "team": {"id": "1", "displayName": live["h"]}, "score": "1"}, {"homeAway": "away", "team": {"id": "2", "displayName": live["a"]}, "score": "0"}],
   "details": [{"scoringPlay": True, "team": {"id": "1"}, "clock": {"displayValue": "23'"}}]}]}]}
@@ -36,20 +37,20 @@ try:
         pg.click('#fg-ch [data-a="all"]'); total = pg.locator("#fg-list .fm").count(); print("hepsi:", total); assert total > cards
         body = pg.inner_text("#fg-body"); assert "iddaa bülteninde olmayan" in body, body[:600]
         c0 = pg.locator(f'.fm[data-id="{SKOR_ID}"]')
-        if c0.count(): t0 = c0.inner_text(); print("skorlu kart:", t0[:300].replace("\n", " | ")); assert "Maç skoru tahmini" in t0 and "iddaa 7,50" in t0 and "İY skor tahmini" in t0
+        if c0.count(): t0 = c0.inner_text(); print("skorlu kart:", t0[:400].replace("\n", " | ")); assert "Maç skoru" in t0 and "2-0" in t0 and "%14" in t0 and "5,30" in t0 and "İlk yarı skoru" in t0 and "iddaa skor oranı" in t0
         assert pg.locator(f'.fm[data-id="{NOT_I}"]').count() == 0
-        others = [x for x in pg.locator("#fg-list .fm").all_inner_texts() if "Maç skoru tahmini" not in x]
-        assert others and all("skor bahsi henüz açılmadı" in x for x in others), others[:1]
+        others = [x for x in pg.locator("#fg-list .fm").all_inner_texts() if "İlk yarı skoru" not in x]
+        assert others and all("· model" in x for x in others), others[:1]
         pg.uncheck("#fg-iddaa"); pg.wait_for_timeout(200); n_all2 = pg.locator("#fg-list .fm").count(); assert pg.locator(f'.fm[data-id="{NOT_I}"]').count() <= 1
         assert "iddaa'da yok" in pg.inner_text("#fg-list") or n_all2 >= 1; pg.check("#fg-iddaa"); pg.wait_for_timeout(200)
         assert "tahmin yok" not in pg.inner_text("#fg-list") and pg.locator("#fg-list .fm .tiles").count() == pg.locator("#fg-list .fm").count() and "gizlendi" in pg.inner_text("#fg-body")
         pg.click("#fg-lgh"); pg.click('[data-s="conf"]'); confs = pg.eval_on_selector_all("#fg-list .fm .tile.gold b", "b => b.map(x => parseInt(x.textContent.replace(/[^0-9]/g, '')))"); assert confs == sorted(confs, reverse=True) and len(confs) > 5
         pg.click('[data-s="time"]'); c = pg.locator('#fg-list .fm[data-id="%s"]' % live["id"]); t = c.inner_text(); print("kart:", t.replace("\n", " | ")[:260])
-        assert "İY skor tahmini" in t and "Maç skoru tahmini" in t and "İkinci yarı sonucu" in t and "YZ ortak analiz" in t
+        assert "İlk yarı skoru" in t and "Maç skoru" in t and "1-1" in t and "İkinci yarı sonucu" in t and "YZ ortak analiz" in t
         for _ in range(30):
             if "67" in c.locator(".lb").inner_text(): break
             time.sleep(0.5)
-        cls = c.locator(".lb").get_attribute("class"); print("canli kutu:", c.locator(".lb").inner_text().replace("\n", " "), cls); assert want in cls and "67" in c.locator(".lb").inner_text() and "✗ (1-0)" in c.inner_text()
+        cls = c.locator(".lb").get_attribute("class"); print("canli kutu:", c.locator(".lb").inner_text().replace("\n", " "), cls, "||", c.inner_text().replace("\n"," ")[:900]); assert want in cls and "67" in c.locator(".lb").inner_text() and "İlk yarı skoru ✓" in c.inner_text()
         c.scroll_into_view_if_needed(); pg.evaluate("window.scrollBy(0, -60)"); pg.screenshot(path="/tmp/phone_today.png")
         c.locator("[data-ai]").click(); pg.wait_for_selector('#ai-%s .aicard h3' % live["id"], timeout=60000); at = pg.inner_text('#ai-%s' % live["id"]); print("YZ:", at.replace("\n", " | ")[:330])
         assert "4 yapay zekâ, 2 tur" in at and "Analist D" in at, at[:600]; assert "Maç sonucu skor tahmini" in at and "1-0" in at and "Analist D" in at; assert pg.evaluate("window.__posts.length") == 8

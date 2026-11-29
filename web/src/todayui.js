@@ -34,6 +34,8 @@ export function viewToday(toast, host) {
     try { await T.download(httpGet); st.toast('Maçlar ve tahminler güncellendi.'); } catch (e) { st.toast('İndirilemedi: ' + e.message, 7000); }
     st.busy = false; if ($('#fg-dl')) viewToday(null, host);
   };
+  // veri 30 dakikadan eskiyse arka planda kendiliginden yenilenir (skor oranlari ve tahminler gun icinde degisir)
+  if (data && !st.busy && !st.auto && Date.now() - (data.fetched || 0) > 30 * 6e4) { st.auto = true; T.download(httpGet).then(() => { st.auto = false; if ($('#fg-dl')) viewToday(null, host); }, () => { st.auto = false; }); }
   if (!data) { $('#fg-body').innerHTML = `<div class="card"><h2>Nasıl çalışır</h2><ol class="steps"><li>“İndir”e dokunun: günün bütün maçları ve tahminleri iner (birkaç yüz KB).</li><li>“Ligler” kutusundan istediğiniz ligleri işaretleyin; maçlar saat, lig ya da güvene göre sıralanır.</li><li>Maç başlayınca skor canlı gelir. Bitince tahmin tuttuysa skor yeşil ✓, tutmadıysa kırmızı ✗ 😞 olur.</li></ol></div>`; stop(); return; }
   const onlyI = read('fg_iddaa', true), allDay = data.matches.filter((m) => T.istDay(m.t) === day), withPr = allDay.filter((m) => m.pr), dayMs = withPr.filter((m) => !onlyI || m.io), hidden = allDay.length - withPr.length, notI = withPr.length - withPr.filter((m) => m.io).length, counts = new Map(); for (const m of dayMs) counts.set(m.lg, (counts.get(m.lg) || 0) + 1);
   const dayLeagues = [...counts.keys()], sel = selection(data, dayLeagues);
@@ -49,6 +51,7 @@ export function viewToday(toast, host) {
     ${st.open ? chooser(data, counts, sel) : `<p class="muted" style="margin:0">${dayLeagues.length ? [...sel].filter((l) => counts.has(l)).map((l) => esc(lgName(data, l))).slice(0, 8).join(', ') + ([...sel].filter((l) => counts.has(l)).length > 8 ? '…' : '') || 'Hiç lig seçili değil.' : 'Bu gün için maç yok.'} <span class="link">Değiştirmek için dokunun.</span></p>`}</div>
   <div class="card"><div class="row" id="fg-sort" style="margin-bottom:8px">${[['time', 'Saate göre'], ['league', 'Lige göre'], ['conf', 'Güvene göre']].map(([k, v]) => `<button data-s="${k}" class="grow ${st.sort === k ? 'primary' : ''}" style="min-height:36px;padding:4px;font-size:12.5px">${v}</button>`).join('')}</div>
     <div class="row" id="fg-min">${[[0, 'Hepsi'], [0.5, '%50+'], [0.6, '%60+'], [0.7, '%70+']].map(([v, l]) => `<button data-m="${v}" class="grow ${st.min === v ? 'primary' : ''}" style="min-height:36px;padding:4px;font-size:12.5px">${l}</button>`).join('')}</div>
+    ${scoreKarne()}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="fg-iddaa" ${onlyI ? 'checked' : ''}> Sadece iddaa'da oynanabilen maçlar</label>
     <p class="muted" style="margin:8px 0 0">${shown.length} maç${hidden ? ` <span class="muted">(verisi yetersiz ${hidden} maç gizlendi)</span>` : ''}${onlyI && notI ? ` <span class="muted">(iddaa bülteninde olmayan ${notI} maç gizlendi)</span>` : ''}${fin.length ? ` · biten ${fin.length} maçın <b class="ok">${wins}</b> tanesinde sonuç tahmini tuttu${scs ? `, ${scs} tanesinde skor tahmini de tuttu 🎯` : ''}` : ''}</p></div>
   ${ka && ka.n >= 30 ? `<div class="card"><h2>Model karnesi <span class="tag">${ka.n} maç</span></h2><p class="muted" style="margin:0 0 8px">Son 3 hafta: model her hafta yalnızca o haftadan önceki maçlarla kuruldu ve sonraki 7 günü tahmin etti.</p>
@@ -107,14 +110,28 @@ function liveBox(m) {
   if (m.st === 'in') return `<div class="lb ${v}">${score}<span class="lmin"><i class="dot"></i>${ht ? 'Devre arası' : esc(m.clock || 'canlı')}</span></div>`;
   return `<div class="lb ${v}">${score}<span class="lmin">${v === 'win' ? 'Sonuç ✓' : v === 'lose' ? 'Sonuç ✗ 😞' : 'Bitti'}</span></div>`;
 }
-/** Skor tahmini yalnizca iddaa'da o maçin skor bahsi ACIKSA ve tahmin edilen skor bultende varsa gosterilir (oraniyla). */
+/**
+ * Skor tahmini: iddaa maclarinda veri hattinin hesapladigi dagilim (iddaa skor oranlari + gol beklentisi, Dixon-Coles); en olasi
+ * skorlar yuzdeleriyle. Skor bahsi aciksa iddaa orani yanda yazar, degilse "yalnizca analiz" notu dusulur.
+ */
 function scoreLines(m, p) {
-  const ft = T.ftScore(p), ht = T.htScore(p), kf = `${ft[0]}:${ft[1]}`, kh = `${ht[0]}:${ht[1]}`, of = m.od?.skor?.[kf], oh = m.od?.iyskor?.[kh];
-  const rows = [];
-  if (oh) rows.push(`<div class="sline"><span>İY skor tahmini <span class="muted">· iddaa ${num(oh, 2)}</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div>`);
-  if (of) rows.push(`<div class="sline"><span>Maç skoru tahmini <span class="muted">· iddaa ${num(of, 2)}</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), m.st === 'post' ? m.r : null)}</div>`);
-  if (!rows.length && m.io) rows.push(`<p class="muted" style="margin:6px 0 0;font-size:12.5px">${m.od?.skor || m.od?.iyskor ? 'Tahmin edilen skor iddaa\'nın skor bülteninde yok; skor önerisi verilmedi.' : 'Bu maçta iddaa skor bahsi henüz açılmadı; skor önerisi verilmez.'}</p>`);
-  return rows.join('');
+  const fin = m.st === 'post', live = m.st === 'in', fr = m.r ? `${m.r[0]}-${m.r[1]}` : null, hr = m.r1 ? `${m.r1[0]}-${m.r1[1]}` : null;
+  const chip = (x, real, done) => `<span class="skc ${done && real === x[0] ? 'hit' : ''}">${x[0]} <small>%${Math.round(x[1] * 100)}${x[2] ? ` · ${num(x[2], 2)}` : ''}</small></span>`;
+  if (m.sk) {
+    const S = m.sk;
+    const res = (L, real, done) => (done && real ? (L.some((x) => x[0] === real) ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
+    const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
+    return `<div class="skbox"><div class="skr"><span class="muted">İlk yarı skoru${res(S.ht, hr, htDone)}</span><div>${S.ht.map((x) => chip(x, hr, htDone)).join('')}</div></div>
+      <div class="skr"><span class="muted">Maç skoru${res(S.ft.slice(0, 3), fr, fin)}</span><div>${S.ft.slice(0, 3).map((x) => chip(x, fr, fin)).join('')}</div></div>
+      <p class="muted" style="margin:4px 0 0;font-size:12px">${S.mk ? 'Yanındaki sayı iddaa skor oranı.' : 'iddaa\'da bu maçın skor bahsi henüz açık değil; yalnızca analiz.'} Tam skor tek başına zor bir bahistir: en olası skor bile genelde %10–15 ihtimallidir.${fin && fr ? ` Sonuç ${fr}${S.ft.slice(0, 3).some((x) => x[0] === fr) ? ' <b class="hit">ilk 3 tahminde ✓</b>' : ''}.` : ''}</p></div>`;
+  }
+  const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
+  return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;
+}
+/** Skor karnesi (son 30 gun, veri hattindan). */
+function scoreKarne() {
+  const S = read('fg_daily', null)?.skor; if (!S?.n) return '';
+  return `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Skor karnesi (son 30 gün, ${S.n} maç): en olası skor <b>${S.f1}</b> kez tuttu (beklenen ${num(S.e1, 0)}), ilk 3 skordan biri <b>${S.f3}</b> kez (beklenen ${num(S.e3, 0)})${S.nh ? `; ilk yarı en olası skor ${S.h1}/${S.nh} (beklenen ${num(S.eh, 0)})` : ''}.</p>`;
 }
 function list(data, ms) {
   if (!ms.length) return `<div class="card"><p class="muted">Seçili liglerde bu gün maç yok. “Ligler” kutusundan lig ekleyin ya da başka bir gün seçin.</p></div>`;

@@ -241,3 +241,37 @@ export function joint(lh, la, N = 10) {
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const p = H[i] * A[j]; tot += p; for (const k of CMB) if (cmbHit(k, i, j)) out[k] += p; }
   for (const k of CMB) out[k] /= tot; return out;
 }
+
+/* ---------------- skor tahmini ---------------- */
+/**
+ * Gercekci skor dagilimi: (1) oranlardan cikan gol beklentisiyle Dixon-Coles duzeltmeli Poisson (0-0 ve 1-1 biraz artar,
+ * 1-0 / 0-1 biraz azalir; futbolda olculen etki) ve (2) iddaa'nin kendi skor oranlari (marji temizlenmis), logit ortalamayla.
+ * Ilk yari: gol beklentisinin ilk yari payi (f) ile Poisson + iddaa ilk yari skor oranlari. Donen: en olasi skorlar.
+ */
+const N_SC = 8;
+const poisV = (l) => { const o = [Math.exp(-l)]; for (let i = 1; i <= N_SC; i++) o.push((o[i - 1] * l) / i); return o; };
+function grid(lh, la, rho = 0) {
+  const H = poisV(lh), A = poisV(la), g = {}; let s = 0;
+  for (let i = 0; i <= N_SC; i++) for (let j = 0; j <= N_SC; j++) {
+    let t = 1; if (rho) { if (i === 0 && j === 0) t = 1 - lh * la * rho; else if (i === 0 && j === 1) t = 1 + lh * rho; else if (i === 1 && j === 0) t = 1 + la * rho; else if (i === 1 && j === 1) t = 1 - rho; }
+    const p = H[i] * A[j] * Math.max(0, t); g[`${i}:${j}`] = p; s += p; }
+  for (const k in g) g[k] /= s; return g;
+}
+/** iddaa skor oranlarini (listede "diger" yok) modelin ayni skorlara verdigi toplam olasiliga gore power yontemiyle olasiliga cevirir. */
+function marketScores(odds, model) {
+  const ks = Object.keys(odds).filter((k) => odds[k] > 1 && model[k] != null); if (ks.length < 6) return null;
+  const r = ks.map((k) => 1 / odds[k]), target = ks.reduce((s, k) => s + model[k], 0);
+  let lo = 1, hi = 4; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (r.reduce((s, x) => s + x ** m, 0) > target) lo = m; else hi = m; }
+  const k = (lo + hi) / 2; return Object.fromEntries(ks.map((x, i) => [x, r[i] ** k]));
+}
+function blendScores(model, mkt) {
+  const out = { ...model }; if (mkt) for (const [k, p] of Object.entries(mkt)) { const a = Math.min(0.97, Math.max(0.001, model[k])), b = Math.min(0.97, Math.max(0.001, p)); out[k] = expit((logit(a) + logit(b)) / 2); }
+  const s = Object.values(out).reduce((x, y) => x + y, 0); for (const k in out) out[k] /= s; return out;
+}
+export function scoreDist(od, f = 0.443, top = 4) {
+  const P = marketProbs(od, f); if (!P.xg) return null; const [lh, la] = P.xg;
+  const ft = blendScores(grid(lh, la, -0.08), od.skor ? marketScores(od.skor, grid(lh, la, -0.08)) : null);
+  const g1 = grid(lh * f, la * f, -0.05), ht = blendScores(g1, od.iyskor ? marketScores(od.iyskor, g1) : null);
+  const best = (D, n, odds) => Object.entries(D).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, p]) => [k.replace(':', '-'), Math.round(p * 1000) / 1000, odds?.[k] ?? null]);
+  return { ft: best(ft, top, od.skor), ht: best(ht, 3, od.iyskor), xg: [Math.round(lh * 100) / 100, Math.round(la * 100) / 100], mk: !!od.skor };
+}

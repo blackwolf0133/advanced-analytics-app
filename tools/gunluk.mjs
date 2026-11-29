@@ -1,7 +1,7 @@
 // Gunluk: iddaa bulteninin gercek oranlariyla gunluk banko kombine (toplam oran 1,35-1,45), 6+ gol ve
 // iki yarida karsilikli gol listeleri. Her gun bir kez, maclar baslamadan dondurulur; ertesi gun sonuclari islenir.
 // Ayrica her macin mac oncesi son oranlari saklanir (f/oran.json): sonuc biriktikce oran olasiliklari kalibre edilir.
-import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel } from '../web/src/oran.js';
+import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
 import { consensus } from './konsensus.mjs';
@@ -255,6 +255,22 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   console.log('gunluk ozet:', JSON.stringify(store.sum), 'kalibrasyon:', JSON.stringify(store.cal));
   // telefona giden mac listesi (f/gun.json): iddaa'da olan maclar 'io' ve sade oranlarla isaretlenir (baslamis maclar dahil,
   // bultenden dustukten sonra da son bilinen hali). skor / iyskor yalnizca iddaa'da skor bahsi ACIKSA vardir.
+  // skor tahmini (iddaa maclari): mac oncesi her turda yeniden hesaplanir, mac baslayinca son hali dondurulur (karne icin)
+  for (const m of matches) {
+    const h = hist.ev[m.id]; if (!h) continue;
+    if (m.st === 'pre') { try { const sk = scoreDist(m.od || h.od, leagues[m.lg]?.f ?? 0.443); if (sk) h.sk = sk; } catch { /* oran eksik */ } }
+    if (h.sk) m.sk = h.sk;
+  }
+  // skor karnesi: son 30 gun, en olasi skor ve ilk 3 skor ne siklikla tuttu, olasiliklara gore beklenen
+  const SK = { log: (hist.sklog ||= {}) };   // kayit f/oran.json'da (buyuk), ozet f/gunluk.json'da (telefon)
+  for (const [id, h] of Object.entries(hist.ev)) { if (!h.sk || SK.log[id]) continue; const r = res(id); if (!r) continue;
+    const fs = `${r[0]}-${r[1]}`, hs = r[2] != null ? `${r[2]}-${r[3]}` : null;
+    SK.log[id] = { t: h.t, f1: h.sk.ft[0][0] === fs ? 1 : 0, f3: h.sk.ft.slice(0, 3).some((x) => x[0] === fs) ? 1 : 0, p1: h.sk.ft[0][1], p3: r3(h.sk.ft.slice(0, 3).reduce((a, x) => a + x[1], 0)),
+      ...(hs ? { h1: h.sk.ht[0][0] === hs ? 1 : 0, q1: h.sk.ht[0][1] } : {}) }; }
+  for (const [id, l] of Object.entries(SK.log)) if (now - Date.parse(l.t) > 30 * 864e5) delete SK.log[id];
+  { const L = Object.values(SK.log), H = L.filter((l) => l.h1 != null), sum = (A, k) => A.reduce((a, l) => a + l[k], 0);
+    store.skor = { n: L.length, f1: sum(L, 'f1'), e1: r3(sum(L, 'p1')), f3: sum(L, 'f3'), e3: r3(sum(L, 'p3')), nh: H.length, h1: sum(H, 'h1'), eh: r3(sum(H, 'q1')) }; }
+  writeJson('f/oran.json', hist); writeJson('f/gunluk.json', store);
   for (const m of matches) {
     const h = hist.ev[m.id], od = m.od || h?.od; if (!od) continue;
     m.io = m.io || h?.io; m.mbs = h?.mbs ?? null;

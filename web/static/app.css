@@ -121,3 +121,5 @@ b.hit{color:#58e08f}
 .kcard.iyms{border-color:#6b5aa8}
 .itag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:10.5px;letter-spacing:.3px;text-transform:none;background:rgba(88,224,143,.15);color:#7af0a8;vertical-align:1px}.itag.no{background:rgba(255,255,255,.07);color:var(--muted)}
 .klabel{font-size:13px;color:var(--accent);font-weight:600;margin-top:2px}.kcard.cmb{border-color:#3d7a8a}
+.skbox{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}.skr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0;flex-wrap:wrap}
+.skc{display:inline-block;margin-left:5px;padding:2px 8px;border-radius:9px;background:var(--btn);font:600 14px var(--mono)}.skc small{font:400 11px inherit;color:var(--muted)}.skc.hit{background:#1f5a3a}
