@@ -1,12 +1,10 @@
-// iddaa futbol mac detayinda pazar turleri: 9 secenekli olanlar (IY/MS) ve adlari
+// (1) ESPN: lig listesinde olmayan ama skor tablosu calisan ligler  (2) iddaa: bitmis macin sonucu var mi
 import fs from 'fs';
-const H = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' };
-const j = await (await fetch('https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type=0&version=0', { headers: H })).json();
-const evs = (j.data?.events || []).filter((e) => e.d * 1000 > Date.now() + 3600e3).slice(0, 3); const out = [];
-for (const e of evs) {
-  const d = await (await fetch(`https://sportsbookv2.iddaa.com/sportsbook/event/${e.i}`, { headers: H })).json();
-  for (const m of d.data?.m || []) out.push(`${e.hn}-${e.an} | ${m.t}_${m.st} | sov=${m.sov} | n=${(m.o || []).length} | ${(m.o || []).map((o) => o.n + '@' + o.odd).join(', ')}`);
-  out.push('-----');
-}
-console.log(out.filter((l) => /n=9 |-----/.test(l) || /\//.test(l)).slice(0, 40).join('\n'));
-fs.mkdirSync('probe-out', { recursive: true }); fs.writeFileSync('probe-out/markets.txt', out.join('\n'));
+const H = { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }, out = [];
+const S = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
+const C = ['pol.1','pol.2','sui.1','sui.2','tur.2','srb.1','ukr.1','cze.1','cze.2','rou.1','rou.2','cro.1','hun.1','svk.1','svn.1','ger.3','ita.3','esp.3','por.2','por.3','bul.1','bul.2','qat.1','ksa.2','uae.1','kuw.1','bhr.1','omn.1','mar.1','mar.2','tun.1','alg.1','egy.1','isr.1','cyp.1','gre.2','aut.2','den.2','swe.2','nor.2','fin.1','irl.1','wal.1','nir.1','isl.1','bih.1','mne.1','kos.1','alb.1','mkd.1','geo.1','arm.1','aze.1','kaz.1','blr.1','lat.1','ltu.1','est.1','mlt.1','and.1','lux.1','rus.2','ken.1','nga.1','rwa.1','zam.1','eth.1','gha.1','jam.1','irq.1','leb.1','jor.1','fra.3','bel.2','ned.3','eng.u21','esp.u19','fra.u19','ita.u19','bra.3','ger.4','aut.3','sco.3','sco.4','chn.2','jpn.2','kor.1','kor.2','tha.1','vie.1','idn.1','mys.1','aus.2','usa.2'];
+const d = new Date().toISOString().slice(0, 10).replace(/-/g, ''), d1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+for (const s of C) { let n = 0, name = ''; for (const k of [d, d1]) { try { const j = await (await fetch(`${S}${s}/scoreboard?dates=${k}`, { headers: H })).json(); n += (j.events || []).length; name = j.leagues?.[0]?.name || name; } catch {} } out.push(`ESPN ${s.padEnd(8)} ${n ? 'VAR ' + n + ' mac' : 'yok'} ${name}`); }
+for (const io of [3336919, 3336339, 3336933]) { for (const u of [`https://sportsbookv2.iddaa.com/sportsbook/event/${io}`, `https://sportsbookv2.iddaa.com/sportsbook/results?eventId=${io}`, `https://statisticsv2.iddaa.com/statistics/eventsummary/1/${io}`]) {
+  try { const r = await fetch(u, { headers: H }); const t = await r.text(); out.push(`IDDAA ${r.status} ${u} :: ${t.slice(0, 300).replace(/\s+/g, ' ')}`); } catch (e) { out.push(`IDDAA hata ${u} ${e.message}`); } } }
+console.log(out.join('\n')); fs.mkdirSync('probe-out', { recursive: true }); fs.writeFileSync('probe-out/kapsam.txt', out.join('\n'));
