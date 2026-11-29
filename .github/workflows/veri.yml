@@ -1,8 +1,14 @@
 name: Gunluk veri
+# GitHub'in zamanlanmis calismalari yogunlukta cogu zaman atlaniyor (gunde 19 yerine 3-4 calisma).
+# Bu yuzden her calisma bir dongudur: veri hattini calistirir, ~40 dk bekler, tekrarlar (en fazla ~5,5 saat).
+# Sirada yeni bir calisma (zamanlayici, elle ya da kod degisikligi) bekliyorsa dongu iki tur arasinda biter ve
+# yenisi en guncel kodla devralir. Sure dolunca dongu kendi yerine yeni bir calisma baslatir (workflow_dispatch);
+# boylece zamanlayicilar hic tetiklenmese bile veri saatlik kalir.
 on:
   schedule:
     - cron: '17 4 * * *'
     - cron: '41 5-21 * * *'
+    - cron: '11 */2 * * *'
     - cron: '5 23 * * *'
   workflow_dispatch:
   push:
@@ -10,29 +16,43 @@ on:
     paths: [tools/**, web/src/rating.js, web/src/dcglobal.js, web/src/espn.js, web/src/football.js, web/src/kombine.js, web/src/oran.js, .github/workflows/veri.yml]
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: veri
   cancel-in-progress: false
 jobs:
   veri:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Onceki veriyi al
+      - name: Veri dongusu
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          mkdir -p out
-          if git fetch -q origin veri; then git --work-tree=out checkout origin/veri -- . && git reset -q; fi
-          ls out || true
-      - name: Veriyi topla
-        run: node tools/veri.mjs out
-      - name: veri dalina yaz
-        run: |
-          cd out
-          git init -q -b veri && git config user.name veri-bot && git config user.email veri-bot@users.noreply.github.com
-          printf '# Uygulama verisi\n\nHer gun GitHub Actions ile otomatik guncellenir. Kaynaklar: ESPN, EuroLeague, TBF, martj42/international_results (CC0).\nYalnizca egitim ve eglence amaclidir.\n' > README.md
-          git add -A && git commit -qm "veri $(date -u +%F)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" veri
+          start=$SECONDS; round=0
+          waiting() { [ "$(gh api "repos/$REPO/actions/workflows/veri.yml/runs?status=pending&per_page=5" --jq '.total_count' 2>/dev/null || echo 0)" != "0" ] || [ "$(gh api "repos/$REPO/actions/workflows/veri.yml/runs?status=queued&per_page=5" --jq '.total_count' 2>/dev/null || echo 0)" != "0" ]; }
+          while :; do
+            round=$((round + 1)); echo "::group::Tur $round ($(TZ=Europe/Istanbul date +%H:%M) TR)"
+            git fetch -q origin main && git reset -q --hard origin/main          # her turda en guncel kod
+            rm -rf out && mkdir -p out
+            if git fetch -q origin veri; then git --work-tree=out checkout origin/veri -- . && git reset -q; fi
+            if node tools/veri.mjs out; then
+              ( cd out
+                git init -q -b veri && git config user.name veri-bot && git config user.email veri-bot@users.noreply.github.com
+                printf '# Uygulama verisi\n\nHer gun GitHub Actions ile otomatik guncellenir. Kaynaklar: ESPN, EuroLeague, TBF, iddaa, football-data.co.uk, Action Network, martj42/international_results (CC0).\nYalnizca egitim ve eglence amaclidir.\n' > README.md
+                git add -A && git commit -qm "veri $(date -u +%FT%H:%M)"
+                git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" veri ) || echo "yazilamadi"
+            else echo "veri.mjs hata verdi; sonraki turda tekrar"; fi
+            echo "::endgroup::"
+            # ~40 dk bekle; sirada yeni calisma varsa birak (o devralir); 5 saati gecince bitir (bir sonraki tetik devralir)
+            for i in $(seq 1 40); do
+              if waiting; then echo "Sirada yeni calisma var, devrediliyor."; exit 0; fi
+              if [ $((SECONDS - start)) -gt $((300 * 60)) ]; then echo "Sure doldu; yeni calisma baslatiliyor."; gh workflow run veri.yml -R "$REPO" --ref main || true; exit 0; fi
+              sleep 60
+            done
+          done

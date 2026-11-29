@@ -123,6 +123,8 @@ const RESEARCH = `<details class="card"><summary><b>Neden 7 maçta 1-2 tutuyor?<
     <p class="muted" style="margin:6px 0 0">📉 işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
 const needDaily = (busy) => `<div class="card"><h2>Günlük <span class="tag">gerçek oranlar</span></h2><p class="muted">Günlük banko kombine, basketbol kuponları ve gol listeleri her sabah iddaa oranlarıyla hazırlanır.</p>
     <button id="k-dd" class="primary" style="width:100%">${busy ? 'İndiriliyor…' : 'Günlük verisini indir'}</button></div>`;
+/** Veri hattinin son guncellemesi: 2 saatten eskiyse gecikme oldugu acikca yazilir. */
+const stale = (G) => { const age = Date.now() - Date.parse(G.updated || 0); return age > 2 * 36e5 ? `<b class="miss">Veri hattı gecikti</b>: son güncelleme ${hm(G.updated)}. Birazdan kendiliğinden gelir; aşağıdaki “Yenile” ile kontrol edebilirsin.` : `Kuponlar sabah 07:00'den sonra iddaa bülteniyle kurulur (son güncelleme ${hm(G.updated)}).`; };
 const days = () => ({ today: istDay(Date.now()), yest: istDay(Date.now() - 864e5) });
 /** Bolum dugmelerindeki kisa durum yazisi. */
 export function dailyBadges() {
@@ -141,7 +143,7 @@ export function dailyBadges() {
 function listPart(G, k, today, yest) {
   const [title, cls, info] = LISTS[k], T = G.days[today], Y = G.days[yest], S = G.sum?.[k];
   const parts = [`<h3 style="margin:4px 4px 8px">${title} · ${dm(today)}</h3>`];
-  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz hazır değil (iddaa bülteni bekleniyor; veri hattı sabah 07:17'den itibaren çalışır).</p></div>`);
+  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz hazır değil. ${stale(G)}</p></div>`);
   if (Y?.[k]) parts.push(listCard(Y[k], `Dün · ${title}`, '', cls, true));
   const ds = Object.keys(G.days).sort().filter((d) => d < today && G.days[d][k]).slice(-10).reverse();
   if (ds.length) parts.push(`<div class="card"><h2>Son günler <span class="tag">${S ? `${S.hits ?? 0} maç tuttu · beklenen ${num(S.exp ?? 0, 1)}` : ''}</span></h2><table class="ktab"><tr><th>Gün</th><th>Tutan</th><th>Beklenen</th></tr>
@@ -152,7 +154,7 @@ function listPart(G, k, today, yest) {
 function bankoPart(G, today, yest) {
   const T = G.days[today], Y = G.days[yest];
   return [`<h3 style="margin:4px 4px 8px">Günlük · ${dm(today)}</h3>`,
-    T?.combo ? comboCard(T.combo, 'Günlük banko kombinen') : `<div class="card"><h2>Günlük banko kombinen</h2><p class="muted">Bugün için henüz kurulmadı (iddaa bülteni ve maç eşleşmesi bekleniyor). Veri hattı her sabah 07:17'de ve gün içinde birkaç kez çalışır.</p></div>`,
+    T?.combo ? comboCard(T.combo, 'Günlük banko kombinen') : `<div class="card"><h2>Günlük banko kombinen</h2><p class="muted">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`,
     trial(G, today, '15 günlük deneme · futbol'),
     Y?.combo ? comboCard(Y.combo, `Dünün kombinesi · ${dm(yest)}`) : '',
     `<details class="card"><summary><b>Kombine nasıl kuruluyor?</b></summary><p class="muted" style="margin:8px 0 0">Kombine iddaa'nın gerçek oranlarıyla kurulur: her seçimin olasılığı oranlardan kâr payı temizlenerek bulunur, istatistik modeli açıkça karşı çıkıyorsa seçim alınmaz; toplam oranı 1,35–1,45 olan, MBS kuralına uyan ve tutma olasılığı en yüksek 2–3'lü seçilir. Sonuçlar biriktikçe oran olasılıkları gerçekleşen oranlara göre kendiliğinden düzeltilir. Son güncelleme ${hm(G.updated)}.</p></details>`].join('');
