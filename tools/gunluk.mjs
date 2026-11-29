@@ -52,6 +52,8 @@ export function bestCmb(legs, lo = 3, hi = 8) {
 }
 
 /** Kombine: 2-3 secim, farkli maclar, toplam oran [lo, hi], MBS kurali; tutma olasiligi en yuksek olan. */
+/** Oran birlestirme: baremli pazarlar ({'2.5': [...], '3.5': [...]}) baremi baremine birlesir; bultende sadece 2,5 gelince 3,5 silinmez. */
+export function mergeOd(a = {}, b = {}) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = v && a[k] && !Array.isArray(v) && !Array.isArray(a[k]) && typeof v === 'object' ? { ...a[k], ...v } : v; return o; }
 export function bestCombo(legs, lo = 1.35, hi = 1.45, minLegs = 2) {
   const C = legs.filter((l) => l.odd >= 1.08 && l.odd <= hi && l.p >= 0.62).sort((a, b) => b.p - a.p).slice(0, 90);
   let best = null;
@@ -102,7 +104,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     while (s.length > 30) s.splice(1, 1);                                     // ilk (acilis) kalir, aradakiler seyrelir
     const q = m.pr ? Object.fromEntries(footLegs({ ...m, f: leagues[m.lg]?.f }, cal).map((l) => [l.mk, r3(l.q)])) : h0?.q || null;
     // od: bultenin ana pazarlari + daha once cekilen mac detayindaki pazarlar (skor, iki yarida KG, IY/MS ...); dt: detay zamani
-    hist.ev[m.id] = { t: m.t, lg: m.lg, h: m.h, a: m.a, io: e.io, mbs: e.mbs, od: { ...(h0?.dt ? h0.od : {}), ...e.od }, dt: h0?.dt || 0, od0: h0?.od0 || e.od, t0: h0?.t0 || NOW.toISOString(), s, q, pc: c || h0?.pc || null };   // od0: ilk gorulen oranlar
+    hist.ev[m.id] = { t: m.t, lg: m.lg, h: m.h, a: m.a, io: e.io, mbs: e.mbs, od: mergeOd(h0?.dt ? h0.od : {}, e.od), dt: h0?.dt || 0, od0: h0?.od0 || e.od, t0: h0?.t0 || NOW.toISOString(), s, q, pc: c || h0?.pc || null };   // od0: ilk gorulen oranlar
   }
   for (const [id, h] of Object.entries(hist.ev)) if (Date.parse(h.t) < now - 120 * 864e5) delete hist.ev[id];
   writeJson('f/oran.json', hist);
@@ -134,8 +136,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const due = matches.filter((m) => m.io && m.st === 'pre' && hist.ev[m.id]).filter((m) => { const tt = Date.parse(m.t) - now, h = hist.ev[m.id], age = now - (h.dt || 0); return tt > 5 * 6e4 && tt < 30 * 36e5 && (!h.dt || (tt < 4 * 36e5 ? age > 50 * 6e4 : age > 6 * 36e5)); })
       .sort((x, y) => (hist.ev[x.id].dt || 0) - (hist.ev[y.id].dt || 0) || Date.parse(x.t) - Date.parse(y.t)).slice(0, 220);
     const det = await pool(due, 4, async (m) => { try { const j = await get(IDDAA_EVENT(m.io)); return j?.data ? [m, parseIddaa(j.data)] : null; } catch { return null; } });
-    let n = 0; for (const x of det) { if (!x) continue; const [m, d] = x, h = hist.ev[m.id]; h.od = { ...h.od, ...d.od }; delete h.od.skor; delete h.od.iyskor; Object.assign(h.od, d.od.skor ? { skor: d.od.skor } : {}, d.od.iyskor ? { iyskor: d.od.iyskor } : {}); h.dt = now; n++; }
-    for (const m of matches) if (m.io && hist.ev[m.id]?.dt) m.od = { ...hist.ev[m.id].od, ...m.od, ...(hist.ev[m.id].od.skor ? { skor: hist.ev[m.id].od.skor } : {}), ...(hist.ev[m.id].od.iyskor ? { iyskor: hist.ev[m.id].od.iyskor } : {}) };
+    let n = 0; for (const x of det) { if (!x) continue; const [m, d] = x, h = hist.ev[m.id]; const { skor, iyskor, ...rest } = d.od; h.od = mergeOd(h.od, rest); delete h.od.skor; delete h.od.iyskor; if (skor) h.od.skor = skor; if (iyskor) h.od.iyskor = iyskor; h.dt = now; n++; }   // skor pazarlari birlesmez: kapanan skor secenegi kalmasin
+    for (const m of matches) if (m.io && hist.ev[m.id]?.dt) { const H = hist.ev[m.id].od; m.od = mergeOd(H, m.od); if (H.skor) m.od.skor = H.skor; if (H.iyskor) m.od.iyskor = H.iyskor; }
     writeJson('f/oran.json', hist); console.log(`gunluk: ${n}/${due.length} mac detayi alindi`);
   }
   if (!day.combo && upcoming.length && !early) {
@@ -164,7 +166,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const L = upcoming.filter((m) => !(S.ht && !htLeague.get(m.lg)) && S.odd(m.od) > 1).map((m) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[k] == null) return null;
       return { id: m.id, io: m.io, mk: k, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, p: r3(P(k, pr[k])), pm: r3(pr[k + 'm'] ?? null), pd: r3(pr[k + 'd'] ?? null), odd: S.odd(m.od) ?? null, mv: move(m), ...(S.mb ? { mbs: iddaa.find((e) => e.io === m.io)?.mb?.[S.mb] ?? null } : {}), res: null }; })
       .filter(Boolean).sort((x, y) => y.p - x.p);
-    if (!day[key]) { if (L.length >= 7) day[key] = { built: NOW.toISOString(), legs: L.slice(0, 10) }; continue; }
+    if (!day[key]) { if (L.length >= 7) { day[key] = { built: NOW.toISOString(), legs: L.slice(0, 10) }; if (day.eksik) delete day.eksik[key]; } else (day.eksik ||= {})[key] = [L.length, NOW.toISOString()]; continue; }
     const legs = day[key].legs, keep = legs.filter((l) => startedL(l) || (l.odd > 1 && inBulletin.has(l.io) && S.odd(matches.find((m) => m.id === l.id)?.od || {}) > 1));
     if (keep.length === legs.length) continue;
     const have = new Set(keep.map((l) => l.id)), add = L.filter((c) => !have.has(c.id)).slice(0, legs.length - keep.length);
@@ -178,7 +180,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   if (upcoming.length && !early) {
     for (const [key, sides] of Object.entries(FAM)) {
       const L = upcoming.map((m) => sides.map((k) => cmbLeg(m, k)).filter(Boolean).sort((x, y) => y.p - x.p)[0]).filter(Boolean).sort((x, y) => y.p - x.p);
-      if (!day[key]) { if (L.length >= 7) day[key] = { built: NOW.toISOString(), legs: L.slice(0, 10) }; continue; }
+      if (!day[key]) { if (L.length >= 7) { day[key] = { built: NOW.toISOString(), legs: L.slice(0, 10) }; if (day.eksik) delete day.eksik[key]; } else (day.eksik ||= {})[key] = [L.length, NOW.toISOString()]; continue; }
       const legs = day[key].legs, keep = legs.filter((l) => startedL(l) || (inBulletin.has(l.io) && cmbOdd(l.mk, matches.find((m) => m.id === l.id)?.od || {}) > 1));
       if (keep.length === legs.length) continue;
       const have = new Set(keep.map((l) => l.id)), add = L.filter((c) => !have.has(c.id)).slice(0, legs.length - keep.length);

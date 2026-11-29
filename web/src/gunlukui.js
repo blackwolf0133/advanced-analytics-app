@@ -149,7 +149,7 @@ export function dailyBadges() {
 function listPart(G, k, today, yest) {
   const [title, cls, info] = LISTS[k], T = G.days[today], Y = G.days[yest], S = G.sum?.[k];
   const parts = [`<h3 style="margin:4px 4px 8px">${title} · ${dm(today)}</h3>`];
-  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz hazır değil. ${stale(G)}</p></div>`);
+  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">${T?.eksik?.[k] ? `Bugün iddaa'da bu bahsi açık ve henüz başlamamış yalnızca <b>${T.eksik[k][0]}</b> maç var; liste en az 7 maçla kurulur. Veri hattı her turda (yaklaşık saatte bir) yeniden dener; maç detayları geldikçe sayı artabilir.` : `Bugün için henüz hazır değil. ${stale(G)}`}</p></div>`);
   if (Y?.[k]) parts.push(listCard(Y[k], `Dün · ${title}`, '', cls, true));
   const ds = Object.keys(G.days).sort().filter((d) => d < today && G.days[d][k]).slice(-10).reverse();
   if (ds.length) parts.push(`<div class="card"><h2>Son günler <span class="tag">${S ? `${S.hits ?? 0} maç tuttu · beklenen ${num(S.exp ?? 0, 1)}` : ''}</span></h2><table class="ktab"><tr><th>Gün</th><th>Tutan</th><th>Beklenen</th></tr>
