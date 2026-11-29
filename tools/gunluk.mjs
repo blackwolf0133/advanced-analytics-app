@@ -1,7 +1,7 @@
 // Gunluk: iddaa bulteninin gercek oranlariyla gunluk banko kombine (toplam oran 1,35-1,45), 6+ gol ve
 // iki yarida karsilikli gol listeleri. Her gun bir kez, maclar baslamadan dondurulur; ertesi gun sonuclari islenir.
 // Ayrica her macin mac oncesi son oranlari saklanir (f/oran.json): sonuc biriktikce oran olasiliklari kalibre edilir.
-import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit } from '../web/src/oran.js';
+import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
 import { consensus } from './konsensus.mjs';
@@ -69,6 +69,14 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   } catch (e) { console.warn('gunluk: iddaa', e.message); }
   const pairs = matchEvents(matches, iddaa);
   console.log(`gunluk: iddaa ${iddaa.length} mac, ESPN ile eslesen ${pairs.size}`);
+  // kapsam teshisi: 48 saat icindeki iddaa maclarindan analiz edilemeyenler (lig bazinda) ve ayni saatteki en yakin ESPN maci
+  try {
+    const usedIo = new Set([...pairs.values()].map((e) => e.io)), soon = iddaa.filter((e) => Date.parse(e.d) < now + 48 * 36e5), byLg = {};
+    for (const e of soon) { const L = (byLg[e.lg] ||= { n: 0, ok: 0, ex: [] }); L.n++; if (usedIo.has(e.io)) { L.ok++; continue; }
+      if (L.ex.length < 3) { const t = Date.parse(e.d); let best = null, bs = 0; for (const m of matches) { if (Math.abs(Date.parse(m.t) - t) > 15 * 6e4) continue; const sc = nameSim(m.h, e.h) + nameSim(m.a, e.a); if (sc > bs) { bs = sc; best = m; } }
+        L.ex.push([e.h, e.a, e.d.slice(5, 16), best ? `${best.h} - ${best.a} [${best.lg}] ${bs.toFixed(2)}` : null]); } }
+    writeJson('f/kapsam.json', { v: 2, updated: NOW.toISOString(), n: soon.length, ok: soon.filter((e) => usedIo.has(e.io)).length, lg: byLg });
+  } catch (e) { console.warn('kapsam', e.message); }
   // 2) maclara oran ekle (telefonda gosterilir) ve mac oncesi son oranlari sakla
   const snap = (od) => [od.ms?.[0], od.ms?.[1], od.ms?.[2], od.ou?.['2.5']?.[1], od.ou?.['2.5']?.[0], od.kg?.[0], od.kg?.[1]].map((x) => x ?? null);
   let cons = new Map(); try { cons = await consensus(get, matches.filter((m) => m.st === 'pre' && pairs.has(m.id))); } catch (e) { console.warn('konsensus', e.message); }
