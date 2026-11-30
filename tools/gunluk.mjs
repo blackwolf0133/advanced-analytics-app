@@ -203,6 +203,17 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       if (b) { day[ck] = { built: NOW.toISOString(), odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log(`gunluk: ${ck}`, JSON.stringify(day[ck].legs.map((l) => [l.h, l.label, l.odd, l.p]))); }
     }
   }
+  // 4c) Gunun guclu secimleri: her mactan TEK secim (en olasi), iddaa orani >= 1,20 ve olasilik >= %70; en fazla 10.
+  // Nadir pazarlarin (6+ gol, iki yarida KG ...) aksine burada secimlerin cogu tutar; kayip kaynagi yalnizca iddaa marjidir.
+  if (!day.guclu && upcoming.length && !early) {
+    const L = upcoming.map((m) => {
+      const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
+      const c = marketLegs(m.od).filter((l) => l.odd >= 1.2 && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), pm: r3(l.pm), mbs: io?.mb?.[l.mbKey] ?? m.mbs ?? 3, ht: l.ht }))
+        .concat(CMB.map((k) => { const odd = cmbOdd(k, m.od); return odd >= 1.2 && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), pm: r3(pr[k + 'm'] ?? pr[k]), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean));
+      const b = c.sort((x, y) => y.p - x.p)[0]; return b && b.p >= 0.7 ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, res: null } : null;
+    }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 10);
+    if (L.length >= 3) day.guclu = { built: NOW.toISOString(), legs: L };
+  }
   // 4b) kapanis orani: baslamamis secimlerin guncel oranı her calismada yazilir; mac baslayinca son deger kapanis olur
   const byIo = new Map(iddaa.map((e) => [e.io, e]));
   for (const d of Object.values(store.days)) {
@@ -233,6 +244,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     };
     if (d.combo) { for (const l of d.combo.legs) { const R = legRule(l.mk); settle(l, R.hit, R.ht); }
       const rs = d.combo.legs.map((l) => l.res); d.combo.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
+    if (d.guclu) { for (const l of d.guclu.legs) settle(l, /^C/.test(l.mk) ? (h, a) => cmbHit(l.mk, h, a) : legRule(l.mk)?.hit || (() => null), !!l.ht);
+      const L = d.guclu.legs.filter((l) => l.res === 'W' || l.res === 'L'); d.guclu.hits = L.filter((l) => l.res === 'W').length; d.guclu.n = L.length; d.guclu.exp = r3(L.reduce((a, l) => a + l.p, 0)); d.guclu.done = d.guclu.legs.every((l) => l.res); }
     for (const key of Object.keys(FAM)) { if (!d[key]) continue; for (const l of d[key].legs) settle(l, (h, a) => cmbHit(l.mk, h, a), false);
       const top = d[key].legs.slice(0, 7); d[key].hits = top.filter((l) => l.res === 'W').length; d[key].done = top.every((l) => l.res); d[key].exp = r3(top.reduce((s, l) => s + l.p, 0)); }
     for (const ck of Object.keys(CMB_COUPONS)) { const c = d[ck]; if (!c) continue; for (const l of c.legs) settle(l, (h, a) => cmbHit(l.mk, h, a), false);
@@ -247,7 +260,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   let best = 0, run = 0; for (const c of done) { run = c.res === 'W' ? run + 1 : 0; best = Math.max(best, run); }
   const lists = (key) => { const L = ds.map((d) => store.days[d][key]).filter((x) => x && x.done); return { days: L.length, hits: L.reduce((s, x) => s + x.hits, 0), exp: r3(L.reduce((s, x) => s + x.exp, 0)) }; };
   const cstat = (ck) => { const D = ds.map((d) => store.days[d][ck]).filter((c) => c && c.res && c.res !== 'V'); let st = 0; for (let i = D.length - 1; i >= 0 && D[i].res === 'W'; i--) st++; return { days: D.length, won: D.filter((c) => c.res === 'W').length, exp: r3(D.reduce((s, c) => s + c.p, 0)), streak: st }; };
-  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), cmbC: cstat('cmbC'), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
+  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), cmbC: cstat('cmbC'), guclu: (() => { const G = ds.map((d) => store.days[d].guclu).filter((g) => g?.n); return { days: G.length, n: G.reduce((a, g) => a + g.n, 0), hits: G.reduce((a, g) => a + g.hits, 0), exp: r3(G.reduce((a, g) => a + g.exp, 0)) }; })(), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
   store.ozet = summarize(store.days, LIST_KEYS);
   store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots, w: o.knots ? r3(o.n / (o.n + 3000)) : 0 }]));
   store.updated = NOW.toISOString();

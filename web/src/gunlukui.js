@@ -37,7 +37,8 @@ function listCard(L, title, info, cls, past) {
   const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div></div>
     <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div></div></div>`;
   const exp = top.reduce((s, l) => s + l.p, 0);
-  return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu` : '7 maç'}</span></h2>
+  return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu · beklenen ${num(exp, 1)}` : `beklenen ${num(exp, 1)} / 7`}</span></h2>
+    ${!past && exp < 2.5 ? `<div class="rare">Nadir bahis türü: bu listedeki 7 maçtan ortalama <b>${num(exp, 1)}</b> tanesi tutar, yani çoğu yatar. Bu normaldir ve listenin kötü olduğu anlamına gelmez; kupon yapılmaz, istenirse tek tek ve çok küçük tutarla oynanır.</div>` : ''}
     ${past ? '' : `<p class="muted" style="margin:0 0 6px">${info}</p>`}${top.map(row).join('')}
     ${more.length && !past ? `<details><summary class="muted">Sıradaki ${more.length} maç</summary>${more.map((l, i) => row(l, i + 7)).join('')}</details>` : ''}
     <div class="ktot"><span>Beklenen tutan <b>${num(exp, 1)} / 7</b></span><span>7'si birden: <b>${oneIn(top.reduce((s, l) => s * l.p, 1))}</b></span></div></div>`;
@@ -221,6 +222,14 @@ function hfPair(T) {
   return comboCard(c, 'En olası İY/MS ikilisi', 'iyms').replace('</h2>', '</h2><p class="muted" style="margin:-4px 0 6px">1/1 ve 2/2 listelerinin en olası iki maçı. İY/MS iki ayrı tahminin birlikte tutmasını ister; tek maç olarak da oynanabilir.</p>');
 }
 /** "Bugun" ozeti: futbol ve basketbol bankosu canli skorlariyla, dunun sonuclari, seriler. */
+/** Gunun guclu secimleri: her mactan tek, en olasi secim (%70+). */
+function gucluCard(g, title, past) {
+  if (!g) return '';
+  const rows = g.legs.map((l, i) => `<div class="kleg"><div>${past || l.res ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="klabel">${esc(l.label)}</div><div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${l.mbs ? ` · MBS ${l.mbs}` : ''}</div></div>
+    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">oran ${o2(l.odd)}</div></div></div>`).join('');
+  const exp = g.legs.reduce((a, l) => a + l.p, 0);
+  return `<div class="card kcard guclu"><h2>${title} <span class="tag">${g.n ? `${g.hits}/${g.n} tuttu` : `beklenen ${num(exp, 1)} / ${g.legs.length}`}</span></h2>${past ? '' : '<p class="muted" style="margin:0 0 6px">Her maçtan tek seçim: maç sonucu, çifte şans, alt/üst, KG, ilk yarı ve birleşik bahisler arasından tutma ihtimali en yüksek olan (%70 ve üstü, iddaa oranı en az 1,20). Tek tek ya da 2\'li oynanır; çoğu tutar ama hepsi birden tutmaz.</p>'}${rows}</div>`;
+}
 function ozetPart(G, today, yest) {
   const Bk = loadDailyB(), T = G.days[today] || {}, Y = G.days[yest] || {}, BT = Bk?.days?.[today] || {}, BY = Bk?.days?.[yest] || {};
   const legRows = (c) => c.legs.map((l) => `<div class="oz-leg">${mark(l.res)} <span class="grow">${esc(l.h)} – ${esc(l.a)} <span class="muted">· ${esc(l.label)}</span></span>${liveTag(l)}${!l.res && Date.parse(l.t) > Date.now() ? `<span class="muted">${hm(l.t)}</span>` : ''}</div>`).join('');
@@ -228,8 +237,11 @@ function ozetPart(G, today, yest) {
   const res = (c) => (!c ? '<span class="muted">yok</span>' : c.res === 'W' ? '<b class="hit">✓ tuttu</b>' : c.res === 'L' ? '<b class="miss">✗ yattı</b>' : '<span class="muted">bekliyor</span>');
   const lists = [...GOL, ...HFORD.slice(0, 2).map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])].filter(([k]) => Y[k]);
   const sF = G.sum?.combo, sB = Bk?.sum?.combo;
+  const SG = G.sum?.guclu;
   return `<h3 style="margin:4px 4px 8px">Bugün · ${dm(today)}</h3>
+    ${gucluCard(T.guclu, '💪 Günün güçlü seçimleri', false)}${SG?.n ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Güçlü seçim karnesi: ${SG.hits}/${SG.n} tuttu (%${Math.round((SG.hits / SG.n) * 100)}), beklenen ${num(SG.exp, 0)}.</p>` : ''}
     <div class="card">${box(T.combo, '⭐ Futbol banko')}${box(BT.combo, '🏀 Basketbol banko')}${BT.orta ? box(BT.orta, '🏀 Basketbol orta') : ''}${T.cmbA ? box(T.cmbA, '🎯 MS + Üst') : ''}${T.cmbB ? box(T.cmbB, '🎯 MS + KG') : ''}${T.cmbC ? box(T.cmbC, '🎯 Karışık') : ''}</div>
+    ${Y.guclu ? gucluCard(Y.guclu, 'Dün · güçlü seçimler', true) : ''}
     <div class="card"><h2>Dün</h2>
       <div class="pa-k"><span>⭐ Futbol banko</span>${res(Y.combo)}</div><div class="pa-k"><span>🏀 Basketbol banko</span>${res(BY.combo)}</div>
       ${Y.cmbA ? `<div class="pa-k"><span>🎯 MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>🎯 MS + KG</span>${res(Y.cmbB)}</div>` : ''}${Y.cmbC ? `<div class="pa-k"><span>🎯 Karışık</span>${res(Y.cmbC)}</div>` : ''}

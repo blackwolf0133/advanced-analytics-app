@@ -116,14 +116,10 @@ function liveBox(m) {
  */
 function scoreLines(m, p) {
   const fin = m.st === 'post', live = m.st === 'in', fr = m.r ? `${m.r[0]}-${m.r[1]}` : null, hr = m.r1 ? `${m.r1[0]}-${m.r1[1]}` : null;
-  const chip = (x, real, done) => `<span class="skc ${done && real === x[0] ? 'hit' : ''}">${x[0]} <small>%${Math.round(x[1] * 100)}${x[2] ? ` · ${num(x[2], 2)}` : ''}</small></span>`;
-  if (m.sk) {
-    const S = m.sk;
-    const res = (L, real, done) => (done && real ? (L.some((x) => x[0] === real) ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
+  if (m.sk) {   // tek ilk yari ve tek mac skoru (iddaa skor oranlari + gol beklentisi); yuzde gosterilmez
+    const h1 = m.sk.ht[0][0], f1 = m.sk.ft[0][0], hit = (pred, real) => (real ? (pred === real ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
     const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
-    return `<div class="skbox"><div class="skr"><span class="muted">İlk yarı skoru${res(S.ht, hr, htDone)}</span><div>${S.ht.map((x) => chip(x, hr, htDone)).join('')}</div></div>
-      <div class="skr"><span class="muted">Maç skoru${res(S.ft.slice(0, 3), fr, fin)}</span><div>${S.ft.slice(0, 3).map((x) => chip(x, fr, fin)).join('')}</div></div>
-      <p class="muted" style="margin:4px 0 0;font-size:12px">${S.mk ? 'Yanındaki sayı iddaa skor oranı.' : 'iddaa\'da bu maçın skor bahsi henüz açık değil; yalnızca analiz.'} Tam skor tek başına zor bir bahistir: en olası skor bile genelde %10–15 ihtimallidir.${fin && fr ? ` Sonuç ${fr}${S.ft.slice(0, 3).some((x) => x[0] === fr) ? ' <b class="hit">ilk 3 tahminde ✓</b>' : ''}.` : ''}</p></div>`;
+    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>`;
   }
   const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
   return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;
@@ -131,7 +127,7 @@ function scoreLines(m, p) {
 /** Skor karnesi (son 30 gun, veri hattindan). */
 function scoreKarne() {
   const S = read('fg_daily', null)?.skor; if (!S?.n) return '';
-  return `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Skor karnesi (son 30 gün, ${S.n} maç): en olası skor <b>${S.f1}</b> kez tuttu (beklenen ${num(S.e1, 0)}), ilk 3 skordan biri <b>${S.f3}</b> kez (beklenen ${num(S.e3, 0)})${S.nh ? `; ilk yarı en olası skor ${S.h1}/${S.nh} (beklenen ${num(S.eh, 0)})` : ''}.</p>`;
+  return `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Skor karnesi (son 30 gün, ${S.n} maç): maç skoru tahmini <b>${S.f1}</b> kez tuttu${S.nh ? `, ilk yarı skoru <b>${S.h1}</b>/${S.nh}` : ''}.</p>`;
 }
 function list(data, ms) {
   if (!ms.length) return `<div class="card"><p class="muted">Seçili liglerde bu gün maç yok. “Ligler” kutusundan lig ekleyin ya da başka bir gün seçin.</p></div>`;
