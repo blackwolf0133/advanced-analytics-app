@@ -178,8 +178,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   const sidesFor = (m) => {
     const pr = marketProbs(m.od, leagues[m.lg]?.f), q = (fam, k) => (pr[k] != null ? P(fam, pr[k]) : null), p1 = q('MS', '1'), p2 = q('MS', '2'); if (p1 == null || p2 == null) return null;
     const px = Math.max(0, 1 - p1 - p2), u25 = q('OU', 'U2.5'), u35 = q('U3.5', 'U3.5'), kgv = q('KGV', 'KGV'), i05 = q('IU05', 'IU05'), i15 = q('IU15', 'IU15');
-    return { r: [p1, px, p2].indexOf(Math.max(p1, px, p2)), ou: { ...(u25 != null ? { 2.5: u25 >= 0.5 } : {}), ...(u35 != null ? { 3.5: u35 >= 0.5 } : {}) }, ...(kgv != null ? { kg: kgv >= 0.5 } : {}),
-      ht: { ...(i05 != null ? { u05: i05 >= 0.5 } : {}), ...(i15 != null ? { u15: i15 >= 0.5 } : {}) } };
+    return { r: [p1, px, p2], ou: { ...(u25 != null ? { 2.5: u25 } : {}), ...(u35 != null ? { 3.5: u35 } : {}) }, ...(kgv != null ? { kg: kgv } : {}),
+      ht: { ...(i05 != null ? { u05: i05 } : {}), ...(i15 != null ? { u15: i15 } : {}) } };
   };
   const skFor = (m, od = m.od) => { try { return od ? scoreDist(od, leagues[m.lg]?.f ?? 0.443, 4, sidesFor({ ...m, od })) : null; } catch { return null; } };
   const story = new Map();

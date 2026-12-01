@@ -269,33 +269,46 @@ function blendScores(model, mkt) {
   const s = Object.values(out).reduce((x, y) => x + y, 0); for (const k in out) out[k] /= s; return out;
 }
 /**
- * Tutarli skor ("hikaye"): gosterilen mac ve ilk yari skoru, o mac icin olasi olan butun taraflarla uyumlu olur.
- * Taraflar: sonuc (1/X/2 en olasi), 1,5 / 2,5 / 3,5 ust-alt, KG var-yok; ilk yari: 0,5 ve 1,5 ust-alt. Taraflar veri hattinda
- * kalibre edilmis olasiliklardan gelir (listelerle ayni sayilar); verilmezse skor dagilimindan hesaplanir. Uygun skor yoksa
- * kosullar sirayla gevsetilir (3,5 > KG > 2,5 > 1,5). Ilk yari skoru mac skorunu asamaz.
- * Tek tek en olasi skor (cogu zaman 1-1, 1-0, 2-1) 4+ gol ya da ilk yari golu daha olasiyken bile dusuk skor gosterir; bu onu onler.
+ * Skor tahmini ("hikaye"). Temel: her takimin TIPIK gol sayisi (skor dagiliminin takim bazinda medyani; or. 2,8 ve 0,9 gol
+ * beklentisi -> 3-1, 1,2 ve 1,1 -> 1-1). Boylece skorlar maca gore cesitlenir ve beraberlik de cikar.
+ * Sonra yalnizca NET taraflar zorunlu tutulur: bir taraf %50'nin ustundeyse sonuc o olur; 1,5 / 2,5 / 3,5 alt-ust ve KG'de
+ * bir taraf %58'i gecerse skor o tarafa uyar (net bir bahisle celisen skor gosterilmez). Uymazsa kosullara uyan, tipik skora
+ * en yakin (esitlikte en olasi) skor secilir; hic yoksa kosullar sirayla gevsetilir. Olasiliklar veri hattinda kalibre
+ * edilmis degerlerdir (listelerle ayni sayilar); verilmeyenler skor dagilimindan hesaplanir. Ilk yari skoru mac skorunu asamaz.
  */
+export const NET = 0.58;
 const cells = (D) => Object.entries(D).map(([k, p]) => { const [i, j] = k.split(':').map(Number); return { k, i, j, p }; });
-export function sidesOf(D) {
-  const E = cells(D), sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0), res = [sum((e) => e.i > e.j), sum((e) => e.i === e.j), sum((e) => e.i < e.j)];
-  return { r: res.indexOf(Math.max(...res)), ou: Object.fromEntries([1.5, 2.5, 3.5].map((L) => [L, sum((e) => e.i + e.j > L) >= 0.5])), kg: sum((e) => e.i > 0 && e.j > 0) >= 0.5 };
+const median = (E, f) => { const m = new Map(); for (const e of E) m.set(f(e), (m.get(f(e)) || 0) + e.p); const tot = [...m.values()].reduce((a, b) => a + b, 0); let c = 0;
+  for (const k of [...m.keys()].sort((a, b) => a - b)) { c += m.get(k); if (c >= tot / 2) return k; } return 0; };
+export function probsOf(D) {
+  const E = cells(D), sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0);
+  return { r: [sum((e) => e.i > e.j), sum((e) => e.i === e.j), sum((e) => e.i < e.j)], ou: Object.fromEntries([1.5, 2.5, 3.5].map((L) => [L, sum((e) => e.i + e.j > L)])), kg: sum((e) => e.i > 0 && e.j > 0) };
 }
-export function coherentScore(D, sides = null) {
-  const S = { ...sidesOf(D), ...(sides || {}) }; S.ou = { ...sidesOf(D).ou, ...(sides?.ou || {}) };
-  const conds = [[1.5, (e) => (e.i + e.j > 1.5) === S.ou[1.5]], [2.5, (e) => (e.i + e.j > 2.5) === S.ou[2.5]], ['kg', (e) => (e.i > 0 && e.j > 0) === S.kg], [3.5, (e) => (e.i + e.j > 3.5) === S.ou[3.5]]];
-  const okR = (e) => (S.r === 0 ? e.i > e.j : S.r === 1 ? e.i === e.j : e.i < e.j), E = cells(D).sort((a, b) => b.p - a.p);
-  for (let n = conds.length; n >= 0; n--) { const c = E.find((e) => okR(e) && conds.slice(0, n).every(([, f]) => f(e))); if (c) return c.k; }
-  return E[0].k;
+function pickNear(E, conds, ci, cj) {
+  for (let n = conds.length; n >= 0; n--) {
+    const ok = E.filter((e) => conds.slice(0, n).every((f) => f(e))); if (!ok.length) continue;
+    return ok.sort((a, b) => Math.abs(a.i - ci) + Math.abs(a.j - cj) - (Math.abs(b.i - ci) + Math.abs(b.j - cj)) || b.p - a.p)[0].k;
+  }
+  return E.sort((a, b) => b.p - a.p)[0].k;
 }
-export function coherentHT(D, fi, fj, hs = null) {
-  const E = cells(D).filter((e) => e.i <= fi && e.j <= fj).sort((a, b) => b.p - a.p); if (!E.length) return '0:0';
-  const sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0) / E.reduce((s, e) => s + e.p, 0);
-  const H = { u05: sum((e) => e.i + e.j >= 1) >= 0.5, u15: sum((e) => e.i + e.j >= 2) >= 0.5, ...(hs || {}) };
-  const conds = [(e) => (e.i + e.j >= 1) === H.u05, (e) => (e.i + e.j >= 2) === H.u15];
-  for (let n = conds.length; n >= 0; n--) { const c = E.find((e) => conds.slice(0, n).every((f) => f(e))); if (c) return c.k; }
-  return E[0].k;
+export function coherentScore(D, pr = null) {
+  const E = cells(D), g = probsOf(D), r = pr?.r || g.r, ou = { ...g.ou, ...(pr?.ou || {}) }, kg = pr?.kg ?? g.kg;
+  const ci = median(E, (e) => e.i), cj = median(E, (e) => e.j), conds = [];   // gevsetme sirasi: sondan basa (1,5 > KG > 3,5 > 2,5 > sonuc)
+  const w = r.findIndex((x) => x > 0.5); if (w >= 0) conds.push((e) => (w === 0 ? e.i > e.j : w === 1 ? e.i === e.j : e.i < e.j));
+  for (const L of [2.5, 3.5]) { if (ou[L] >= NET) conds.push((e) => e.i + e.j > L); else if (ou[L] <= 1 - NET) conds.push((e) => e.i + e.j < L); }
+  if (kg >= NET) conds.push((e) => e.i > 0 && e.j > 0); else if (kg <= 1 - NET) conds.push((e) => !(e.i > 0 && e.j > 0));
+  if (ou[1.5] >= NET) conds.push((e) => e.i + e.j > 1.5); else if (ou[1.5] <= 1 - NET) conds.push((e) => e.i + e.j < 1.5);
+  return pickNear(E, conds, ci, cj);
 }
-/** sides: { r, ou: {1.5, 2.5, 3.5}, kg, ht: { u05, u15 } } (istege bagli; veri hatti kalibre olasiliklardan verir). */
+export function coherentHT(D, fi, fj, hp = null) {
+  const E = cells(D).filter((e) => e.i <= fi && e.j <= fj); if (!E.length) return '0:0';
+  const tot = E.reduce((s, e) => s + e.p, 0), sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0) / tot;
+  const u05 = hp?.u05 ?? sum((e) => e.i + e.j >= 1), u15 = hp?.u15 ?? sum((e) => e.i + e.j >= 2), conds = [];
+  if (u05 >= NET) conds.push((e) => e.i + e.j >= 1); else if (u05 <= 1 - NET) conds.push((e) => e.i + e.j === 0);
+  if (u15 >= NET) conds.push((e) => e.i + e.j >= 2); else if (u15 <= 1 - NET) conds.push((e) => e.i + e.j <= 1);
+  return pickNear(E, conds, median(E, (e) => e.i), median(E, (e) => e.j));
+}
+/** sides: olasiliklar { r: [p1, px, p2], ou: {2.5, 3.5}, kg, ht: { u05, u15 } } (istege bagli; veri hatti kalibre degerleri verir). */
 export function scoreDist(od, f = 0.443, top = 4, sides = null) {
   const P = marketProbs(od, f); if (!P.xg) return null; const [lh, la] = P.xg;
   const ft = blendScores(grid(lh, la, -0.08), od.skor ? marketScores(od.skor, grid(lh, la, -0.08)) : null);
