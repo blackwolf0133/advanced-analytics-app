@@ -38,6 +38,7 @@ export const SPECIAL = {
 HF.forEach((k, i) => { SPECIAL[`HF${k}`] = { key: `hf${k}`, hit: (h, a, h1, a1) => hfHit(k, h, a, h1, a1), ht: true, odd: (od) => od.iyms?.[i], mb: 'iyms' }; });
 // Birlesik pazar listeleri: her mac icin ailenin en olasi secenegi (or. MS 1 ve 2,5 Ust ya da MS 2 ve 2,5 Ust)
 /** Herhangi bir secimin (liste, kupon, guclu secim) verilen skorla tutup tutmadigi: h-a mac sonu, h1-a1 ilk yari. */
+const csvRows = (t) => { const L = String(t || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean), H = L[0].split(','); return L.slice(1).map((l) => { const v = l.split(','), o = {}; H.forEach((h, i) => (o[h] = v[i])); return o; }); };
 export function pickHit(mk, h, a, h1 = null, a1 = null) {
   if (SPECIAL[mk]) return SPECIAL[mk].ht && h1 == null ? null : SPECIAL[mk].hit(h, a, h1, a1);
   if (/^C/.test(mk)) return cmbHit(mk, h, a);
@@ -95,6 +96,26 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     iddaa = (j?.data?.events || []).filter((e) => e.d * 1000 > now + 5 * 6e4).map((e) => parseIddaa(e, comps)).filter((e) => Object.keys(e.od).length);   // yalnizca baslamamis maclar (canli oranlar alinmaz)
   } catch (e) { console.warn('gunluk: iddaa', e.message); }
   const pairs = matchEvents(matches, iddaa);
+  // 1b) ESPN'de olmayan ama sonuclarini football-data.co.uk'nin verdigi ligler (Polonya, Romanya, Isvicre). Fikstur ve oran
+  // iddaa bulteninden, sonuc football-data'dan gelir: haftada bir guncellenir (sonuc birkac gun gecikebilir) ve ilk yari skoru
+  // yoktur. Bu yuzden bu maclar yalnizca mac sonu pazarli listelere ve 4'lu kuponlara girer; banko ve guclu secimlere girmez.
+  const FDX = { POL: { lg: 'fdx.pol', name: 'Polonya Ekstraklasa · sonuç gecikmeli', re: /^Polonya/ }, ROU: { lg: 'fdx.rou', name: 'Romanya Süper Lig · sonuç gecikmeli', re: /^Romanya/ },
+    SWZ: { lg: 'fdx.sui', name: 'İsviçre Süper Lig · sonuç gecikmeli', re: /^İsviçre/ } };
+  const fdRows = {};
+  await Promise.all(Object.keys(FDX).map(async (c) => { try { const t = await get(`https://www.football-data.co.uk/new/${c}.csv`, { json: false, tries: 1 }); fdRows[c] = csvRows(t); } catch (e) { console.warn('football-data', c, e.message); } }));
+  for (const [c, X] of Object.entries(FDX)) {
+    const rows = fdRows[c]; if (!rows?.length) continue;
+    const last = rows[rows.length - 1].Season, teams = [...new Set(rows.filter((r) => r.Season === last).flatMap((r) => [r.Home, r.Away]))];
+    const best = (n) => teams.reduce((b, t) => { const sc = nameSim(t, n); return sc > b[1] ? [t, sc] : b; }, [null, 0]);
+    const used = new Set([...pairs.values()].map((e) => e.io)); let n = 0;
+    for (const e of iddaa) {
+      if (used.has(e.io) || !X.re.test(e.lg || '') || /Kupa|Kadın|U\d|[2-9]\. Lig|Rezerv|Amatör/i.test(e.lg || '')) continue;
+      const [th, sh] = best(e.h), [ta, sa] = best(e.a); if (sh < 0.5 || sa < 0.5 || th === ta) continue;
+      const m = { id: `fdx|${e.io}`, lg: X.lg, t: e.d, h: e.h, a: e.a, st: 'pre', fdx: [c, th, ta] }; matches.push(m); pairs.set(m.id, e); n++;
+      leagues[X.lg] ||= { name: X.name, ulke: 'Diğer' };
+    }
+    if (n) console.log(`gunluk: ${X.name}: ${n} mac (football-data)`);
+  }
   console.log(`gunluk: iddaa ${iddaa.length} mac, ESPN ile eslesen ${pairs.size}`);
   // kapsam teshisi: 48 saat icindeki iddaa maclarindan analiz edilemeyenler (lig bazinda) ve ayni saatteki en yakin ESPN maci
   try {
@@ -116,13 +137,21 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     while (s.length > 30) s.splice(1, 1);                                     // ilk (acilis) kalir, aradakiler seyrelir
     const q = m.pr ? Object.fromEntries(footLegs({ ...m, f: leagues[m.lg]?.f }, cal).map((l) => [l.mk, r3(l.q)])) : h0?.q || null;
     // od: bultenin ana pazarlari + daha once cekilen mac detayindaki pazarlar (skor, iki yarida KG, IY/MS ...); dt: detay zamani
-    hist.ev[m.id] = { t: m.t, lg: m.lg, h: m.h, a: m.a, io: e.io, mbs: e.mbs, od: mergeOd(h0?.dt ? h0.od : {}, e.od), dt: h0?.dt || 0, od0: h0?.od0 || e.od, t0: h0?.t0 || NOW.toISOString(), s, q, pc: c || h0?.pc || null };   // od0: ilk gorulen oranlar
+    hist.ev[m.id] = { t: m.t, lg: m.lg, h: m.h, a: m.a, io: e.io, mbs: e.mbs, od: mergeOd(h0?.dt ? h0.od : {}, e.od), dt: h0?.dt || 0, od0: h0?.od0 || e.od, t0: h0?.t0 || NOW.toISOString(), s, q, pc: c || h0?.pc || null, ...(m.fdx ? { fdx: m.fdx } : {}) };   // od0: ilk gorulen oranlar
   }
   for (const [id, h] of Object.entries(hist.ev)) if (Date.parse(h.t) < now - 120 * 864e5) delete hist.ev[id];
   writeJson('f/oran.json', hist);
 
+  // 2b) football-data sonuclari (ESPN disi ligler): bitmis maclar icin tarih ve takim adiyla eslesir
+  hist.fdres ||= {};
+  for (const [id, h] of Object.entries(hist.ev)) {
+    if (!h.fdx || hist.fdres[id] || Date.parse(h.t) > now - 2 * 36e5) continue;
+    const [c, th, ta] = h.fdx, t = Date.parse(h.t), r = (fdRows[c] || []).find((x) => x.Home === th && x.Away === ta && Math.abs(Date.parse(x.Date.split('/').reverse().join('-') + 'T12:00:00Z') - t) < 1.6 * 864e5);
+    if (r && r.HG !== '' && !isNaN(+r.HG)) hist.fdres[id] = [+r.HG, +r.AG];
+  }
+  for (const id of Object.keys(hist.fdres)) if (!hist.ev[id]) delete hist.fdres[id];
   // 3) oran olasiliklarinin kalibrasyonu (sonucu belli, mac oncesi orani saklanan maclar)
-  const res = (id) => { const r = ev[id]; if (!r) return null; const aet = r[10]; return [aet ? r[11] : r[5], aet ? r[12] : r[6], r[7], r[8]]; };
+  const res = (id) => { const r = ev[id]; if (!r) { const f = hist.fdres?.[id]; return f ? [f[0], f[1], null, null] : null; } const aet = r[10]; return [aet ? r[11] : r[5], aet ? r[12] : r[6], r[7], r[8]]; };
   const samples = {};
   for (const [id, h] of Object.entries(hist.ev)) {
     const sc = res(id); if (!sc) continue;
@@ -170,6 +199,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   if (!day.combo && upcoming.length && !early) {
     const legs = [];
     for (const m of upcoming) {
+      if (m.fdx) continue;                                             // sonucu gecikmeli lig bankoya girmez
       const model = m.pr ? Object.fromEntries(footLegs({ ...m, f: leagues[m.lg]?.f }, cal).map((l) => [l.mk, l.q])) : {};
       const L0 = hist.ev[m.id]?.od0 ? marketLegs(hist.ev[m.id].od0) : [];
       for (const l of marketLegs(m.od)) {
@@ -225,14 +255,14 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const [ck, fams] of Object.entries(CMB_COUPONS)) {
       if (day[ck]) continue;
       const keys = fams === '*' ? CMB : fams.flatMap((f) => FAM[f]);
-      const pool = upcoming.flatMap((m) => keys.map((k) => cmbLeg(m, k))).filter((l) => l && okStory(l.id, l.mk)), b = bestCmb(pool, 3, 8);
+      const pool = upcoming.filter((m) => !m.fdx).flatMap((m) => keys.map((k) => cmbLeg(m, k))).filter((l) => l && okStory(l.id, l.mk)), b = bestCmb(pool, 3, 8);
       if (b) { day[ck] = { built: NOW.toISOString(), odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log(`gunluk: ${ck}`, JSON.stringify(day[ck].legs.map((l) => [l.h, l.label, l.odd, l.p]))); }
     }
   }
   // 4c) Gunun guclu secimleri: her mactan TEK secim (en olasi), iddaa orani >= 1,20 ve olasilik >= %70; en fazla 10.
   // Nadir pazarlarin (6+ gol, iki yarida KG ...) aksine burada secimlerin cogu tutar; kayip kaynagi yalnizca iddaa marjidir.
   if (!day.guclu && upcoming.length && !early) {
-    const L = upcoming.map((m) => {
+    const L = upcoming.filter((m) => !m.fdx).map((m) => {
       const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
       const c = marketLegs(m.od).filter((l) => l.odd >= 1.2 && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), pm: r3(l.pm), mbs: io?.mb?.[l.mbKey] ?? m.mbs ?? 3, ht: l.ht }))
         .concat(CMB.map((k) => { const odd = cmbOdd(k, m.od); return odd >= 1.2 && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), pm: r3(pr[k + 'm'] ?? pr[k]), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean));
@@ -303,7 +333,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       if (l.res) return;
       const sc = res(l.id), gm = gunM.get(l.id);
       if (gm && /POSTP|CANC|ABAND|SUSP/i.test(gm.sn || '')) { l.res = 'V'; return; }
-      if (!sc) { if (Date.parse(l.t) < now - 3 * 864e5) l.res = 'V'; return; }
+      if (!sc) { if (Date.parse(l.t) < now - (/^fdx\|/.test(l.id) ? 10 : 3) * 864e5) l.res = 'V'; return; }
       if (needHt && sc[2] == null) { l.res = 'V'; return; }
       l.sc = sc; l.res = hitF(...sc) ? 'W' : 'L';
     };
@@ -356,4 +386,5 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     m.io = m.io || h?.io; m.mbs = h?.mbs ?? null;
     m.od = { ms: od.ms, ...(od.ou?.['2.5'] ? { ou: { '2.5': od.ou['2.5'] } } : {}), kg: od.kg, ...(od.skor ? { skor: od.skor } : {}), ...(od.iyskor ? { iyskor: od.iyskor } : {}) };
   }
+  for (let i = matches.length - 1; i >= 0; i--) if (matches[i].fdx) matches.splice(i, 1);   // ESPN disi maclar f/gun.json'a yazilmaz (listelerdeki secimler kendi bilgisini tasir)
 }
