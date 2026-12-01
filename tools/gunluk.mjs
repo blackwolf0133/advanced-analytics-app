@@ -101,7 +101,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // yoktur. Bu yuzden bu maclar yalnizca mac sonu pazarli listelere ve 4'lu kuponlara girer; banko ve guclu secimlere girmez.
   const FDX = { POL: { lg: 'fdx.pol', name: 'Polonya Ekstraklasa · sonuç gecikmeli', re: /^Polonya/ }, ROU: { lg: 'fdx.rou', name: 'Romanya Süper Lig · sonuç gecikmeli', re: /^Romanya/ },
     SWZ: { lg: 'fdx.sui', name: 'İsviçre Süper Lig · sonuç gecikmeli', re: /^İsviçre/ } };
-  const fdRows = {};
+  const fdRows = {}, fdStat = {};
   await Promise.all(Object.keys(FDX).map(async (c) => { try { const t = await get(`https://www.football-data.co.uk/new/${c}.csv`, { json: false, tries: 1 }); fdRows[c] = csvRows(t); } catch (e) { console.warn('football-data', c, e.message); } }));
   for (const [c, X] of Object.entries(FDX)) {
     const rows = fdRows[c]; if (!rows?.length) continue;
@@ -114,7 +114,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       const m = { id: `fdx|${e.io}`, lg: X.lg, t: e.d, h: e.h, a: e.a, st: 'pre', fdx: [c, th, ta] }; matches.push(m); pairs.set(m.id, e); n++;
       leagues[X.lg] ||= { name: X.name, ulke: 'Diğer' };
     }
-    if (n) console.log(`gunluk: ${X.name}: ${n} mac (football-data)`);
+    fdStat[c] = { satir: rows.length, sezon: last, takim: teams.length, mac: n }; if (n) console.log(`gunluk: ${X.name}: ${n} mac (football-data)`);
   }
   console.log(`gunluk: iddaa ${iddaa.length} mac, ESPN ile eslesen ${pairs.size}`);
   // kapsam teshisi: 48 saat icindeki iddaa maclarindan analiz edilemeyenler (lig bazinda) ve ayni saatteki en yakin ESPN maci
@@ -123,7 +123,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const e of soon) { const L = (byLg[e.lg] ||= { n: 0, ok: 0, ex: [] }); L.n++; if (usedIo.has(e.io)) { L.ok++; continue; }
       if (L.ex.length < 3) { const t = Date.parse(e.d); let best = null, bs = 0; for (const m of matches) { if (Math.abs(Date.parse(m.t) - t) > 15 * 6e4) continue; const sc = nameSim(m.h, e.h) + nameSim(m.a, e.a); if (sc > bs) { bs = sc; best = m; } }
         L.ex.push([e.h, e.a, e.d.slice(5, 16), best ? `${best.h} - ${best.a} [${best.lg}] ${bs.toFixed(2)}` : null]); } }
-    writeJson('f/kapsam.json', { v: 2, updated: NOW.toISOString(), n: soon.length, ok: soon.filter((e) => usedIo.has(e.io)).length, lg: byLg });
+    writeJson('f/kapsam.json', { v: 2, updated: NOW.toISOString(), fdx: { ...Object.fromEntries(Object.keys(FDX).map((c) => [c, fdStat[c] || 'indirilemedi'])) }, n: soon.length, ok: soon.filter((e) => usedIo.has(e.io)).length, lg: byLg });
   } catch (e) { console.warn('kapsam', e.message); }
   // 2) maclara oran ekle (telefonda gosterilir) ve mac oncesi son oranlari sakla
   const snap = (od) => [od.ms?.[0], od.ms?.[1], od.ms?.[2], od.ou?.['2.5']?.[1], od.ou?.['2.5']?.[0], od.kg?.[0], od.kg?.[1]].map((x) => x ?? null);

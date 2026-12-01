@@ -31,6 +31,7 @@ for (const [id, P] of picks) {
   out.nSecim += P.length;
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
     const x = P[i], y = P[j]; if (x.mk === y.mk) continue;
+    if (/^HF/.test(x.mk) && /^HF/.test(y.mk)) continue;   // IY/MS listeleri ayni macin sonuc ihtimalleri (bilerek ortusur)
     if (!compatible(x.mk, y.mk)) out.celiski.push({ mac: `${x.h}-${x.a}`, a: `${x.src}: ${x.label}`, b: `${y.src}: ${y.label}`, kupon: x.coupon || y.coupon });
   }
   const sk = byId.get(id)?.sk; if (!sk) continue;
