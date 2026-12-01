@@ -268,10 +268,40 @@ function blendScores(model, mkt) {
   const out = { ...model }; if (mkt) for (const [k, p] of Object.entries(mkt)) { const a = Math.min(0.97, Math.max(0.001, model[k])), b = Math.min(0.97, Math.max(0.001, p)); out[k] = expit((logit(a) + logit(b)) / 2); }
   const s = Object.values(out).reduce((x, y) => x + y, 0); for (const k in out) out[k] /= s; return out;
 }
-export function scoreDist(od, f = 0.443, top = 4) {
+/**
+ * Tutarli skor ("hikaye"): gosterilen mac ve ilk yari skoru, o mac icin olasi olan butun taraflarla uyumlu olur.
+ * Taraflar: sonuc (1/X/2 en olasi), 1,5 / 2,5 / 3,5 ust-alt, KG var-yok; ilk yari: 0,5 ve 1,5 ust-alt. Taraflar veri hattinda
+ * kalibre edilmis olasiliklardan gelir (listelerle ayni sayilar); verilmezse skor dagilimindan hesaplanir. Uygun skor yoksa
+ * kosullar sirayla gevsetilir (3,5 > KG > 2,5 > 1,5). Ilk yari skoru mac skorunu asamaz.
+ * Tek tek en olasi skor (cogu zaman 1-1, 1-0, 2-1) 4+ gol ya da ilk yari golu daha olasiyken bile dusuk skor gosterir; bu onu onler.
+ */
+const cells = (D) => Object.entries(D).map(([k, p]) => { const [i, j] = k.split(':').map(Number); return { k, i, j, p }; });
+export function sidesOf(D) {
+  const E = cells(D), sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0), res = [sum((e) => e.i > e.j), sum((e) => e.i === e.j), sum((e) => e.i < e.j)];
+  return { r: res.indexOf(Math.max(...res)), ou: Object.fromEntries([1.5, 2.5, 3.5].map((L) => [L, sum((e) => e.i + e.j > L) >= 0.5])), kg: sum((e) => e.i > 0 && e.j > 0) >= 0.5 };
+}
+export function coherentScore(D, sides = null) {
+  const S = { ...sidesOf(D), ...(sides || {}) }; S.ou = { ...sidesOf(D).ou, ...(sides?.ou || {}) };
+  const conds = [[1.5, (e) => (e.i + e.j > 1.5) === S.ou[1.5]], [2.5, (e) => (e.i + e.j > 2.5) === S.ou[2.5]], ['kg', (e) => (e.i > 0 && e.j > 0) === S.kg], [3.5, (e) => (e.i + e.j > 3.5) === S.ou[3.5]]];
+  const okR = (e) => (S.r === 0 ? e.i > e.j : S.r === 1 ? e.i === e.j : e.i < e.j), E = cells(D).sort((a, b) => b.p - a.p);
+  for (let n = conds.length; n >= 0; n--) { const c = E.find((e) => okR(e) && conds.slice(0, n).every(([, f]) => f(e))); if (c) return c.k; }
+  return E[0].k;
+}
+export function coherentHT(D, fi, fj, hs = null) {
+  const E = cells(D).filter((e) => e.i <= fi && e.j <= fj).sort((a, b) => b.p - a.p); if (!E.length) return '0:0';
+  const sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0) / E.reduce((s, e) => s + e.p, 0);
+  const H = { u05: sum((e) => e.i + e.j >= 1) >= 0.5, u15: sum((e) => e.i + e.j >= 2) >= 0.5, ...(hs || {}) };
+  const conds = [(e) => (e.i + e.j >= 1) === H.u05, (e) => (e.i + e.j >= 2) === H.u15];
+  for (let n = conds.length; n >= 0; n--) { const c = E.find((e) => conds.slice(0, n).every((f) => f(e))); if (c) return c.k; }
+  return E[0].k;
+}
+/** sides: { r, ou: {1.5, 2.5, 3.5}, kg, ht: { u05, u15 } } (istege bagli; veri hatti kalibre olasiliklardan verir). */
+export function scoreDist(od, f = 0.443, top = 4, sides = null) {
   const P = marketProbs(od, f); if (!P.xg) return null; const [lh, la] = P.xg;
   const ft = blendScores(grid(lh, la, -0.08), od.skor ? marketScores(od.skor, grid(lh, la, -0.08)) : null);
   const g1 = grid(lh * f, la * f, -0.05), ht = blendScores(g1, od.iyskor ? marketScores(od.iyskor, g1) : null);
-  const best = (D, n, odds) => Object.entries(D).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, p]) => [k.replace(':', '-'), Math.round(p * 1000) / 1000, odds?.[k] ?? null]);
-  return { ft: best(ft, top, od.skor), ht: best(ht, 3, od.iyskor), xg: [Math.round(lh * 100) / 100, Math.round(la * 100) / 100], mk: !!od.skor };
+  const best = (D, n, odds, first) => { const E = Object.entries(D).sort((a, b) => b[1] - a[1]); if (first) E.sort((a, b) => (b[0] === first) - (a[0] === first));
+    return E.slice(0, n).map(([k, p]) => [k.replace(':', '-'), Math.round(p * 1000) / 1000, odds?.[k] ?? null]); };
+  const fk = coherentScore(ft, sides), [fi, fj] = fk.split(':').map(Number), hk = coherentHT(ht, fi, fj, sides?.ht);
+  return { ft: best(ft, top, od.skor, fk), ht: best(ht, 3, od.iyskor, hk), xg: [Math.round(lh * 100) / 100, Math.round(la * 100) / 100], mk: !!od.skor };
 }

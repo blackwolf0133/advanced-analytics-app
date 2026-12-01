@@ -35,7 +35,7 @@ function comboCard(c, title, cls = 'banko') {
 const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">${icon('trending-down')} oran %${Math.round(-mv * 100)} düştü</span>` : mv != null && mv >= 0.08 ? ` · ${icon('trending-up')} oran %${Math.round(mv * 100)} yükseldi` : '');
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
-  const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div></div>
+  const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div>${!past && l.sk && l.p >= 0.3 ? `<div class="skn">Skor tahmini İY ${l.sk[2]}-${l.sk[3]} · MS ${l.sk[0]}-${l.sk[1]}: bu seçim tutma ihtimali en yüksek maçlardan biri ama yine de ${pct(1 - l.p)} ihtimalle tutmaz.</div>` : ''}</div>
     <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div></div></div>`;
   const exp = top.reduce((s, l) => s + l.p, 0);
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu · beklenen ${num(exp, 1)}` : `beklenen ${num(exp, 1)} / 7`}</span></h2>
@@ -198,7 +198,7 @@ export function dailySection(key, busy) {
   if (key === 'gol') { const k = GOL.some(([x]) => x === read('kb_gol', 'g6')) ? read('kb_gol', 'g6') : 'g6';
     return `<div class="chips" id="k-sub">${GOL.map(([v, l]) => `<button data-sub="${v}" class="${k === v ? 'primary' : ''}">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
   if (key === 'iyms') { const k = HFORD.includes(read('kb_hf', '11')) ? read('kb_hf', '11') : '11';
-    return `<div class="card"><h2>İY / MS <span class="tag">ilk yarı / maç sonu</span></h2><p class="muted" style="margin:0">İlk rakam ilk yarı, ikinci rakam maç sonucu; <b>0 = beraberlik</b>. Örnek: 1/0 = ilk yarı ev sahibi önde, maç berabere. Her seçenek için günün en olası 7 maçı listelenir.</p></div>`
+    return `<div class="card"><h2>İY / MS <span class="tag">ilk yarı / maç sonu</span></h2><p class="muted" style="margin:0">İlk rakam ilk yarı, ikinci rakam maç sonucu; <b>0 = beraberlik</b>. Örnek: 1/0 = ilk yarı ev sahibi önde, maç berabere. Bir maç birden fazla İY/MS listesinde görünebilir: bunlar aynı maçın farklı sonuç ihtimalleridir, aynı anda tutmazlar, birlikte oynanmaz. Her seçenek için günün en olası 7 maçı listelenir.</p></div>`
       + hfPair(G.days[today]) + `<div class="chips hf" id="k-sub">${HFORD.map((v) => `<button data-sub="hf${v}" class="${k === v ? 'primary' : ''}">${hfName(v)}</button>`).join('')}</div>` + listPart(G, 'hf' + k, today, yest); }
   if (key === 'h4') return h4Part(G, today, yest);
   if (key === 'msgol') return msgolPart(G, today, yest);
