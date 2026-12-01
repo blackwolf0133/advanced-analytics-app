@@ -4,6 +4,7 @@ import * as T from './today.js';
 import * as B from './basket.js';
 import { read, write } from './store.js';
 import { $, esc, pct, num } from './ui.js';
+import { icon } from './icons.js';
 import { httpGet } from './net.js';
 import { dailySection, dailyBadges, downloadDaily, loadDaily, screenLegs } from './gunlukui.js';
 import { watchLive } from './livekupon.js';
@@ -69,15 +70,15 @@ function couponCard(c, mode, ctx) {
     ${ctx.lines.map(([bt, label]) => btLine(bt, mode, st.n, label)).join('')}
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
-const SECS = [['ozet', '🏠', 'Bugün', 'özet ve canlı skor'], ['banko', '⭐', 'Günlük banko', 'futbol kombine'], ['basket', '🏀', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['gol', '⚽', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', '🎯', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', '🚀', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['iyms', '🔄', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', '📒', 'Oyun defterim', 'kâr / zarar · limit'],
-  ['karne', '📊', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', '💰', 'Para akışı', 'büyük bahisler'], ['mine', '📌', 'Kuponlarım', 'kaydettiklerin'], ['model', '🧪', 'Model kuponları', 'deneysel']];
+const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
+  ['gol', 'football', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['model', 'flask', 'Model kuponları', 'deneysel']];
 const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'iyms', 'karne']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
   b.defter = defterBadge();
   b.mine = list.length ? `${list.length} kupon${wait ? ` · ${wait} sürüyor` : ''}` : 'henüz yok';
-  return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}"><b>${ic} ${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
+  return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}">${icon(ic)}<b>${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
 }
 export function viewKombine(toast) {
   let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol' }[sec] || 'ozet';
@@ -118,12 +119,12 @@ function modelHtml() {
   const modes = st.sport === 'b' ? ['banko', 'surpriz'] : ['banko', 'ms', 'surpriz'];
   const coupons = Object.fromEntries(modes.map((m) => [m, K.coupon(legs, m, st.n)]));
   st.coupons = coupons;
-  const chip = (k, v, cur, attr) => `<button data-${attr}="${k}" class="grow ${cur === k ? 'primary' : ''}" style="min-height:38px;padding:4px 6px">${v}</button>`;
+  const chip = (k, v, cur, attr) => `<button data-${attr}="${k}" class="${cur === k ? 'primary' : ''}">${v}</button>`;
   return `<h3 style="margin:4px 4px 8px">Model kuponları <span class="tag">deneysel</span></h3>
   <div class="warn" style="margin:0 0 10px">Bu kuponlar yalnızca bizim istatistik modelimizle kurulur, iddaa oranlarını kullanmaz. 71.000+ maçlık araştırmada oranlar modelden daha isabetli çıktı; bu yüzden asıl kuponlar “Günlük banko” ve “Basketbol kuponları”dır. Bu bölüm karşılaştırma ve merak için duruyor.</div>
-  <div class="row seg" id="k-sport">${[['f', '⚽ Futbol'], ['b', '◍ Basketbol'], ['fb', 'Karışık']].map(([k, v]) => chip(k, v, st.sport, 'sp')).join('')}</div>
-  <div class="row seg" id="k-when">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['72', '3 gün']].map(([k, v]) => chip(k, v, st.when, 'w')).join('')}</div>
-  <div class="row seg" id="k-n"><span class="muted" style="align-self:center;margin-right:4px">Maç sayısı</span>${[2, 3, 4].map((k) => chip(k, k, st.n, 'n')).join('')}</div>
+  <div class="seg" id="k-sport">${[['f', `${icon('football')} Futbol`], ['b', `${icon('basketball')} Basketbol`], ['fb', 'Karışık']].map(([k, v]) => chip(k, v, st.sport, 'sp')).join('')}</div>
+  <div class="seg" id="k-when">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['72', '3 gün']].map(([k, v]) => chip(k, v, st.when, 'w')).join('')}</div>
+  <div class="seg" id="k-n"><span class="muted">Maç sayısı</span>${[2, 3, 4].map((k) => chip(k, k, st.n, 'n')).join('')}</div>
   ${st.sport !== 'b' ? `<label style="display:flex;gap:8px;align-items:center;margin:0 4px 10px"><input type="checkbox" id="k-mine" ${st.mine ? 'checked' : ''}> Futbolda yalnızca Bugün ekranında seçtiğim ligler</label>` : ''}
   ${need ? `<div class="card"><p class="muted">${st.sport === 'f' ? 'Futbol' : 'Basketbol'} verisi yok.</p><button id="k-dl" class="primary" style="width:100%">${st.busy ? 'İndiriliyor…' : 'Verileri indir'}</button></div>` : ''}
   <p class="muted" style="margin:0 4px 10px">${legs.length ? `${(f.n || 0) + (b.n || 0)} maç tarandı (başlamamış, iddaa'da oynanabilen${st.sport !== 'f' ? ' (basketbolda iddaa barajı olan)' : ''}, iki takımın da yeterli maçı olan).` : 'Bu aralıkta uygun maç bulunamadı.'}${(st.sport !== 'b' && f.ok && !f.cal) || (st.sport !== 'f' && b.ok && !b.cal) ? ' Kalibrasyon verisi henüz inmedi; “Verileri güncelle”ye dokunun.' : ''}</p>
@@ -167,7 +168,7 @@ function savedCard() {
   const exp = done.reduce((s, c) => s + c.q, 0);
   const row = (c) => { const s = state(c);
     return `<div class="ksaved ${s}"><div class="row" style="justify-content:space-between;align-items:center"><b>${K.MODES[c.mode]?.name || c.mode} · ${c.legs.length} maç</b>
-      <span>${K.MODES[c.mode]?.list ? `${c.legs.filter((l) => l.hit === true).length}/${c.legs.length} tuttu${s === 'wait' ? ' · sürüyor' : ''}` : s === 'win' ? '✓ Tuttu 🎯' : s === 'lose' ? '✗ Yattı 😞' : 'Bekliyor'} <button class="kdel" data-id="${c.id}" style="min-height:28px;padding:2px 8px;margin-left:6px">×</button></span></div>
+      <span>${K.MODES[c.mode]?.list ? `${c.legs.filter((l) => l.hit === true).length}/${c.legs.length} tuttu${s === 'wait' ? ' · sürüyor' : ''}` : s === 'win' ? '✓ Tuttu' : s === 'lose' ? '✗ Yattı' : 'Bekliyor'} <button class="kdel" data-id="${c.id}" style="min-height:28px;padding:2px 8px;margin-left:6px">×</button></span></div>
       ${c.legs.map((l) => `<div class="muted">${l.hit === true ? '✓' : l.hit === false ? '✗' : l.hit === 'iptal' ? '–' : '·'} ${esc(l.h)} – ${esc(l.a)}: <b>${esc(l.label.replace(/ \(.*\)$/, ''))}</b>${l.r ? ` (${l.r[0]}-${l.r[1]}${l.r.length > 2 ? `, İY ${l.r[2]}-${l.r[3]}` : ''})` : ` · ${trTime(l.t)}`}</div>`).join('')}
       <div class="muted">Olasılık %${num(c.q * 100, c.q < 0.1 ? 1 : 0)} · adil oran ${odds(c.q)}</div></div>`; };
   return `<div class="card"><h2>Kuponlarım <span class="tag">${done.length ? `${won.length} / ${done.length} tuttu` : 'takipte'}</span></h2>

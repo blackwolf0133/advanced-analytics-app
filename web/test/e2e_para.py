@@ -14,7 +14,7 @@ try:
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8823/index.html")
         pg.click('#nav [data-v="kombine"]'); pg.click('#ksec [data-sec="para"]'); pg.wait_for_selector(".pa-g", timeout=15000)
         t = pg.inner_text("#k-para"); print(t[:1600])
-        assert "💰" in t and "Büyük para:" in t and "paranın %" in t and "1/1" in t
+        assert pg.locator(".pa-sig .ic").count() >= 1 and "Büyük para:" in t and "paranın %" in t and "1/1" in t
         first = pg.inner_text("#k-para .pa-g >> nth=0"); assert "Utah Jazz" in first, first      # en buyuk para farki (34 puan) ustte
         assert pg.locator(".pa-leg .on").count() >= 3
         # bos (0/0) handikap pazari gosterilmez; buyuk yuvarlak (rulet .big) sinifi kullanilmaz

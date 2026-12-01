@@ -58,7 +58,7 @@ try:
         pg.click('#nav [data-v="settings"]'); assert pg.locator("#ai-set [data-aion]").count() == 7; pg.fill('#ai-set [data-aikey="groq"]', 'deneme-anahtari'); pg.click("#ai-save")
         assert json.loads(pg.evaluate("localStorage.getItem('aad.ai_cfg')"))["keys"]["groq"] == "deneme-anahtari"; pg.click('#nav [data-v="football"]')
         pg.click('[data-d="-1"]'); fin = pg.locator("#fg-list .lb.win, #fg-list .lb.lose").count(); sad = pg.locator("#fg-list .lb.lose").count(); print("dun: renkli sonuc", fin, "kirmizi", sad); assert fin > 3
-        assert "😞" in pg.inner_text("#fg-list") if sad else True; pg.screenshot(path="/tmp/phone_yesterday.png")
+        assert "✗" in pg.inner_text("#fg-list") if sad else True; pg.screenshot(path="/tmp/phone_yesterday.png")
         calls = pg.evaluate("window.__calls.filter(u => u.includes('espn')).length"); print("ESPN cagrisi:", calls)
         print("hatalar:", errs); b.close()
 finally:

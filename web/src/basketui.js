@@ -48,7 +48,7 @@ export function viewBasket(toast) {
   </div>
   ${db && age > 2.5 ? `<div class="warn">Veri ${Math.floor(age)} gündür güncellenmemiş. Önce “Verileri güncelle”ye dokunun; düzelmezse otomatik toplama durmuş olabilir (GitHub’da Actions → “Gunluk veri” → Run workflow).</div>` : ''}
   ${n && n < 150 ? `<div class="warn">Bu ligde henüz ${n} maç var; takımlar az maçla tanınıyor, tahminler zayıftır.</div>` : ''}
-  ${n ? `<div class="row" id="b-tabs" style="margin-bottom:12px">${[['games', 'Maçlar'], ['results', 'Sonuçlar'], ['match', 'Analiz'], ['eval', 'Karne'], ['table', 'Sıralama']].map(([k, v]) => `<button data-t="${k}" class="grow ${st.tab === k ? 'primary' : ''}" style="padding:8px 2px;min-height:40px;font-size:12.5px">${v}</button>`).join('')}</div><div id="b-body"></div>`
+  ${n ? `<div class="seg" id="b-tabs">${[['games', 'Maçlar'], ['results', 'Sonuçlar'], ['match', 'Analiz'], ['eval', 'Karne'], ['table', 'Sıralama']].map(([k, v]) => `<button data-t="${k}" class="${st.tab === k ? 'primary' : ''}">${v}</button>`).join('')}</div><div id="b-body"></div>`
     : `<div class="card"><h2>Nasıl çalışır</h2><ol class="steps"><li>Ligi seçip “Verileri indir”e dokunun: son sezonların sonuçları ve yaklaşan maçlar iner.</li><li>Her takımın gücü, son maçlar daha ağır sayılarak sayı farklarından hesaplanır. Ev sahibi avantajı her lig için kendi verisinden ölçülür.</li><li>“Karne”, modelin geçmişte gerçekten ne kadar tuttuğunu gösterir.</li></ol></div>`}
   <div class="warn">Olasılıklar yalnızca geçmiş maç skorlarından hesaplanır. Sakatlık, kadro ve dinlenme bilgisi yoktur; tek bir yıldız oyuncunun yokluğu sonucu ciddi biçimde değiştirir. Kazanç garantisi yoktur.</div>`;
   $('#b-lg').onchange = (e) => { st.id = e.target.value; write('bb_sel', st.id); st.home = st.away = null; viewBasket(); };
@@ -89,7 +89,7 @@ function card(home, away, when, neutral = 0, M = st.model, league = '', key = ''
 function chips() {
   const al = st.ev?.atLeast.find((x) => x.t === st.min);
   return `<div class="card"><h2>Güven eşiği <span class="tag">modelin favoriye verdiği olasılık</span></h2>
-    <div class="row" id="b-min">${[[0.5, 'Hepsi'], [0.6, '%60+'], [0.7, '%70+'], [0.8, '%80+']].map(([v, l]) => `<button data-m="${v}" class="grow ${st.min === v ? 'primary' : ''}" style="min-height:40px;padding:6px 4px">${l}</button>`).join('')}</div>
+    <div class="chips eq" id="b-min">${[[0.5, 'Hepsi'], [0.6, '%60+'], [0.7, '%70+'], [0.8, '%80+']].map(([v, l]) => `<button data-m="${v}" class="${st.min === v ? 'primary' : ''}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0">${al && al.n ? `Geçmiş testte güveni ${pct(st.min, 0)} ve üstü olan <b>${al.n}</b> tahminin <b>${pct(al.rate)}</b>’i tuttu (aralık ${pct(al.ci[0], 0)}–${pct(al.ci[1], 0)}).` : 'Bu eşik için geçmiş testte yeterli tahmin yok.'}
       ${st.min >= 0.7 ? ' Eşik yükseldikçe isabet artar, maç sayısı ve bahis oranı düşer.' : ''}</p></div>`;
 }
@@ -154,9 +154,9 @@ function viewAll() {
     <button id="b-all" class="primary" style="width:100%" ${st.busy ? 'disabled' : ''}>${st.busy ? `İndiriliyor… ${esc(st.step)}` : have.length ? 'Bütün ligleri güncelle' : 'Bütün ligleri indir'}</button>
     <p class="muted" style="margin:10px 0 0">${have.length ? `Veri: ${trDay(oldest)}. ` : ''}Türkiye ligleri, EuroLeague, EuroCup, FIBA Şampiyonlar Ligi, FIBA Europe Cup, NBA ve diğerleri bir dokunuşla iner (toplam ~1,5 MB). Tek bir ligin karnesi ve sıralaması için listeden o ligi seçin.</p>
   </div>
-  ${have.length ? `<div class="row" id="b-reg" style="margin-bottom:8px;flex-wrap:wrap">${REGIONS.map((r) => `<button data-r="${r}" class="grow ${st.region === r ? 'primary' : ''}" style="min-height:36px;padding:4px 6px;font-size:12.5px">${r}</button>`).join('')}</div>
+  ${have.length ? `<div class="chips" id="b-reg">${REGIONS.map((r) => `<button data-r="${r}" class="${st.region === r ? 'primary' : ''}">${r}</button>`).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center;margin:0 4px 10px"><input type="checkbox" id="b-ncaa" ${st.ncaa ? 'checked' : ''}> Üniversite maçlarını da göster (NCAA, günde yüzlerce maç)</label>
-    <div class="row" id="b-tabs" style="margin-bottom:12px">${[['live', '● Canlı'], ['games', 'Yaklaşan'], ['line', 'Baraj farkı'], ['results', 'Sonuçlar']].map(([k, v]) => `<button data-t="${k}" class="grow ${st.tab === k ? 'primary' : ''}" style="min-height:40px;padding:4px 2px;font-size:13px">${v}</button>`).join('')}</div><div id="b-body"></div>` : ''}
+    <div class="seg" id="b-tabs">${[['live', '● Canlı'], ['games', 'Yaklaşan'], ['line', 'Baraj farkı'], ['results', 'Sonuçlar']].map(([k, v]) => `<button data-t="${k}" class="${st.tab === k ? 'primary' : ''}">${v}</button>`).join('')}</div><div id="b-body"></div>` : ''}
   <div class="warn">Olasılıklar yalnızca geçmiş maç skorlarından hesaplanır. Sakatlık, kadro ve dinlenme bilgisi yoktur. Kazanç garantisi yoktur.</div>`;
   $('#b-lg').onchange = (e) => { st.id = e.target.value; write('bb_sel', st.id); st.home = st.away = null; viewBasket(); };
   $('#b-all').onclick = async () => {
@@ -241,7 +241,7 @@ function allLines(ls) {
 }
 function chipsAll() {
   return `<div class="card"><h2>Güven eşiği <span class="tag">favoriye verilen olasılık</span></h2>
-    <div class="row" id="b-min">${[[0.5, 'Hepsi'], [0.6, '%60+'], [0.7, '%70+'], [0.8, '%80+']].map(([v, l]) => `<button data-m="${v}" class="grow ${st.min === v ? 'primary' : ''}" style="min-height:40px;padding:6px 4px">${l}</button>`).join('')}</div>
+    <div class="chips eq" id="b-min">${[[0.5, 'Hepsi'], [0.6, '%60+'], [0.7, '%70+'], [0.8, '%80+']].map(([v, l]) => `<button data-m="${v}" class="${st.min === v ? 'primary' : ''}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0">Her ligin geçmişte bu eşikte ne kadar tuttuğunu görmek için listeden o ligi seçip “Karne”ye bakın.</p></div>`;
 }
 function allResults(ls) {

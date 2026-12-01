@@ -3,6 +3,7 @@
 // iddaa'dan guncel oranlari dogrudan da ceker.
 import { read, write } from './store.js';
 import { $, esc, num } from './ui.js';
+import { icon } from './icons.js';
 import { httpGet } from './net.js';
 import { VERI } from './today.js';
 import { IDDAA, parseIddaa, fair, benzerOf } from './oran.js';
@@ -24,7 +25,7 @@ function benzerHtml(R) {
   const p = (v) => `%${Math.round(v * 100)}`, L = [];
   if (x.ms) L.push(`<b>${x.ms.n.toLocaleString('tr-TR')}</b> benzer maçta: 1 ${p(x.ms.r[0])} · X ${p(x.ms.r[1])} · 2 ${p(x.ms.r[2])} <span class="muted">(iddaa'nın oranları: ${x.ms.p.map(p).join(' / ')})</span><br>En sık skorlar: ${x.ms.top.map(([k, v]) => `${k} ${p(v)}`).join(' · ')}`);
   if (x.ou) L.push(`<b>${x.ou.n.toLocaleString('tr-TR')}</b> benzer gol oranlı maçta: 2,5 Üst ${p(x.ou.o25)} <span class="muted">(iddaa ${p(x.ou.pu)})</span> · 3,5 Üst ${p(x.ou.o35)} · KG Var ${p(x.ou.kg)} · 0-1 gol ${p(x.ou.u15)}`);
-  return `<h3 style="margin:10px 0 4px">📚 Benzer oranlı geçmiş maçlar</h3><p style="margin:0">${L.join('<br>')}</p><p class="muted" style="margin:4px 0 0;font-size:12.5px">${B.n.toLocaleString('tr-TR')} maçlık arşiv (22 Avrupa ligi, 2017'den bugüne). Birebir aynı oranlı maçlara değil, aynı olasılık dilimine bakılır; birebir aynı oranın aynı skoru getirdiğine dair veride iz yok.</p>`;
+  return `<h3 style="margin:10px 0 4px">${icon('book')} Benzer oranlı geçmiş maçlar</h3><p style="margin:0">${L.join('<br>')}</p><p class="muted" style="margin:4px 0 0;font-size:12.5px">${B.n.toLocaleString('tr-TR')} maçlık arşiv (22 Avrupa ligi, 2017'den bugüne). Birebir aynı oranlı maçlara değil, aynı olasılık dilimine bakılır; birebir aynı oranın aynı skoru getirdiğine dair veride iz yok.</p>`;
 }
 async function download() {
   downloadBenzer();
@@ -75,7 +76,7 @@ function analysis(R) {
     const big = out.filter((x) => x.ch != null && x.ch <= -0.05);
     lines.push(`<li><b>Sonuç ${h}-${a}${m.sc[2] != null ? ` (İY ${m.sc[2]}-${m.sc[3]})` : ''}.</b> ${big.length ? `Oranı düşen seçimler: ${big.map((x) => `${x.label} ${res[x.k] ? '<b class="hit">tuttu ✓</b>' : '<b class="miss">tutmadı ✗</b>'}`).join(', ')}.` : 'Belirgin oran düşüşü yoktu.'}</li>`);
   }
-  if (R.wild && !m.sc) lines.unshift(`<li><b class="miss">⚠️ Olağandışı hareket:</b> maç sonucu oranlarından biri açılıştan bu yana %20'den fazla değişti. Bu çoğu zaman önemli bir haberdir (kadro, sakatlık) ve fiyata zaten yansımıştır; nadiren de maçın dürüstlüğüyle ilgili bir risk olabilir. Bu maç günlük kupon ve listelere alınmaz; uzak durmak en güvenlisi.</li>`);
+  if (R.wild && !m.sc) lines.unshift(`<li><b class="miss">${icon('alert')} Olağandışı hareket:</b> maç sonucu oranlarından biri açılıştan bu yana %20'den fazla değişti. Bu çoğu zaman önemli bir haberdir (kadro, sakatlık) ve fiyata zaten yansımıştır; nadiren de maçın dürüstlüğüyle ilgili bir risk olabilir. Bu maç günlük kupon ve listelere alınmaz; uzak durmak en güvenlisi.</li>`);
   return lines.length ? `<ul class="oan">${lines.join('')}</ul>` : '<p class="muted">Bu maçta belirgin oran hareketi yok; açılış oranları korunuyor.</p>';
 }
 export function viewOdds(toast, el) {
@@ -85,9 +86,9 @@ export function viewOdds(toast, el) {
   let rows = M.list.filter((m) => { const d = istDay(Date.parse(m.t)); return st.when === 'all' || (st.when === 'today' ? d === istDay(now) : d === istDay(now + 864e5)); }).map((m) => rowOf(m, useLive));
   if (st.val) rows = rows.filter((r) => r.val >= 0.03);
   rows.sort(st.sort === 'move' ? (a, b) => b.maxMove - a.maxMove : (a, b) => (a.m.t < b.m.t ? -1 : 1));
-  const idx = GROUPS[st.mk], chip = (attr, k, v, cur) => `<button data-${attr}="${k}" class="grow ${cur === k ? 'primary' : ''}" style="min-height:36px;padding:4px 6px">${v}</button>`;
+  const idx = GROUPS[st.mk], chip = (attr, k, v, cur) => `<button data-${attr}="${k}" class="${cur === k ? 'primary' : ''}">${v}</button>`;
   el.innerHTML = `
-    <details class="card"><summary><b>📊 Araştırma: oranlar hakkında 6 gerçek</b></summary><ol class="steps" style="margin:8px 0 0">
+    <details class="card"><summary><b>${icon('chart')} Araştırma: oranlar hakkında 6 gerçek</b></summary><ol class="steps" style="margin:8px 0 0">
       <li><b>“Aynı oran aynı skoru getirir” doğru değil.</b> 68.829 maçta birebir aynı kapanış oranına sahip 487.363 maç çifti: aynı skor %7,6 çıktı, sadece olasılıktan beklenen %7,8. “Aynı oranlı önceki maçın skoru” tahmini %7,6 tuttu; “bu olasılıkta en sık skor” ise %14 tuttu. Yani bu yöntem skor isabetini yarıya düşürüyor.</li>
       <li><b>iddaa'nın kâr payı her pazarda %16.</b> Bültendeki 506 maçta medyan marj: maç sonucu, alt/üst, KG, ilk yarı pazarlarının hepsi %16. Avrupa bahis şirketlerinde %6, Pinnacle'da %3,5.</li>
       <li><b>Bu yüzden kombine büyüdükçe kayıp katlanır.</b> Tek maçta 100 TL'nin uzun vadeli beklenen dönüşü yaklaşık 85 TL, 2'li kombinede 73, 3'lüde 62, 7'lide 33 TL.</li>
@@ -95,14 +96,14 @@ export function viewOdds(toast, el) {
       <li><b>Düşük oran daha az kaybettirir.</b> Bet365 kapanış oranlarıyla 160.000 seçimde: 1,30–1,50 arası kayıp %2, 3–4,5 arası %7, 8 üstü “sürpriz” oranlarda %30. iddaa'da da aynı eğilim var, sadece hepsi daha düşük. Banko mantığı bu yüzden düşük oranlarla kurulu.</li>
       <li><b>Gerçek avantaj tek yerde var:</b> bir bahis şirketi Pinnacle'ın adil oranından %3+ cömert oran verdiğinde (araştırmada %4 kâr). iddaa'yı bahisçi ortalamasıyla karşılaştırdığım 856 seçimin hiçbirinde iddaa daha cömert değildi; %16'lık marj buna izin vermiyor.</li></ol>
       <p class="muted" style="margin:6px 0 0">Kaynak: football-data.co.uk (22 Avrupa ligi, 2017–2026), uygulamanın kendi iddaa arşivi; şike verisi için Sportradar raporları (maçların %99,5'inde şike şüphesi yok).</p></details>
-    <div class="row seg" id="om-when">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['all', 'Hepsi']].map(([k, v]) => chip('w', k, v, st.when)).join('')}</div>
-    <div class="row seg" id="om-mk">${[['ms', 'Maç sonucu'], ['ou', '2,5 Alt/Üst'], ['kg', 'KG']].map(([k, v]) => chip('k', k, v, st.mk)).join('')}</div>
-    <div class="row seg" id="om-sort">${[['move', 'En çok değişen'], ['time', 'Saate göre']].map(([k, v]) => chip('s', k, v, st.sort)).join('')}</div>
+    <div class="seg" id="om-when">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['all', 'Hepsi']].map(([k, v]) => chip('w', k, v, st.when)).join('')}</div>
+    <div class="seg" id="om-mk">${[['ms', 'Maç sonucu'], ['ou', '2,5 Alt/Üst'], ['kg', 'KG']].map(([k, v]) => chip('k', k, v, st.mk)).join('')}</div>
+    <div class="seg" id="om-sort">${[['move', 'En çok değişen'], ['time', 'Saate göre']].map(([k, v]) => chip('s', k, v, st.sort)).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center;margin:0 4px 10px"><input type="checkbox" id="om-val" ${st.val ? 'checked' : ''}> Yalnızca değerli oranı olan maçlar (iddaa, keskin piyasadan cömert)</label>
     <button id="om-up" style="width:100%;margin-bottom:10px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Yenileniyor…' : 'Şimdi yenile (iddaa\'dan güncel oranlar)'}</button>
     <p class="muted" style="margin:0 4px 10px">${rows.length} maç · açılış: oranın ilk görüldüğü an · şimdi: ${useLive ? `telefon ${new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(useLive.at))}` : `veri hattı ${new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(new Date(M.updated))}`}. <b class="odrop">▼ kırmızı</b> oran düştü (o sonuca para geliyor), <b class="orise">▲ yeşil</b> oran yükseldi.</p>
     ${rows.slice(0, 150).map((R) => { const { m, out } = R, open = st.open === m.id;
-      return `<div class="card om ${open ? 'on' : ''}" data-id="${esc(m.id)}"><div class="row" style="justify-content:space-between;gap:8px"><div><b>${esc(m.h)} – ${esc(m.a)}</b>${m.sc ? ` <span class="muted">(${m.sc[0]}-${m.sc[1]})</span>` : ''}<div class="muted">${hm(m.t)} · ${esc(m.ln)}${R.val >= 0.03 ? ' · <b class="hit">değerli oran</b>' : ''}${R.wild ? ' · <b class="miss">⚠️ olağandışı hareket</b>' : ''}</div></div><span class="muted">${open ? '▲' : '▼'}</span></div>
+      return `<div class="card om ${open ? 'on' : ''}" data-id="${esc(m.id)}"><div class="row" style="justify-content:space-between;gap:8px"><div><b>${esc(m.h)} – ${esc(m.a)}</b>${m.sc ? ` <span class="muted">(${m.sc[0]}-${m.sc[1]})</span>` : ''}<div class="muted">${hm(m.t)} · ${esc(m.ln)}${R.val >= 0.03 ? ' · <b class="hit">değerli oran</b>' : ''}${R.wild ? ` · <b class="miss">${icon('alert')} olağandışı hareket</b>` : ''}</div></div><span class="muted">${open ? '▲' : '▼'}</span></div>
         <div class="omrow">${idx.map((i) => { const x = out[i]; return `<div><span class="muted">${x.label}</span><br>${o2(x.o0)} → <b>${o2(x.o1)}</b><br>${chg(x.ch)}</div>`; }).join('')}</div>
         ${open ? `<div class="omdet">${idx.map((i) => `<div class="muted">${out[i].label} ${spark(m, i)}</div>`).join('')}
           <table class="ktab"><tr><th></th><th>Açılış</th><th>Şimdi</th><th>Piyasa</th><th>Model</th><th>${esc(m.src || 'Keskin')}</th></tr>

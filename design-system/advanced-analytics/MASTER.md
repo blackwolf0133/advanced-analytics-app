@@ -30,7 +30,7 @@ Genel çıktıdan **uygulanmayacaklar:** "Enterprise Gateway" sayfa kalıbı (pa
 | `--tile` | `#111821` | kart içi gömme kutu (2. katman) |
 | `--btn` | `#1d2733` | ikincil düğme / kontrol zemini |
 | `--line` | `#263242` | ayraç ve kart kenarı (dekoratif) |
-| `--line-strong` | `#34465c` | kontrol kenarı (input, seçilmemiş sekme) |
+| `--line-strong` | `#45597a` | kontrol kenarı (düğme, input); panel üzerinde 2,4:1 |
 | `--text` | `#e8edf3` | ana metin |
 | `--muted` | `#8c9aab` | ikincil metin (panel üzerinde 5,9:1) |
 | `--accent` / `--on` | `#4c9dff` / `#06121f` | birincil eylem, seçili durum, bağlantı |
@@ -44,7 +44,7 @@ Kurallar: bileşen kodunda ham hex yok; her renk bir token'dan gelir. Altı tema
 
 ### Tipografi
 - Yazı tipi: sistem fontu (Android'de Roboto). Sayılar `font-variant-numeric: tabular-nums`; skor ve oran rozetleri `--mono`.
-- Ölçek (6 basamak): `--fs-xs 11px` etiket/rozet · `--fs-sm 12.5px` ikincil açıklama · `--fs-md 14px` gövde ve liste · `--fs-lg 16px` kart başlığı · `--fs-xl 20px` bölüm başlığı · `--fs-2xl 28px` ekran içi öne çıkan sayı.
+- Ölçek (6 basamak): `--fs-xs 11.5px` etiket/rozet · `--fs-sm 13px` ikincil açıklama · `--fs-md 15px` gövde ve liste · `--fs-lg 17px` kart başlığı · `--fs-xl 20px` ekran ve bölüm başlığı · `--fs-2xl 28px` ekran içi öne çıkan sayı.
 - Ağırlık: 400 gövde, 600 başlık ve etiket, 700 yalnızca sayı vurgusu.
 - Satır yüksekliği: gövde 1.5, başlık 1.25.
 
@@ -58,10 +58,10 @@ Kurallar: bileşen kodunda ham hex yok; her renk bir token'dan gelir. Altı tema
 
 ### Bileşen kuralları
 - **Düğme:** birincil (dolu `--accent`), ikincil (`--btn` + `--line-strong` kenar), tehlike (`--bad` metin + `--bad-line` kenar). Yükseklik en az 44px; basınca `scale(.98)` + parlaklık; `:focus-visible` 2px `--accent` halka; devre dışı `opacity .45`.
-- **Sekme/segment:** uygulama genelinde TEK görünüm: yatay kaydırılabilir, tek satır, seçili olan dolu `--accent`.
-- **Çip:** `--r-pill`, 36px yükseklik, seçili dolu.
+- **Segment (`.seg`):** görünüm değiştirici (Futbol modu, lig sekmeleri, gün seçimi…). Uygulama genelinde tek görünüm: `--tile` zeminli hap şeklinde ray, tek satır, sığmazsa yana kayar, seçili olan dolu `--accent`.
+- **Çip (`.chips`):** filtre (eşik, sıralama, bölge, liste seçimi). `--r-pill`, 36px, satıra sarar; `.chips.eq` eşit genişlik; seçili dolu `--accent`.
 - **Kart:** `--panel`, 1px `--line`, `--r-lg`, `--s4` iç boşluk; başlık `--fs-lg` 600; başlık sağındaki `.tag` rozeti `--fs-xs`.
-- **Bilgi/uyarı kutusu:** `.warn` ve `.rare` aynı bileşenin iki tonu; açıklayıcı uzun metinler katlanabilir (`details`) olabilir.
+- **Bilgi/uyarı kutusu:** `.warn` ve `.rare` aynı bileşenin iki tonu (`--warn-*`), tam kenarlı, `--fs-sm`. Uzun açıklamalar `--fs-sm` ve `--muted` ile geri planda durur.
 - **İkonlar:** emoji yerine tek setten (Lucide çizgi stili) satır içi SVG, `currentColor`, 18-20px. ✓ ✗ ★ durum işaretleri metin olarak kalır.
 - **Durumlar:** yükleniyor (iskelet çubuk), boş (açıklama + yapılacak ilk adım), hata (ne oldu + ne yapılmalı) her ekranda aynı bileşenle.
 

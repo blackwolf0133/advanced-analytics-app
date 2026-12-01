@@ -23,7 +23,7 @@ function reload() {
   st.M = st.ms.length >= MIN ? F.model(st.ms) : null;
   if (st.evFor !== st.div + st.ms.length) { st.ev = null; st.evFor = null; }
 }
-const seg = (mode) => `<div class="row seg" id="f-mode">${[['today', 'Günün maçları'], ['odds', 'Oran hareketi'], ['league', 'Lig analizi']].map(([k, v]) => `<button data-mode="${k}" class="grow ${mode === k ? 'primary' : ''}">${v}</button>`).join('')}</div>`;
+const seg = (mode) => `<div class="seg" id="f-mode">${[['today', 'Günün maçları'], ['odds', 'Oran hareketi'], ['league', 'Lig analizi']].map(([k, v]) => `<button data-mode="${k}" class="grow ${mode === k ? 'primary' : ''}">${v}</button>`).join('')}</div>`;
 function bindMode() { $('#f-mode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) { write('fb_mode', b.dataset.mode); viewFootball(); } }; }
 export function viewFootball(toast) {
   st.toast = toast || st.toast;
@@ -40,7 +40,7 @@ export function viewFootball(toast) {
   </div>
   ${n && !st.M ? `<div class="warn">Bu ligde model için yeterli maç yok (${n} maç var, en az ${MIN} gerekir). Kupalarda ve sezon başında bu normaldir.</div>` : ''}
   ${st.M && n < 200 ? `<div class="warn">Bu ligde yalnızca ${n} maç var${cat().src === 'om' ? ' (bu sezon)' : ''}: takımlar az maçla tanınıyor, tahminler zayıftır.${/kupa|Kupa|Cup|Pokal|Beker/.test(cat().name) ? ' Kupada farklı liglerin takımları karşılaştığı için güç farkı iyi ölçülemez.' : ''}</div>` : ''}
-  ${st.M ? `<div class="row" id="f-tabs" style="margin-bottom:12px">${[['week', 'Yaklaşan maçlar'], ['match', 'Maç analizi'], ['eval', 'Karne'], ['table', cat().src === 'milli' ? 'Güç sırası' : 'Puan durumu']].map(([k, v]) => `<button data-t="${k}" class="grow ${st.tab === k ? 'primary' : ''}" style="padding:8px 4px;min-height:40px;font-size:13px">${v}</button>`).join('')}</div><div id="f-body"></div>`
+  ${st.M ? `<div class="seg" id="f-tabs">${[['week', 'Yaklaşan maçlar'], ['match', 'Maç analizi'], ['eval', 'Karne'], ['table', cat().src === 'milli' ? 'Güç sırası' : 'Puan durumu']].map(([k, v]) => `<button data-t="${k}" class="${st.tab === k ? 'primary' : ''}">${v}</button>`).join('')}</div><div id="f-body"></div>`
     : n ? '' : `<div class="card"><h2>Nasıl çalışır</h2><ol class="steps"><li>Ligi seçip “Verileri indir”e dokunun: son 4 sezonun sonuçları ve haftanın fikstürü iner.</li><li>İki model çalışır: gol modeli (Poisson / Dixon-Coles) ve Elo. Olasılık ikisinin ortalamasıdır.</li><li>“Karne” modelin geçmişte ne kadar tuttuğunu ve bahis oranlarına karşı ne yaptığını gösterir.</li></ol></div>`}
   <div class="warn">Olasılıklar geçmiş maç sonuçlarından hesaplanır. Sakatlık, ceza, kadro ve motivasyon bilgisi yoktur. Bahis oranları bu bilgileri de içerdiği için genellikle modelden daha isabetlidir. Kazanç garantisi yoktur.</div>`;
   bindMode();
@@ -142,7 +142,7 @@ function viewAll() {
     <button id="fa-dl" class="primary" style="width:100%" ${st.busy ? 'disabled' : ''}>${st.busy ? 'İndiriliyor…' : have.length ? 'Hepsini güncelle' : 'Hepsini indir'}</button>
     <div class="muted" id="fa-prog">${progTxt()}</div>
     <p class="muted" style="margin:10px 0 0">${at ? 'Son toplu güncelleme: ' + trTime(at) + '. ' : ''}Bütün liglerin sonuçları ve fikstürleri tek dokunuşla iner (birkaç dakika sürebilir, Wi-Fi önerilir). Aşağıda bütün liglerin yaklaşan maçları tek listede gösterilir; tek bir lige girmek için listeden seçin. Bu bölüm istatistik analizidir; iddaa'da oynanabilir maçlar ve açık skor bahisleri için “Günün maçları”na bakın.</p></div>
-  ${have.length ? `<div class="row seg" id="fa-w">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['3', '3 gün']].map(([k, v]) => `<button data-w="${k}" class="grow ${A.w === k ? 'primary' : ''}" style="min-height:38px">${v}</button>`).join('')}</div><div id="fa-list"><div class="card muted">Modeller hesaplanıyor…</div></div>` : ''}
+  ${have.length ? `<div class="seg" id="fa-w">${[['today', 'Bugün'], ['tomorrow', 'Yarın'], ['3', '3 gün']].map(([k, v]) => `<button data-w="${k}" class="${A.w === k ? 'primary' : ''}">${v}</button>`).join('')}</div><div id="fa-list"><div class="card muted">Modeller hesaplanıyor…</div></div>` : ''}
   <div class="warn">Olasılıklar geçmiş maç sonuçlarından hesaplanır. Sakatlık, ceza, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur.</div>`;
   bindMode(); bindDiv();
   $('#fa-dl').onclick = async () => {
