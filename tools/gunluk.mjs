@@ -214,19 +214,29 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 10);
     if (L.length >= 3) day.guclu = { built: NOW.toISOString(), legs: L };
   }
-  // 4d) 4'lu yuksek oranli kuponlar (sosyal medyada paylasilan "MS & KG" kuponlari tarzinda), uc seviye. Her seviyede her mactan tek secim
-  // (o oran araliginda tutma ihtimali en yuksek olan), en olasi 4 farkli mac. Kuponun gercek tutma ihtimali acikca yazilir.
-  const H4 = { h4orta: { lo: 1.5, hi: 2.2, keys: 'all' }, h4yuksek: { lo: 2.0, hi: 3.4, keys: 'cmb' }, h4kg: { lo: 2.8, hi: 7, keys: ['C1KG', 'C0KG', 'C2KG', 'C1KY', 'C0KY', 'C2KY'] } };
-  for (const [ck, R] of Object.entries(H4)) {
+  // 4d) 4'lu yuksek oranli kuponlar (sosyal medyada paylasilan "MS & KG" kuponlari tarzinda), uc seviye.
+  // Kurallar: (1) bir mac uc kuponun yalnizca BIRINDE yer alir (ayni maca celisen secim olmaz); (2) her mactan o oran araliginda
+  // tutma ihtimali en yuksek secim; esitlikte iddaa fiyati adil degere en yakin olan; (3) bir kuponda ayni ligden en fazla 2 mac.
+  // En dar havuzlu seviye (MS & KG) once kurulur. Havuz: sonucu takip edilebilen, iddaa'da o pazari acik, baslamamis bugunku maclar.
+  const H4 = [['h4kg', { lo: 2.8, hi: 7, keys: ['C1KG', 'C0KG', 'C2KG', 'C1KY', 'C0KY', 'C2KY'] }], ['h4yuksek', { lo: 2.0, hi: 3.4, keys: 'cmb' }], ['h4orta', { lo: 1.5, hi: 2.2, keys: 'all' }]], H4K = H4.map((x) => x[0]);
+  if (day.h4v !== 2) { for (const ck of H4K) if (day[ck] && !day[ck].legs.some(startedL)) delete day[ck]; day.h4v = 2; }   // bir kerelik: eski kurala gore kurulmus, baslamamis kuponlar yeniden kurulur
+  const usedH4 = new Set(H4K.flatMap((ck) => day[ck]?.legs.map((l) => l.id) || []));
+  for (const [ck, R] of H4) {
     if (day[ck] || !upcoming.length || early) continue;
-    const per = upcoming.map((m) => {
+    const cands = upcoming.filter((m) => !usedH4.has(m.id)).map((m) => {
       const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
       const cm = (R.keys === 'all' || R.keys === 'cmb' ? CMB : R.keys).map((k) => { const odd = cmbOdd(k, m.od); return odd >= R.lo && odd <= R.hi && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean);
       const ml = R.keys === 'all' ? marketLegs(m.od).filter((l) => l.odd >= R.lo && l.odd <= R.hi && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), mbs: io?.mb?.[l.mbKey] ?? 3, ht: l.ht })) : [];
-      const b = [...cm, ...ml].sort((x, y) => y.p * Math.log(y.odd) - x.p * Math.log(x.odd))[0];   // ayni olasilikta yuksek orani tercih eder
+      const b = [...cm, ...ml].sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd)[0];
       return b ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, res: null } : null;
-    }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 4);
-    if (per.length === 4) day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), legs: per };
+    }).filter(Boolean).sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd);
+    const per = [], nLg = {};
+    for (const c of cands) { if ((nLg[c.lg] || 0) >= 2) continue; per.push(c); nLg[c.lg] = (nLg[c.lg] || 0) + 1; if (per.length === 4) break; }
+    if (per.length === 4) {
+      day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), pool: cands.length, legs: per };
+      for (const l of per) usedH4.add(l.id); if (day.eksik) delete day.eksik[ck];
+      console.log(`gunluk: ${ck} (${cands.length} mac tarandi)`, JSON.stringify(per.map((l) => [l.h, l.label, l.odd, l.p])));
+    } else (day.eksik ||= {})[ck] = [cands.length, NOW.toISOString()];
   }
   // 4b) kapanis orani: baslamamis secimlerin guncel oranı her calismada yazilir; mac baslayinca son deger kapanis olur
   const byIo = new Map(iddaa.map((e) => [e.io, e]));

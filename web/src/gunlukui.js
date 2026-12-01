@@ -277,7 +277,7 @@ function h4Part(G, today, yest) {
   const card = (c, title, info, past) => {
     if (!c) return `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`;
     const html = comboCard(c, title, 'h4');
-    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
+    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}${c.pool ? ` Bugün oynanabilen ${c.pool} maç tarandı; her maç üç kupondan yalnızca birinde, bir kuponda aynı ligden en fazla 2 maç.` : ''}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
   };
   const rate = (o) => (o?.days ? `<b>${o.won}/${o.days}</b> tuttu (beklenen ${num(o.exp, 2)})` : '<span class="muted">sonuç birikiyor</span>');
   return `<h3 style="margin:4px 4px 8px">4'lü yüksek oran · ${dm(today)}</h3>
