@@ -3,6 +3,7 @@
 import { liveTag } from './livekupon.js';
 import { read, write } from './store.js';
 import { esc, num } from './ui.js';
+import { icon } from './icons.js';
 import { VERI } from './today.js';
 
 export const loadDaily = () => read('fg_daily', null);
@@ -23,7 +24,7 @@ const pct = (p) => `%${num(p * 100, p < 0.1 ? 1 : 0)}`;
 /** Kapanis orani: aldigimiz oran son orandan yuksekse (oran sonradan dustu) yesil = iyi fiyat. */
 const closeTag = (l) => { if (!(l.close > 1)) return ''; const c = l.odd / l.close - 1; return `<div class="muted" style="font-size:12px">${Date.parse(l.t) > Date.now() ? 'şimdi' : 'kapanış'} ${o2(l.close)} <b class="${c > 0.005 ? 'hit' : c < -0.005 ? 'miss' : ''}">${c >= 0 ? '+' : ''}%${num(c * 100, 1)}</b></div>`; };
 function comboCard(c, title, cls = 'banko') {
-  const st = c.res === 'W' ? '<b class="hit">TUTTU ✓ 🎯</b>' : c.res === 'L' ? '<b class="miss">YATTI ✗ 😞</b>' : c.res === 'V' ? 'iptal' : '';
+  const st = c.res === 'W' ? '<b class="hit">TUTTU ✓</b>' : c.res === 'L' ? '<b class="miss">YATTI ✗</b>' : c.res === 'V' ? 'iptal' : '';
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">toplam oran ${o2(c.odds)}</span></h2>
     ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div></div>
       <div class="kpick"><b>${esc(l.label)}</b><div class="muted">oran ${o2(l.odd)} · %${Math.round(l.p * 100)}</div>${closeTag(l)}</div></div>`).join('')}
@@ -31,7 +32,7 @@ function comboCard(c, title, cls = 'banko') {
     ${c.p && c.odds ? `<p class="muted" style="margin:6px 0 0">Uzun vadede 100 TL'nin beklenen dönüşü ≈ <b>${Math.round(c.p * c.odds * 100)} TL</b> ${c.p * c.odds < 1 ? '(iddaa\'nın kâr payı yüzünden 100\'ün altında; maç sayısı arttıkça düşer)' : '(tahmin oranın üstünde görünüyor; bu nadirdir ve çoğu zaman tahminin iyimser olduğu anlamına gelir, temkinli ol)'}.</p>` : ''}
     <p class="muted" style="margin:6px 0 0">Oranlar ${hm(c.built)} itibarıyla iddaa bülteninden; maç saatine kadar değişebilir, oynarken sitedeki güncel orana bakın.</p></div>`;
 }
-const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">📉 oran %${Math.round(-mv * 100)} düştü</span>` : mv != null && mv >= 0.08 ? ` · 📈 oran %${Math.round(mv * 100)} yükseldi` : '');
+const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">${icon('trending-down')} oran %${Math.round(-mv * 100)} düştü</span>` : mv != null && mv >= 0.08 ? ` · ${icon('trending-up')} oran %${Math.round(mv * 100)} yükseldi` : '');
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
   const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div></div>
@@ -131,7 +132,7 @@ export const HFORD = ['11', '22', '10', '20', '12', '21', '01', '00', '02'];
 const LN = { g6: '6+ gol', kk2: '2 yarı KG', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
 const RESEARCH = `<details class="card"><summary><b>Neden 7 maçta 1-2 tutuyor?</b> <span class="muted">(araştırma)</span></summary>
     <p class="muted" style="margin:8px 0 0">22 Avrupa liginin 2021-2026 arasındaki 41.373 maçında (football-data.co.uk, Pinnacle kapanış oranları) test ettim. Oranlardan hesaplanan olasılık gerçekle çok iyi uyuştu: bahisçinin en yüksek gördüğü %1'lik maçlarda bile 6+ gol %28,5, iki yarıda KG %13,5 oranında çıktı. Lig, güç farkı ve gol ortalaması gibi ek bilgiler eklemek tahmini iyileştirmedi; yani bu pazarlarda piyasayı geçmek çok zor. Bu yüzden 7 maçlık listede ortalama 1–2 maç tutması normal; liste “en olası maçlar”dır, kombine değildir. Daha sık tutan seçenek isterseniz 3,5 Üst ve KG Var listelerine bakın.</p>
-    <p class="muted" style="margin:6px 0 0">📉 işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
+    <p class="muted" style="margin:6px 0 0">${icon('trending-down')} işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
 const needDaily = (busy) => `<div class="card"><h2>Günlük <span class="tag">gerçek oranlar</span></h2><p class="muted">Günlük banko kombine, basketbol kuponları ve gol listeleri her sabah iddaa oranlarıyla hazırlanır.</p>
     <button id="k-dd" class="primary" style="width:100%">${busy ? 'İndiriliyor…' : 'Günlük verisini indir'}</button></div>`;
 /** Veri hattinin son guncellemesi: 2 saatten eskiyse gecikme oldugu acikca yazilir. */
@@ -202,7 +203,7 @@ export function dailySection(key, busy) {
   if (key === 'h4') return h4Part(G, today, yest);
   if (key === 'msgol') return msgolPart(G, today, yest);
   if (key === 'ozet') return ozetPart(G, today, yest);
-  if (key === 'iyu') { const k = read('kb_iyu', 'iu05'); return `<div class="row seg" id="k-iyu">${[['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']].map(([v, l]) => `<button data-iyu="${v}" class="grow ${k === v ? 'primary' : ''}" style="min-height:38px">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
+  if (key === 'iyu') { const k = read('kb_iyu', 'iu05'); return `<div class="seg" id="k-iyu">${[['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']].map(([v, l]) => `<button data-iyu="${v}" class="${k === v ? 'primary' : ''}">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
   if (LISTS[key]) return listPart(G, key, today, yest);
   return '';
 }
@@ -241,16 +242,16 @@ function ozetPart(G, today, yest) {
   const sF = G.sum?.combo, sB = Bk?.sum?.combo;
   const SG = G.sum?.guclu;
   return `<h3 style="margin:4px 4px 8px">Bugün · ${dm(today)}</h3>
-    ${gucluCard(T.guclu, '💪 Günün güçlü seçimleri', false)}${SG?.n ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Güçlü seçim karnesi: ${SG.hits}/${SG.n} tuttu (%${Math.round((SG.hits / SG.n) * 100)}), beklenen ${num(SG.exp, 0)}.</p>` : ''}
-    <div class="card">${box(T.combo, '⭐ Futbol banko')}${box(BT.combo, '🏀 Basketbol banko')}${BT.orta ? box(BT.orta, '🏀 Basketbol orta') : ''}${T.cmbA ? box(T.cmbA, '🎯 MS + Üst') : ''}${T.cmbB ? box(T.cmbB, '🎯 MS + KG') : ''}${T.cmbC ? box(T.cmbC, '🎯 Karışık') : ''}</div>
+    ${gucluCard(T.guclu, `${icon('zap')} Günün güçlü seçimleri`, false)}${SG?.n ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Güçlü seçim karnesi: ${SG.hits}/${SG.n} tuttu (%${Math.round((SG.hits / SG.n) * 100)}), beklenen ${num(SG.exp, 0)}.</p>` : ''}
+    <div class="card">${box(T.combo, `${icon('star')} Futbol banko`)}${box(BT.combo, `${icon('basketball')} Basketbol banko`)}${BT.orta ? box(BT.orta, `${icon('basketball')} Basketbol orta`) : ''}${T.cmbA ? box(T.cmbA, `${icon('target')} MS + Üst`) : ''}${T.cmbB ? box(T.cmbB, `${icon('target')} MS + KG`) : ''}${T.cmbC ? box(T.cmbC, `${icon('target')} Karışık`) : ''}</div>
     ${Y.guclu ? gucluCard(Y.guclu, 'Dün · güçlü seçimler', true) : ''}
     <div class="card"><h2>Dün</h2>
-      <div class="pa-k"><span>⭐ Futbol banko</span>${res(Y.combo)}</div><div class="pa-k"><span>🏀 Basketbol banko</span>${res(BY.combo)}</div>
-      ${Y.cmbA ? `<div class="pa-k"><span>🎯 MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>🎯 MS + KG</span>${res(Y.cmbB)}</div>` : ''}${Y.cmbC ? `<div class="pa-k"><span>🎯 Karışık</span>${res(Y.cmbC)}</div>` : ''}
-      ${BY.orta ? `<div class="pa-k"><span>🏀 Orta</span>${res(BY.orta)}</div>` : ''}${BY.surpriz ? `<div class="pa-k"><span>🏀 Sürpriz</span>${res(BY.surpriz)}</div>` : ''}
+      <div class="pa-k"><span>${icon('star')} Futbol banko</span>${res(Y.combo)}</div><div class="pa-k"><span>${icon('basketball')} Basketbol banko</span>${res(BY.combo)}</div>
+      ${Y.cmbA ? `<div class="pa-k"><span>${icon('target')} MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>${icon('target')} MS + KG</span>${res(Y.cmbB)}</div>` : ''}${Y.cmbC ? `<div class="pa-k"><span>${icon('target')} Karışık</span>${res(Y.cmbC)}</div>` : ''}
+      ${BY.orta ? `<div class="pa-k"><span>${icon('basketball')} Orta</span>${res(BY.orta)}</div>` : ''}${BY.surpriz ? `<div class="pa-k"><span>${icon('basketball')} Sürpriz</span>${res(BY.surpriz)}</div>` : ''}
       ${lists.length ? `<p class="muted" style="margin:8px 0 0">Listeler (tutan/7): ${lists.map(([k, n]) => `${n} <b>${Y[k].hits ?? '–'}</b>`).join(' · ')}</p>` : ''}</div>
-    <div class="card"><h2>Seriler</h2><div class="pa-k"><span>⭐ Futbol banko</span><span><b>${sF?.won ?? 0}/${sF?.days ?? 0}</b> tuttu · seri <b>${sF?.streak ?? 0}</b> gün</span></div>
-      <div class="pa-k"><span>🏀 Basketbol banko</span><span><b>${sB?.won ?? 0}/${sB?.days ?? 0}</b> tuttu · seri <b>${sB?.streak ?? 0}</b> gün</span></div></div>`;
+    <div class="card"><h2>Seriler</h2><div class="pa-k"><span>${icon('star')} Futbol banko</span><span><b>${sF?.won ?? 0}/${sF?.days ?? 0}</b> tuttu · seri <b>${sF?.streak ?? 0}</b> gün</span></div>
+      <div class="pa-k"><span>${icon('basketball')} Basketbol banko</span><span><b>${sB?.won ?? 0}/${sB?.days ?? 0}</b> tuttu · seri <b>${sB?.streak ?? 0}</b> gün</span></div></div>`;
 }
 
 /** MS + gol: iki birlesik kupon (MS + Ust, MS + KG / Ust + KG) ve dort liste. */
