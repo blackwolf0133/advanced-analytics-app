@@ -214,6 +214,20 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 10);
     if (L.length >= 3) day.guclu = { built: NOW.toISOString(), legs: L };
   }
+  // 4d) 4'lu yuksek oranli kuponlar (sosyal medyada paylasilan "MS & KG" kuponlari tarzinda), uc seviye. Her seviyede her mactan tek secim
+  // (o oran araliginda tutma ihtimali en yuksek olan), en olasi 4 farkli mac. Kuponun gercek tutma ihtimali acikca yazilir.
+  const H4 = { h4orta: { lo: 1.5, hi: 2.2, keys: 'all' }, h4yuksek: { lo: 2.0, hi: 3.4, keys: 'cmb' }, h4kg: { lo: 2.8, hi: 7, keys: ['C1KG', 'C0KG', 'C2KG', 'C1KY', 'C0KY', 'C2KY'] } };
+  for (const [ck, R] of Object.entries(H4)) {
+    if (day[ck] || !upcoming.length || early) continue;
+    const per = upcoming.map((m) => {
+      const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
+      const cm = (R.keys === 'all' || R.keys === 'cmb' ? CMB : R.keys).map((k) => { const odd = cmbOdd(k, m.od); return odd >= R.lo && odd <= R.hi && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean);
+      const ml = R.keys === 'all' ? marketLegs(m.od).filter((l) => l.odd >= R.lo && l.odd <= R.hi && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), mbs: io?.mb?.[l.mbKey] ?? 3, ht: l.ht })) : [];
+      const b = [...cm, ...ml].sort((x, y) => y.p * Math.log(y.odd) - x.p * Math.log(x.odd))[0];   // ayni olasilikta yuksek orani tercih eder
+      return b ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, res: null } : null;
+    }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 4);
+    if (per.length === 4) day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), legs: per };
+  }
   // 4b) kapanis orani: baslamamis secimlerin guncel oranı her calismada yazilir; mac baslayinca son deger kapanis olur
   const byIo = new Map(iddaa.map((e) => [e.io, e]));
   for (const d of Object.values(store.days)) {
@@ -221,6 +235,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     if (d.combo) for (const l of d.combo.legs) upd(l, (od) => marketLegs(od).find((x) => x.mk === l.mk)?.odd);
     for (const S of Object.values(SPECIAL)) if (d[S.key]) for (const l of d[S.key].legs) upd(l, S.odd);
     for (const key of [...Object.keys(FAM), ...Object.keys(CMB_COUPONS)]) if (d[key]) for (const l of d[key].legs) upd(l, (od) => cmbOdd(l.mk, od));
+    for (const key of ['h4orta', 'h4yuksek', 'h4kg', 'guclu']) if (d[key]) for (const l of d[key].legs) if (/^C/.test(l.mk)) upd(l, (od) => cmbOdd(l.mk, od));
   }
   // 4c) oran hareketi dosyasi (telefondaki "Oran hareketi" sekmesi): son 30 saat ve onumuzdeki 48 saat
   const mv = [];
@@ -244,6 +259,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     };
     if (d.combo) { for (const l of d.combo.legs) { const R = legRule(l.mk); settle(l, R.hit, R.ht); }
       const rs = d.combo.legs.map((l) => l.res); d.combo.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
+    for (const ck of ['h4orta', 'h4yuksek', 'h4kg']) { const c = d[ck]; if (!c) continue; for (const l of c.legs) settle(l, /^C/.test(l.mk) ? (h, a) => cmbHit(l.mk, h, a) : legRule(l.mk)?.hit || (() => null), !!l.ht);
+      const rs = c.legs.map((l) => l.res); c.hits = rs.filter((r) => r === 'W').length; c.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
     if (d.guclu) { for (const l of d.guclu.legs) settle(l, /^C/.test(l.mk) ? (h, a) => cmbHit(l.mk, h, a) : legRule(l.mk)?.hit || (() => null), !!l.ht);
       const L = d.guclu.legs.filter((l) => l.res === 'W' || l.res === 'L'); d.guclu.hits = L.filter((l) => l.res === 'W').length; d.guclu.n = L.length; d.guclu.exp = r3(L.reduce((a, l) => a + l.p, 0)); d.guclu.done = d.guclu.legs.every((l) => l.res); }
     for (const key of Object.keys(FAM)) { if (!d[key]) continue; for (const l of d[key].legs) settle(l, (h, a) => cmbHit(l.mk, h, a), false);
@@ -260,7 +277,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   let best = 0, run = 0; for (const c of done) { run = c.res === 'W' ? run + 1 : 0; best = Math.max(best, run); }
   const lists = (key) => { const L = ds.map((d) => store.days[d][key]).filter((x) => x && x.done); return { days: L.length, hits: L.reduce((s, x) => s + x.hits, 0), exp: r3(L.reduce((s, x) => s + x.exp, 0)) }; };
   const cstat = (ck) => { const D = ds.map((d) => store.days[d][ck]).filter((c) => c && c.res && c.res !== 'V'); let st = 0; for (let i = D.length - 1; i >= 0 && D[i].res === 'W'; i--) st++; return { days: D.length, won: D.filter((c) => c.res === 'W').length, exp: r3(D.reduce((s, c) => s + c.p, 0)), streak: st }; };
-  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), cmbC: cstat('cmbC'), guclu: (() => { const G = ds.map((d) => store.days[d].guclu).filter((g) => g?.n); return { days: G.length, n: G.reduce((a, g) => a + g.n, 0), hits: G.reduce((a, g) => a + g.hits, 0), exp: r3(G.reduce((a, g) => a + g.exp, 0)) }; })(), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
+  store.sum = { combo: { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }, cmbA: cstat('cmbA'), cmbB: cstat('cmbB'), cmbC: cstat('cmbC'), h4orta: cstat('h4orta'), h4yuksek: cstat('h4yuksek'), h4kg: cstat('h4kg'), guclu: (() => { const G = ds.map((d) => store.days[d].guclu).filter((g) => g?.n); return { days: G.length, n: G.reduce((a, g) => a + g.n, 0), hits: G.reduce((a, g) => a + g.hits, 0), exp: r3(G.reduce((a, g) => a + g.exp, 0)) }; })(), ...Object.fromEntries(LIST_KEYS.map((k) => [k, lists(k)])) };
   store.ozet = summarize(store.days, LIST_KEYS);
   store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots, w: o.knots ? r3(o.n / (o.n + 3000)) : 0 }]));
   store.updated = NOW.toISOString();

@@ -146,6 +146,7 @@ export function dailyBadges() {
     for (const k of Object.keys(LISTS)) out[k] = Y?.[k] ? `dün ${Y[k].hits ?? 0}/7 tuttu` : T?.[k] ? 'bugün hazır' : 'hazırlanıyor';
     const nG = GOL.filter(([k]) => T?.[k]).length; out.gol = nG ? `bugün ${nG} liste hazır` : 'hazırlanıyor';
     out.msgol = T?.cmbA || T?.cmbB || T?.cmbC ? `bugün ${[T.cmbA, T.cmbB, T.cmbC].filter(Boolean).map((c) => o2(c.odds)).join(' · ')}` : Y?.cmbA ? `dün ${Y.cmbA.res === 'W' ? '✓' : Y.cmbA.res === 'L' ? '✗' : '…'}` : 'hazırlanıyor';
+    out.h4 = T?.h4orta || T?.h4kg ? `bugün ${[T.h4orta, T.h4yuksek, T.h4kg].filter(Boolean).map((c) => Math.round(c.odds)).join(' · ')}` : 'hazırlanıyor';
     out.iyms = T?.hf11 ? 'bugün 9 liste hazır' : Y?.hf11 ? `dün 1/1 ${Y.hf11.hits ?? 0}/7` : 'hazırlanıyor';
     out.karne = G.sum?.combo?.days ? `kombine ${G.sum.combo.won}/${G.sum.combo.days}` : 'sonuçlar birikiyor';
   }
@@ -198,6 +199,7 @@ export function dailySection(key, busy) {
   if (key === 'iyms') { const k = HFORD.includes(read('kb_hf', '11')) ? read('kb_hf', '11') : '11';
     return `<div class="card"><h2>İY / MS <span class="tag">ilk yarı / maç sonu</span></h2><p class="muted" style="margin:0">İlk rakam ilk yarı, ikinci rakam maç sonucu; <b>0 = beraberlik</b>. Örnek: 1/0 = ilk yarı ev sahibi önde, maç berabere. Her seçenek için günün en olası 7 maçı listelenir.</p></div>`
       + hfPair(G.days[today]) + `<div class="chips hf" id="k-sub">${HFORD.map((v) => `<button data-sub="hf${v}" class="${k === v ? 'primary' : ''}">${hfName(v)}</button>`).join('')}</div>` + listPart(G, 'hf' + k, today, yest); }
+  if (key === 'h4') return h4Part(G, today, yest);
   if (key === 'msgol') return msgolPart(G, today, yest);
   if (key === 'ozet') return ozetPart(G, today, yest);
   if (key === 'iyu') { const k = read('kb_iyu', 'iu05'); return `<div class="row seg" id="k-iyu">${[['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']].map(([v, l]) => `<button data-iyu="${v}" class="grow ${k === v ? 'primary' : ''}" style="min-height:38px">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
@@ -263,4 +265,23 @@ function msgolPart(G, today, yest) {
       ${Y.cmbA || Y.cmbB || Y.cmbC ? `<p class="muted" style="margin:6px 0 0">Dün: MS + Üst ${Y.cmbA ? (Y.cmbA.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbA.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'} · MS + KG ${Y.cmbB ? (Y.cmbB.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbB.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'} · Karışık ${Y.cmbC ? (Y.cmbC.res === 'W' ? '<b class="hit">✓</b>' : Y.cmbC.res === 'L' ? '<b class="miss">✗</b>' : '…') : '–'}</p>` : ''}</div>
     ${Y.cmbA ? comboCard(Y.cmbA, `Dün · MS + Üst kuponu`, 'cmb') : ''}${Y.cmbB ? comboCard(Y.cmbB, `Dün · MS + KG kuponu`, 'cmb') : ''}${Y.cmbC ? comboCard(Y.cmbC, `Dün · Karışık kupon`, 'cmb') : ''}
     <div class="chips" id="k-sub">${CMBL.map(([v, l]) => `<button data-sub="${v}" class="${k === v ? 'primary' : ''}">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest);
+}
+
+/** 4'lu yuksek oranli kuponlar: orta (~10), yuksek (~50), MS & KG (~200+). Gercek tutma ihtimali "N'de 1" olarak yazilir. */
+function h4Part(G, today, yest) {
+  const T = G.days[today] || {}, Y = G.days[yest] || {}, S = G.sum || {};
+  const TIERS = [['h4orta', "4'lü orta", 'Her maçtan 1,50–2,20 oranlı, tutma ihtimali en yüksek seçim (maç sonucu, çifte şans, alt/üst, KG, ilk yarı, birleşik).'],
+    ['h4yuksek', "4'lü yüksek", 'Birleşik bahislerden 2,00–3,40 oranlı seçimler (MS ve Alt/Üst, MS ve KG, Alt/Üst ve KG).'],
+    ['h4kg', "4'lü MS & KG", 'Sosyal medyada paylaşılan kuponlar tarzında: “1 & Var”, “X & Yok”, “2 & Yok” gibi MS & KG seçimleri, 2,80–7,00 oranlı.']];
+  const card = (c, title, info, past) => {
+    if (!c) return `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`;
+    const html = comboCard(c, title, 'h4');
+    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
+  };
+  const rate = (o) => (o?.days ? `<b>${o.won}/${o.days}</b> tuttu (beklenen ${num(o.exp, 2)})` : '<span class="muted">sonuç birikiyor</span>');
+  return `<h3 style="margin:4px 4px 8px">4'lü yüksek oran · ${dm(today)}</h3>
+    <details class="card"><summary><b>Sosyal medyadaki 300 oranlı kuponlar hakkında</b></summary><p class="muted" style="margin:8px 0 0">Böyle hesaplar yalnızca tutan kuponları paylaşır. 300 oranlı bir kupon, iddaa'nın kâr payıyla birlikte gerçekte yaklaşık 350–400'de 1 tutar. Her gün onlarca kupon yapılıp sadece tutanlar gösterilince “hep tutuyor” gibi görünür; çoğu da “katılım” için para ister. Bu bölüm aynı tarzda kupon kurar ama gerçek ihtimali saklamaz ve karnesini tutar.</p></details>
+    ${TIERS.map(([k, t, i]) => card(T[k], t, i, false)).join('')}
+    <div class="card"><h2>Karne</h2>${TIERS.map(([k, t]) => `<div class="pa-k"><span>${t}</span><span>${rate(S[k])}</span></div>`).join('')}</div>
+    ${TIERS.map(([k, t]) => (Y[k] ? card(Y[k], `Dün · ${t}`, '', true) : '')).join('')}`;
 }

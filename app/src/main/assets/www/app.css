@@ -124,3 +124,4 @@ b.hit{color:#58e08f}
 .skbox{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}.skr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0;flex-wrap:wrap}
 .skc{display:inline-block;margin-left:5px;padding:2px 8px;border-radius:9px;background:var(--btn);font:600 14px var(--mono)}.skc small{font:400 11px inherit;color:var(--muted)}.skc.hit{background:#1f5a3a}
 .rare{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#3a2f0e;border:1px solid #6b5418;color:#ffe08a;font-size:13px}.kcard.guclu{border-color:#2f7a4f}
+.kcard.h4{border-color:#8a5a2f}

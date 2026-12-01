@@ -21,6 +21,8 @@ _T["cmbC"] = {"built": _T["g6"]["built"], "odds": 3.3, "p": 0.33, "legs": [_cl(_
 _T["guclu"] = {"built": _T["g6"]["built"], "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.25 + i / 20, 0.82 - i * 0.02, i) for i in range(5)]}
 _T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
 _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
+_T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
+_T["h4kg"] = {"built": _T["g6"]["built"], "odds": 302.5, "p": 0.0028, "legs": [_cl(_g[i], k, lab, o, p, i) for i, (k, lab, o, p) in enumerate((("C2KY", "MS 2 ve KG Yok", 3.9, 0.24), ("C0KG", "MS X ve KG Var", 4.2, 0.22), ("C1KY", "MS 1 ve KG Yok", 3.5, 0.27), ("C0KY", "MS X ve KG Yok", 5.3, 0.19)))]}
 D = json.dumps(_D)
 _leg = lambda h, a, lab, o, p: {"id": h, "lg": "nba", "ln": "NBA", "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "h": h, "a": a, "mk": "1", "label": lab, "odd": o, "mbs": 1, "p": p, "pm": p, "q": p, "res": None}
 _t = _ist.strftime("%Y-%m-%d")
@@ -35,7 +37,7 @@ try:
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8820/index.html")
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
-        assert pg.locator("#ksec button").count() == 11
+        assert pg.locator("#ksec button").count() == 12
         pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True)
@@ -57,6 +59,9 @@ try:
         pg.click('#k-sub [data-sub="aky"]'); pg.wait_for_timeout(150); assert "2,5 Alt ve KG Yok ·" in pg.inner_text("#main")
         pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
         assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
+        sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600])
+        assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
+        assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
         sec("iyms"); txt = pg.inner_text("#main"); print("IYMS:", txt[:800])
         assert pg.locator("#k-sub button").count() == 9 and pg.locator(".kcard.iyms").first.locator(".kleg").count() == 2 and len(set(pg.locator(".kcard.iyms").first.locator(".kleg b").all_inner_texts())) >= 3 and "En olası İY/MS ikilisi" in txt and "İY/MS 1/1 ·" in txt and "0 = beraberlik" in txt
         pg.screenshot(path="/tmp/kombine_iyms.png", full_page=True)
