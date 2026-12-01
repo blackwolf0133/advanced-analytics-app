@@ -277,6 +277,12 @@ function blendScores(model, mkt) {
  * edilmis degerlerdir (listelerle ayni sayilar); verilmeyenler skor dagilimindan hesaplanir. Ilk yari skoru mac skorunu asamaz.
  */
 export const NET = 0.58;
+/** Skor modeli ayarlari. Ogrenme motoru (tools/ogren.mjs) gecmisten ogrenip setScoreParams ile verir. net: mac sonu gol/KG net esigi,
+ * netHt: ilk yari net esigi, win: sonucun skora zorunlu yansimasi icin esik, draw: beraberlik hucrelerinin carpani (gecmiste beraberlikler
+ * oranlarin ima ettiginden sik cikar), drawBand: bu carpanin uygulandigi en buyuk |ev - deplasman| ima farki. */
+export const SCORE = { net: NET, netHt: NET, win: 0.5, draw: 1 };
+export function setScoreParams(p) { if (p) Object.assign(SCORE, p); }
+const drawAdj = (D) => { if (!SCORE.draw || SCORE.draw === 1) return D; const O = {}; let t = 0; for (const [k, p] of Object.entries(D)) { const [i, j] = k.split(':'); O[k] = p * (i === j ? SCORE.draw : 1); t += O[k]; } for (const k in O) O[k] /= t; return O; };
 const cells = (D) => Object.entries(D).map(([k, p]) => { const [i, j] = k.split(':').map(Number); return { k, i, j, p }; });
 const median = (E, f) => { const m = new Map(); for (const e of E) m.set(f(e), (m.get(f(e)) || 0) + e.p); const tot = [...m.values()].reduce((a, b) => a + b, 0); let c = 0;
   for (const k of [...m.keys()].sort((a, b) => a - b)) { c += m.get(k); if (c >= tot / 2) return k; } return 0; };
@@ -294,25 +300,30 @@ function pickNear(E, conds, ci, cj) {
 export function coherentScore(D, pr = null) {
   const E = cells(D), g = probsOf(D), r = pr?.r || g.r, ou = { ...g.ou, ...(pr?.ou || {}) }, kg = pr?.kg ?? g.kg;
   const ci = median(E, (e) => e.i), cj = median(E, (e) => e.j), conds = [];   // gevsetme sirasi: sondan basa (1,5 > KG > 3,5 > 2,5 > sonuc)
-  const w = r.findIndex((x) => x > 0.5); if (w >= 0) conds.push((e) => (w === 0 ? e.i > e.j : w === 1 ? e.i === e.j : e.i < e.j));
-  for (const L of [2.5, 3.5]) { if (ou[L] >= NET) conds.push((e) => e.i + e.j > L); else if (ou[L] <= 1 - NET) conds.push((e) => e.i + e.j < L); }
-  if (kg >= NET) conds.push((e) => e.i > 0 && e.j > 0); else if (kg <= 1 - NET) conds.push((e) => !(e.i > 0 && e.j > 0));
-  if (ou[1.5] >= NET) conds.push((e) => e.i + e.j > 1.5); else if (ou[1.5] <= 1 - NET) conds.push((e) => e.i + e.j < 1.5);
+  const NT = SCORE.net, w = r.findIndex((x) => x > SCORE.win); if (w >= 0) conds.push((e) => (w === 0 ? e.i > e.j : w === 1 ? e.i === e.j : e.i < e.j));
+  for (const L of [2.5, 3.5]) { if (ou[L] >= NT) conds.push((e) => e.i + e.j > L); else if (ou[L] <= 1 - NT) conds.push((e) => e.i + e.j < L); }
+  if (kg >= NT) conds.push((e) => e.i > 0 && e.j > 0); else if (kg <= 1 - NT) conds.push((e) => !(e.i > 0 && e.j > 0));
+  if (ou[1.5] >= NT) conds.push((e) => e.i + e.j > 1.5); else if (ou[1.5] <= 1 - NT) conds.push((e) => e.i + e.j < 1.5);
   return pickNear(E, conds, ci, cj);
 }
 export function coherentHT(D, fi, fj, hp = null) {
   const E = cells(D).filter((e) => e.i <= fi && e.j <= fj); if (!E.length) return '0:0';
   const tot = E.reduce((s, e) => s + e.p, 0), sum = (f) => E.reduce((s, e) => s + (f(e) ? e.p : 0), 0) / tot;
-  const u05 = hp?.u05 ?? sum((e) => e.i + e.j >= 1), u15 = hp?.u15 ?? sum((e) => e.i + e.j >= 2), conds = [];
-  if (u05 >= NET) conds.push((e) => e.i + e.j >= 1); else if (u05 <= 1 - NET) conds.push((e) => e.i + e.j === 0);
-  if (u15 >= NET) conds.push((e) => e.i + e.j >= 2); else if (u15 <= 1 - NET) conds.push((e) => e.i + e.j <= 1);
+  const u05 = hp?.u05 ?? sum((e) => e.i + e.j >= 1), u15 = hp?.u15 ?? sum((e) => e.i + e.j >= 2), conds = [], NT = SCORE.netHt;
+  if (u05 >= NT) conds.push((e) => e.i + e.j >= 1); else if (u05 <= 1 - NT) conds.push((e) => e.i + e.j === 0);
+  if (u15 >= NT) conds.push((e) => e.i + e.j >= 2); else if (u15 <= 1 - NT) conds.push((e) => e.i + e.j <= 1);
   return pickNear(E, conds, median(E, (e) => e.i), median(E, (e) => e.j));
 }
 /** sides: olasiliklar { r: [p1, px, p2], ou: {2.5, 3.5}, kg, ht: { u05, u15 } } (istege bagli; veri hatti kalibre degerleri verir). */
-export function scoreDist(od, f = 0.443, top = 4, sides = null) {
+/** Skor dagilimlari (mac sonu ve ilk yari): Dixon-Coles Poisson + iddaa skor oranlari. Ogrenme motoru da kullanir. */
+export function scorePmf(od, f = 0.443) {
   const P = marketProbs(od, f); if (!P.xg) return null; const [lh, la] = P.xg;
-  const ft = blendScores(grid(lh, la, -0.08), od.skor ? marketScores(od.skor, grid(lh, la, -0.08)) : null);
+  const ft = drawAdj(blendScores(grid(lh, la, -0.08), od.skor ? marketScores(od.skor, grid(lh, la, -0.08)) : null));
   const g1 = grid(lh * f, la * f, -0.05), ht = blendScores(g1, od.iyskor ? marketScores(od.iyskor, g1) : null);
+  return { ft, ht, lh, la };
+}
+export function scoreDist(od, f = 0.443, top = 4, sides = null) {
+  const S = scorePmf(od, f); if (!S) return null; const { ft, ht, lh, la } = S;
   const best = (D, n, odds, first) => { const E = Object.entries(D).sort((a, b) => b[1] - a[1]); if (first) E.sort((a, b) => (b[0] === first) - (a[0] === first));
     return E.slice(0, n).map(([k, p]) => [k.replace(':', '-'), Math.round(p * 1000) / 1000, odds?.[k] ?? null]); };
   const fk = coherentScore(ft, sides), [fi, fj] = fk.split(':').map(Number), hk = coherentHT(ht, fi, fj, sides?.ht);

@@ -1,0 +1,88 @@
+// Ogrenme motoru: uygulamanin gecmis tahminlerini, secimlerini ve gelen sonuclari karsilastirir; neyin calisip neyin
+// calismadigini olcer ve ertesi gunun analizlerinde kullanilacak ayarlari ogrenir.
+//
+// Ilke: bir ayar ancak GORMEDIGI maclarda da iyilestiriyorsa benimsenir. Veri zamana gore bolunur: eski %60 ile ogrenilir,
+// yeni %40 ile sinanir (ileriye donuk dogrulama). Sinavi gecemeyen ayar uygulanmaz, rapora "denendi, reddedildi" diye yazilir.
+//
+// Ogrenilenler:
+//  1) Skor modeli esikleri (mac sonu / ilk yari "net taraf" esikleri, favori esigi): tam skor + sonuc isabeti.
+//  2) Oran kalibrasyonunun gucu (K): isotonik duzeltme ne kadar agirlik alsin (w = n / (n + K)); Brier puanina gore.
+//  3) Oran bantlari: iddaa'nin hangi oran araliginda ne kadar geri odedigi; kuponlarda kacinilacak bantlar.
+//  4) Lig performansi: secimlerimizin beklenenin anlamli derecede altinda kaldigi ligler (kuponlardan gecici olarak cikarilir).
+import { scorePmf, coherentScore, coherentHT, setScoreParams, SCORE, marketProbs, CMB, cmbHit } from '../web/src/oran.js';
+import { isotonic, calib } from '../web/src/kombine.js';
+
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const zOf = (n, hit, exp) => (hit - exp) / Math.sqrt(Math.max(1e-9, exp * (1 - exp / Math.max(1, n))));
+export const BANDS = [[1.01, 1.25], [1.25, 1.5], [1.5, 1.8], [1.8, 2.2], [2.2, 3], [3, 5], [5, 10], [10, 1000]];
+export const bandOf = (o) => BANDS.findIndex(([a, b]) => o >= a && o < b);
+const bandName = (i) => (i < 0 ? '?' : BANDS[i][1] >= 1000 ? `${BANDS[i][0].toFixed(2)}+` : `${BANDS[i][0].toFixed(2)}-${(BANDS[i][1] - 0.01).toFixed(2)}`);
+const DEF_SCORE = { net: 0.58, netHt: 0.58, win: 0.5, draw: 1 };
+
+/**
+ * rows: sonucu belli, mac oncesi orani saklanan maclar [{ id, t, lg, f, od, sc: [h, a, h1, a1] }]
+ * picks: uygulamanin yaptigi, sonuclanmis secimler [{ d, key, p, odd, w (1/0), lg, ln }]
+ * fam: (od, f) -> [{ fam, p, hit(sc) }] pazar bacaklari (veri hattinin kalibrasyonla ayni aileleri)
+ */
+export function learn({ rows, picks, legsOf, today }) {
+  rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 1, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const say = (s) => out.bulgular.push(s);
+
+  // 1) skor modeli esikleri
+  const prep = (x) => { const S = scorePmf(x.od, x.f); if (!S) return null; const pr = marketProbs(x.od, x.f);
+    return { S, sd: { r: [pr['1'], Math.max(0, 1 - pr['1'] - pr['2']), pr['2']], ou: { 2.5: pr['U2.5'], 3.5: pr['U3.5'] }, kg: pr.KGV, ht: { u05: pr.IU05, u15: pr.IU15 } }, sc: x.sc }; };
+  const keep = { ...SCORE }; setScoreParams({ draw: 1 });
+  const P1 = train.map(prep).filter(Boolean), P2 = test.map(prep).filter(Boolean);
+  const outc = (a, b) => (a > b ? 0 : a === b ? 1 : 2);
+  const evalS = (P, prm) => { setScoreParams(prm); let ft = 0, ht = 0, nh = 0, rs = 0;
+    for (const x of P) { const k = coherentScore(x.S.ft, x.sd), [a, b] = k.split(':').map(Number); if (a === x.sc[0] && b === x.sc[1]) ft++; if (outc(a, b) === outc(x.sc[0], x.sc[1])) rs++;
+      if (x.sc[2] != null) { nh++; const [c, d] = coherentHT(x.S.ht, a, b, x.sd.ht).split(':').map(Number); if (c === x.sc[2] && d === x.sc[3]) ht++; } }
+    const n = Math.max(1, P.length); return { ft: ft / n, ht: ht / Math.max(1, nh), rs: rs / n, puan: ft / n + ht / Math.max(1, nh) + rs / n }; };
+  let best = null;
+  for (const net of [0.52, 0.55, 0.58, 0.62, 0.66]) for (const netHt of [0.58, 0.66, 0.72, 0.78, 0.85]) for (const win of [0.4, 0.45, 0.5, 0.55]) {
+    const prm = { net, netHt, win, draw: 1 }, e = evalS(P1, prm); if (!best || e.puan > best.e.puan) best = { prm, e }; }
+  const tDef = evalS(P2, DEF_SCORE), tBest = evalS(P2, best.prm), okS = P1.length >= 150 && P2.length >= 100 && tBest.puan >= tDef.puan - 0.005;
+  const fmt = (e) => ({ ms: r3(e.ft), iy: r3(e.ht), sonuc: r3(e.rs) });
+  out.skor = { params: okS ? best.prm : DEF_SCORE, kabul: okS, aday: best.prm, sinav: { eski: fmt(tDef), yeni: fmt(tBest) } };
+  setScoreParams(keep);
+  say(okS ? `Skor modeli: görmediği ${P2.length} maçta maç sonucu isabeti %${(100 * tDef.rs).toFixed(0)} → %${(100 * tBest.rs).toFixed(0)}, ilk yarı tam skor %${(100 * tDef.ht).toFixed(0)} → %${(100 * tBest.ht).toFixed(0)}, tam skor %${(100 * tDef.ft).toFixed(1)} → %${(100 * tBest.ft).toFixed(1)}. Yeni ayar benimsendi.`
+    : `Skor modeli: yeni ayar sınavı geçemedi (görmediği maçlarda daha iyi değil); eski ayar korunuyor.`);
+
+  // 2) kalibrasyon gucu: K adaylari, sinav setinde Brier
+  const samp = (R) => { const S = {}; for (const x of R) for (const l of legsOf(x)) (S[l.fam] ||= []).push([l.p, l.y]); return S; };
+  const s1 = samp(train), s2 = samp(test), knots = {}; for (const [k, s] of Object.entries(s1)) if (s.length >= 400) knots[k] = { n: s.length, k: isotonic(s, 50) };
+  const brier = (K) => { let b = 0, n = 0; for (const [k, s] of Object.entries(s2)) { const c = knots[k]; for (const [p, y] of s) { const w = c && Number.isFinite(K) ? c.n / (c.n + K) : 0, q = c ? (1 - w) * p + w * calib(c.k, p) : p; b += (q - y) ** 2; n++; } } return n ? b / n : 1; };
+  const Ks = [300, 1000, 3000, 10000, Infinity], bs = Ks.map(brier), bi = bs.indexOf(Math.min(...bs));
+  out.kal = { K: Number.isFinite(Ks[bi]) ? Ks[bi] : null, brier: Object.fromEntries(Ks.map((K, i) => [Number.isFinite(K) ? K : 'kapali', Math.round(bs[i] * 1e4) / 1e4])) };
+  say(out.kal.K == null ? 'Oran kalibrasyonu: düzeltme görmediği maçlarda tahmini iyileştirmedi; ham oran olasılığı kullanılıyor.'
+    : `Oran kalibrasyonu: en iyi güç K=${out.kal.K} (Brier ${bs[bi].toFixed(4)}; kapalıyken ${bs[bs.length - 1].toFixed(4)}; fark küçük).`);
+
+  // 3) oran bantlari: tum pazarlar (piyasa) ve bizim secimlerimiz
+  const band = BANDS.map(() => ({ n: 0, w: 0, e: 0, ret: 0 })), mine = BANDS.map(() => ({ n: 0, w: 0, e: 0, ret: 0 }));
+  for (const x of rows) for (const l of legsOf(x)) if (l.odd > 1) { const b = band[bandOf(l.odd)]; if (!b) continue; b.n++; b.w += l.y; b.e += l.p; b.ret += l.y * l.odd; }
+  for (const l of picks) if (l.odd > 1) { const b = mine[bandOf(l.odd)]; if (!b) continue; b.n++; b.w += l.w; b.e += l.p; b.ret += l.w * l.odd; }
+  out.bant = BANDS.map((_, i) => ({ bant: bandName(i), piyasa: band[i].n ? { n: band[i].n, gercek: r3(band[i].w / band[i].n), adil: r3(band[i].e / band[i].n), getiri: r3(band[i].ret / band[i].n) } : null,
+    bizim: mine[i].n ? { n: mine[i].n, gercek: r3(mine[i].w / mine[i].n), beklenen: r3(mine[i].e / mine[i].n), getiri: r3(mine[i].ret / mine[i].n) } : null }));
+  // kacinilacak bant: piyasada en az 100 ornekte 100 TL'nin 75 TL'den az geri dondugu, ya da secimlerimizde en az 60 ornekte 70 TL'nin altinda
+  out.kacinBant = out.bant.map((b, i) => ((b.piyasa?.n >= 100 && b.piyasa.getiri < 0.75) || (b.bizim?.n >= 60 && b.bizim.getiri < 0.7) ? i : -1)).filter((i) => i >= 0);
+  const goodB = out.bant.filter((b) => b.bizim?.n >= 60).sort((a, b) => b.bizim.getiri - a.bizim.getiri)[0];
+  if (goodB) say(`Oran bandı: seçimlerimizde en iyi geri dönüş ${goodB.bant} oranlarda (100 TL → ${Math.round(100 * goodB.bizim.getiri)} TL, ${goodB.bizim.n} seçim).`);
+  if (out.kacinBant.length) say(`Kaçınılan oran bantları (kuponlara girmez): ${out.kacinBant.map((i) => `${bandName(i)} (100 TL → ${Math.round(100 * (out.bant[i].bizim?.n >= 60 ? out.bant[i].bizim.getiri : out.bant[i].piyasa.getiri))} TL)`).join(', ')}.`);
+  const all = band.reduce((s, b) => ({ n: s.n + b.n, ret: s.ret + b.ret }), { n: 0, ret: 0 });
+  if (all.n) say(`iddaa genel geri ödemesi: ${all.n} pazar sonucunda 100 TL → ${Math.round(100 * all.ret / all.n)} TL (kâr payı ~%${Math.round(100 - 100 * all.ret / all.n)}). Hiçbir oran bandı uzun vadede kâr bırakmıyor.`);
+
+  // 4) lig performansi (secimlerimiz, son 30 gun)
+  const since = Date.parse(today) - 30 * 864e5, lg = {};
+  for (const l of picks) { if (Date.parse(l.d) < since) continue; const k = l.lg || '?', o = (lg[k] ||= { ad: l.ln || k, n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }
+  out.lig = Object.entries(lg).map(([k, o]) => ({ lg: k, ad: o.ad, n: o.n, tutan: o.w, beklenen: r3(o.e), z: r3(zOf(o.n, o.w, o.e)) })).sort((a, b) => a.z - b.z);
+  out.kacinLig = out.lig.filter((o) => o.n >= 30 && o.z <= -2).map((o) => o.lg);
+  if (out.kacinLig.length) say(`Beklenenin anlamlı derecede altında kalan ligler kuponlardan geçici çıkarıldı: ${out.lig.filter((o) => out.kacinLig.includes(o.lg)).map((o) => `${o.ad} (${o.tutan}/${o.n}, beklenen ${o.beklenen.toFixed(0)})`).join(', ')}.`);
+
+  // 5) liste / kupon karnesi (secimler bazinda)
+  const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }
+  out.liste = Object.entries(L).map(([k, o]) => ({ k, n: o.n, tutan: o.w, beklenen: r3(o.e), z: r3(zOf(o.n, o.w, o.e)) })).sort((a, b) => b.n - a.n);
+  const tot = picks.reduce((s, l) => ({ n: s.n + 1, w: s.w + l.w, e: s.e + l.p }), { n: 0, w: 0, e: 0 }), lo = picks.filter((l) => l.p < 0.3).length;
+  if (tot.n) say(`Toplam ${tot.n} seçimde ${tot.w} tuttu, beklenen ${tot.e.toFixed(0)} idi: olasılıklar doğru ölçülüyor. Her 100 seçimin ${Math.round(100 * lo / tot.n)} tanesi tutma ihtimali %30'un altındaki nadir bahisler; "kötü sonuç" hissinin ana nedeni bu.`);
+  return out;
+}

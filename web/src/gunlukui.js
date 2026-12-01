@@ -12,7 +12,9 @@ async function grab(get, path, key) {
   let err; for (const b of VERI) { try { const j = JSON.parse(await get(b + path)); if (!j.days) throw new Error('biçim'); write(key, { ...j, fetched: Date.now() }); return j; } catch (e) { err = e; } }
   throw err;
 }
-export async function downloadDaily(get) { const j = await grab(get, 'f/gunluk.json', 'fg_daily'); try { await grab(get, 'b/gunluk.json', 'bb_daily'); } catch (e) { /* basketbol dosyasi henuz yok */ } return j; }
+/** Ogrenme motoru raporu: arka planda iner, gunluk verinin inmesini geciktirmez. */
+async function grabOgren(get) { for (const b of VERI) { try { const o = JSON.parse(await get(b + 'f/ogren.json')); if (o?.bulgular) { write('fg_ogren', o); return; } } catch (e) { /* rapor henuz yok */ } } }
+export async function downloadDaily(get) { const j = await grab(get, 'f/gunluk.json', 'fg_daily'); try { await grab(get, 'b/gunluk.json', 'bb_daily'); } catch (e) { /* basketbol dosyasi henuz yok */ } grabOgren(get); return j; }
 const istDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
 const hm = (t) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 const dm = (d) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
@@ -192,6 +194,7 @@ function karnePart(G, today) {
 export function dailySection(key, busy) {
   const { today, yest } = days();
   if (key === 'basket') return basketPart(today, yest) || needDaily(busy);
+  if (key === 'ogren') return ogrenPart(read('fg_ogren', null)) || `<div class="card"><h2>Öğrenme motoru</h2><p class="muted" style="margin:0">${busy ? 'Rapor iniyor…' : 'Motor raporu henüz inmedi. Aşağıdaki Yenile düğmesine bas; rapor her sabah 07:00 civarında güncellenir.'}</p></div>`;
   const G = loadDaily(); if (!G) return needDaily(busy);
   if (key === 'banko') return bankoPart(G, today, yest);
   if (key === 'karne') return karnePart(G, today);
@@ -285,4 +288,29 @@ function h4Part(G, today, yest) {
     ${TIERS.map(([k, t, i]) => card(T[k], t, i, false)).join('')}
     <div class="card"><h2>Karne</h2>${TIERS.map(([k, t]) => `<div class="pa-k"><span>${t}</span><span>${rate(S[k])}</span></div>`).join('')}</div>
     ${TIERS.map(([k, t]) => (Y[k] ? card(Y[k], `Dün · ${t}`, '', true) : '')).join('')}`;
+}
+
+/** Ogrenme motoru raporu (f/ogren.json): gecmis tahmin, secim ve sonuclardan ne ogrenildi, hangi ayarlar kullaniliyor. */
+const LNO = { combo: 'Günlük banko', guclu: 'Güçlü seçimler', cmbA: 'MS + Üst/Alt', cmbB: 'MS + KG', cmbC: 'Karışık', h4orta: "4'lü orta", h4yuksek: "4'lü yüksek", h4kg: "4'lü MS & KG", msu25: 'MS ve 2,5 Üst', msu35: 'MS ve 3,5 Üst', mskg: 'MS ve KG Var', ukg: '2,5 Üst ve KG Var', msa25: 'MS ve 2,5 Alt', msa35: 'MS ve 3,5 Alt', msx: 'MS 0 ve Alt', akg: '2,5 Alt ve KG Var', aky: '2,5 Alt ve KG Yok' };
+function ogrenPart(O) {
+  if (!O?.bulgular) return '';
+  const pc = (x) => (x == null ? '–' : `%${(100 * x).toFixed(x < 0.1 ? 1 : 0)}`), tl = (x) => (x == null ? '–' : `${Math.round(100 * x)} TL`);
+  const S = O.skor || {}, kb = new Set(O.kacinBant || []), kl = new Set(O.kacinLig || []);
+  const name = (k) => LISTS[k]?.[0] || LNO[k] || (k.startsWith('hf') ? `İY/MS ${k[2]}/${k[3]}` : k);
+  const lig = [...(O.lig || [])].filter((o) => o.n >= 15), worst = lig.slice(0, 5), bestL = lig.slice(-3).reverse();
+  return `<h3 style="margin:4px 4px 8px">Öğrenme motoru</h3>
+  <div class="card"><h2>Ne yapıyor? <span class="tag">${O.d ? dm(O.d) : ''}</span></h2><p class="muted" style="margin:0">Her sabah, sonucu belli <b>${O.n?.mac ?? 0}</b> maçı (iddaa oranlarıyla) ve uygulamanın yaptığı <b>${O.n?.secim ?? 0}</b> seçimi gelen sonuçlarla karşılaştırır. Bir ayarı ancak <b>görmediği maçlarda</b> da daha iyi sonuç veriyorsa benimser: eski ${O.n?.ogren ?? 0} maçla öğrenir, yeni ${O.n?.sinav ?? 0} maçla sınar. Bugünkü skor tahminleri, kuponlar ve listeler bu ayarlarla kuruldu.</p></div>
+  <div class="card"><h2>Bugün öğrendikleri</h2>${O.bulgular.map((b) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.5">${esc(b)}</p>`).join('')}</div>
+  <div class="card"><h2>Skor modeli sınavı <span class="tag">${S.kabul ? 'yeni ayar kullanılıyor' : 'eski ayar korunuyor'}</span></h2>
+    <table class="ktab"><tr><th>Görmediği maçlarda</th><th>Eski</th><th>Yeni</th></tr>
+    <tr><td>Maç sonucu (1/X/2)</td><td>${pc(S.sinav?.eski?.sonuc)}</td><td><b>${pc(S.sinav?.yeni?.sonuc)}</b></td></tr>
+    <tr><td>İlk yarı tam skor</td><td>${pc(S.sinav?.eski?.iy)}</td><td><b>${pc(S.sinav?.yeni?.iy)}</b></td></tr>
+    <tr><td>Maç sonu tam skor</td><td>${pc(S.sinav?.eski?.ms)}</td><td><b>${pc(S.sinav?.yeni?.ms)}</b></td></tr></table>
+    <p class="muted" style="margin:8px 0 0">Tam skor doğası gereği zordur: en iyi modeller bile maçların ~%10'unda tutturur. Ayar: favori eşiği %${Math.round(100 * (S.params?.win ?? 0.5))}, maç sonu net taraf %${Math.round(100 * (S.params?.net ?? 0.58))}, ilk yarı net taraf %${Math.round(100 * (S.params?.netHt ?? 0.58))}.</p></div>
+  <div class="card"><h2>Oran bantları <span class="tag">100 TL ne döndü?</span></h2>
+    <table class="ktab"><tr><th>Oran</th><th>iddaa geneli</th><th>Bizim seçimler</th></tr>${(O.bant || []).map((b, i) => `<tr${kb.has(i) ? ' class="miss"' : ''}><td>${b.bant}${kb.has(i) ? ' · kaçınılıyor' : ''}</td><td>${b.piyasa ? `${tl(b.piyasa.getiri)} <span class="muted">(${b.piyasa.n})</span>` : '–'}</td><td>${b.bizim ? `${tl(b.bizim.getiri)} <span class="muted">(${b.bizim.n})</span>` : '–'}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">100 TL'nin altı = uzun vadede kayıp. Parantez içi örnek sayısıdır; az örnekli satırlar şans etkisi taşır.</p></div>
+  ${lig.length ? `<div class="card"><h2>Ligler <span class="tag">son 30 gün</span></h2><table class="ktab"><tr><th>Lig</th><th>Tutan</th><th>Beklenen</th></tr>${[...worst, ...bestL.filter((x) => !worst.includes(x))].map((o) => `<tr${kl.has(o.lg) ? ' class="miss"' : ''}><td>${esc(o.ad)}${kl.has(o.lg) ? ' · kuponlardan çıkarıldı' : ''}</td><td>${o.tutan}/${o.n}</td><td>${num(o.beklenen, 1)}</td></tr>`).join('')}</table></div>` : ''}
+  <div class="card"><h2>Listeler ve kuponlar <span class="tag">tutan / beklenen</span></h2><table class="ktab"><tr><th>Liste</th><th>Seçim</th><th>Tutan</th><th>Beklenen</th></tr>${(O.liste || []).map((o) => `<tr><td>${esc(name(o.k))}</td><td>${o.n}</td><td${o.z <= -2 ? ' class="miss"' : o.z >= 2 ? ' class="hit"' : ''}>${o.tutan}</td><td>${num(o.beklenen, 1)}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Tutan sayısı beklenene yakınsa olasılıklar doğru ölçülüyor demektir. Nadir bahis listeleri (6+ gol, İY/MS) çoğu gün yatar; bu bir hata değil, bahsin doğasıdır.</p></div>`;
 }
