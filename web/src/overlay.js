@@ -10,7 +10,7 @@ import { $, ball, Native } from './ui.js';
 // eski surumde elle satir/sutun verilen tablolar artik cerceve: duzen ve en yeni sayi goruntuden bulunur
 const cfg0 = read('screen', null); if (cfg0 && cfg0.rows > 1 && !cfg0.kind) { cfg0.kind = 'frame'; write('screen', cfg0); }
 const st = { mode: 'mini', cfg: cfg0, grid: null, gridAt: 0, win: null, searching: false, running: false, tracker: null, first: null, saved: 0, imported: 0, status: '', shown: -1, busy: false, bad: 0, fixAt: 0, peek: null,
-  pick: null };   // pick: { iw, ih, scale, ox, oy, rect:{l,t,w,h}|null, rows, cols, newest, results }
+  pick: null, manual: [] };   // manual: elle girilen, henuz tablodan gorulmemis sayilar [{ v, at }]   // pick: { iw, ih, scale, ox, oy, rect:{l,t,w,h}|null, rows, cols, newest, results }
 const BLACK = 'Görüntü siyah geliyor: tarayıcı ekran kaydını engelliyor. Tor Browser’da Ayarlar → Gelişmiş → “Ekran görüntülerine izin ver”i açın.';
 const setMode = (m) => { st.mode = m; document.body.className = m === 'mini' ? '' : m; Native?.setMode(m); };
 const say = (t) => { st.status = t; $('#status').textContent = t; };
@@ -214,7 +214,7 @@ function render() {
   const el = $('#big'); el.textContent = p ? p.predicted : '—'; el.className = 'big ' + (p ? R.color(p.predicted) : 'unk');
   if (st.shown !== -1 && st.shown !== s.spins.length && p) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   st.shown = s.spins.length;
-  $('#info').innerHTML = `<b>★ ${k.hits}</b> / ${k.n}<br><small>${last ? (last.ph ? 'son tahmin tuttu ★' : `son gelen ${last.v}`) : 'sayı bekleniyor'}<br>bölge ${k.zhits} / ${k.n}</small>`;
+  $('#info').innerHTML = `<b>★ ${k.hits}</b> / ${k.n}<br><small>${last ? (last.ph ? 'son tahmin tuttu ★' : `son gelen ${last.v}`) : 'sayı bekleniyor'}<br>bölge ${k.zhits} / ${k.n}</small><br><button id="man">Elle gir</button>`;
   $('#zones').innerHTML = p ? p.zones.map((z) => `<div class="zone">${z.numbers.map((v) => ball(v, v === z.center ? 'center' : '')).join('')}</div>`).join('') : '';
   $('#run').textContent = st.running ? 'Durdur' : 'Başlat'; $('#run').className = st.running ? '' : 'primary'; peek();
 }
@@ -271,6 +271,10 @@ function tick() {
       st.fixAt = 0; if (L.refit()) return;
     }
     if (r.fresh.length) {
+      st.manual = st.manual.filter((m) => Date.now() - m.at < 5 * 60000);   // elle girilen sayi 5 dk icinde tablodan gorulurse ikinci kez eklenmez
+      const fresh = r.fresh.filter((v) => { if (st.manual[0]?.v === v) { st.manual.shift(); return false; } return true; });
+      if (!fresh.length) { st.freshAt = Date.now(); say(`Tablodan okundu: ${r.fresh.join(', ')} (elle girilmişti, tekrar eklenmedi)`); render(); return; }
+      r.fresh = fresh;
       st.freshAt = Date.now(); withActive((x) => { for (const v of r.fresh) R.addSpin(x, v); });
       st.saved += r.fresh.length; say(`Yeni sayı: ${r.fresh.join(', ')} · toplam ${st.saved} yeni sayı`); render();
     } else if (r.state === 'unreadable') say('Sayılar şu an okunamıyor. Pencere sayıların üstünü kapatmasın.');
@@ -448,7 +452,29 @@ $('#region').onclick = () => openPicker(false);
 $('#hist').onclick = () => openPicker(true);
 $('#run').onclick = () => (st.running ? stop('Okuma durduruldu.') : start());
 $('#close').onclick = () => Native.stopCapture();
-$('#top').onclick = () => setMode(st.mode === 'ball' ? 'mini' : 'ball');
+$('#top').onclick = (e) => { if (e.target.closest('#man')) { openManual(); return; } setMode(st.mode === 'ball' ? 'mini' : 'ball'); };
+
+/* ---------------- elle sayi girisi ---------------- */
+// Otomatik okuma ayarlarina dokunmaz: girilen sayi oturuma okuyucunun ekledigi gibi eklenir (R.addSpin).
+$('#manpad').innerHTML = `<button class="green zero" data-n="0">0</button>` + Array.from({ length: 36 }, (_, i) => `<button class="${R.color(i + 1)}" data-n="${i + 1}">${i + 1}</button>`).join('');
+function openManual() {
+  const s = activeSession(loadRoulette()), last = s?.spins[s.spins.length - 1];
+  $('#manlast').textContent = !s ? 'Önce uygulamada bir rulet oturumu açın.' : s.spins.length ? `Kayıtta son sayı: ${last.v} · toplam ${s.spins.length} sayı` : 'Kayıt boş: önce “Başlat” ile tablodaki geçmişi aktarmanız önerilir; elle girilen sayı geçmiş aktarımını atlatır.';
+  $('#manundo').disabled = !st.manual.length; st.mode = 'full'; document.body.className = 'full man'; Native?.setMode('full');
+}
+function closeManual() { setMode('mini'); render(); }
+$('#manpad').onclick = (e) => {
+  const b = e.target.closest('[data-n]'); if (!b) return; const v = +b.dataset.n;
+  if (!activeSession(loadRoulette())) { $('#manlast').textContent = 'Önce uygulamada bir rulet oturumu açın.'; return; }
+  withActive((x) => R.addSpin(x, v)); st.manual.push({ v, at: Date.now() }); st.freshAt = Date.now();
+  say(`Elle eklendi: ${v}.${st.running ? ' Okuma sürüyor; tablo aynı sayıyı gösterince ikinci kez eklenmez.' : ''}`); closeManual();
+};
+$('#manundo').onclick = () => {
+  const m = st.manual[st.manual.length - 1], s = activeSession(loadRoulette()), last = s?.spins[s.spins.length - 1];
+  if (!m || !last || last.v !== m.v || last.imp) { $('#manlast').textContent = 'Geri alınacak elle girilmiş son sayı yok (araya okunan sayı girmiş olabilir).'; return; }
+  withActive((x) => R.undo(x)); st.manual.pop(); say(`Elle girilen ${m.v} geri alındı.`); closeManual();
+};
+$('#manclose').onclick = closeManual;
 // pencere her yerinden suruklenir, alttaki dugme satiri haric: dugmelerin ust kenari Java'ya bildirilir
 let dragY = null;
 setInterval(() => {

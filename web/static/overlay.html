@@ -24,6 +24,15 @@
   #bar button { min-height: 36px; padding: 4px 10px; } #bar .st { display: inline-flex; align-items: center; gap: 4px; } #bar .st b { min-width: 20px; text-align: center; font-family: var(--mono); }
   body.hist #rowbox, body.hist #colbox, body.hist #firstbox, body.hist .only1, body.hist #preset { display: none !important; }
   #hint { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+  /* elle sayi girisi: otomatik okuma aksarsa son cikan sayi buradan eklenir */
+  #man { display: inline-block; margin-top: 4px; min-height: 22px; padding: 1px 9px; font-size: 11px; border-radius: 999px; }
+  body.ball #man { display: none; }
+  #manual { position: fixed; inset: 0; background: #0b1016f5; display: none; flex-direction: column; gap: 10px; padding: 14px; overflow-y: auto; font-size: 14px; }
+  body.full.man #manual { display: flex; } body.full.man #pick { display: none; }
+  #manual h2 { margin: 0; font-size: 18px; } #manual p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+  #manpad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; } #manpad button { min-height: 46px; padding: 0; border: 0; border-radius: 9px; font: 700 17px var(--mono); color: #fff; }
+  #manpad .zero { grid-column: 1 / -1; }
+  #manbar { display: flex; gap: 8px; } #manbar button { flex: 1; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -33,6 +42,13 @@
   <canvas id="peek" style="display:none"></canvas>
   <div id="status"></div>
   <div id="btns"><button id="region">Bölge</button><button id="hist">Geçmiş</button><button id="run" class="primary">Başlat</button><button id="close" title="Kapat">×</button></div>
+</div>
+<div id="manual">
+  <h2>Son çıkan sayıyı gir</h2>
+  <p>Otomatik okuma aksarsa son çıkan sayıya dokun; oturum kaydının üstüne eklenir ve tahmin güncellenir. Okuma çalışıyorsa aynı sayı tablodan ikinci kez eklenmez.</p>
+  <div id="manpad"></div>
+  <p id="manlast"></p>
+  <div id="manbar"><button id="manundo">Son elle gireni geri al</button><button id="manclose" class="primary">Kapat</button></div>
 </div>
 <div id="pick">
   <img id="shot" alt=""><canvas id="cv"></canvas>
