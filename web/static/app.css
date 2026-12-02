@@ -38,6 +38,12 @@
 :root[data-theme=mor]{--bg:#110e1b;--panel:#1a1528;--line:#2f2747;--line-strong:#54477a;--btn:#251e39;--tile:#140f21;--muted:#9f96bb;--accent:#a78bfa;--on:#140b2a;--accent-soft:rgba(167,139,250,.18)}
 :root[data-theme=okyanus]{--bg:#06171e;--panel:#0c242e;--line:#1a3d4b;--line-strong:#2f6c84;--btn:#11313d;--tile:#081c24;--muted:#85a8b5;--accent:#22d3ee;--on:#03161c;--accent-soft:rgba(34,211,238,.16)}
 :root[data-theme=siyah]{--bg:#000;--panel:#0c0c0e;--line:#222327;--line-strong:#4a4d55;--btn:#17171a;--tile:#060607;--muted:#8a8f98;--accent:#4c9dff;--on:#06121f;--accent-soft:rgba(76,157,255,.18)}
+/* kullanicinin sectigi paletler: verilen kodlar panel/dugme/vurgu olarak birebir kullanilir; arka plan ayni tonun koyusu */
+:root[data-theme=lacivert]{--bg:#001640;--panel:#00246B;--line:#123a85;--line-strong:#3e5fa3;--btn:#0a2f7a;--tile:#001a4f;--text:#eef3ff;--muted:#a9bde6;--accent:#CADCFC;--on:#00246B;--accent-soft:rgba(202,220,252,.16)}
+:root[data-theme=orman]{--bg:#112412;--panel:#1b3a1c;--line:#2C5F2D;--line-strong:#4f7d3f;--btn:#2C5F2D;--tile:#152d16;--text:#f1f7ea;--muted:#c4dbb3;--accent:#97BC62;--on:#1a3a1b;--accent-soft:rgba(151,188,98,.18)}
+:root[data-theme=kraliyet]{--bg:#121840;--panel:#1E2761;--line:#2d3a7d;--line-strong:#7A2048;--btn:#263175;--tile:#182052;--text:#eef1ff;--muted:#a7b1dc;--accent:#408EC6;--on:#0a1430;--accent-soft:rgba(64,142,198,.2)}
+:root[data-theme=adacayi]{--bg:#1d2b23;--panel:#26392e;--line:#3a5445;--line-strong:#6b8a77;--btn:#31473A;--tile:#213128;--text:#EDF4F2;--muted:#bccdc3;--accent:#EDF4F2;--on:#31473A;--accent-soft:rgba(237,244,242,.14)}
+:root[data-theme=toprak]{--bg:#1a1f20;--panel:#2A3132;--line:#3d4647;--line-strong:#763626;--btn:#343c3d;--tile:#222829;--text:#eef2f3;--muted:#a9b4b6;--accent:#90AFC5;--on:#1a1f20;--accent-soft:rgba(144,175,197,.18)}
 
 /* ---------- 2. temel ---------- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

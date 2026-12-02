@@ -8,7 +8,7 @@ import { viewKombine } from './kombineui.js';
 import * as AI from './aiui.js';
 import { onHttp } from './net.js';
 
-const VERSION = '0.30.0';
+const VERSION = '0.31.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 
@@ -122,10 +122,14 @@ const honest = () => `<div class="warn"><b>Bilmeniz gereken:</b> Program gelen s
 
 /* ---------------- renk temasi ---------------- */
 const THEMES = [['gece', 'Gece mavisi', ['#0e1319', '#161d26', '#4c9dff']], ['zumrut', 'Zümrüt', ['#0a1411', '#11201b', '#34d399']], ['altin', 'Altın', ['#0f0e0b', '#1a1813', '#f2c94c']],
-  ['mor', 'Mor gece', ['#110e1b', '#1a1528', '#a78bfa']], ['okyanus', 'Okyanus', ['#06171e', '#0c242e', '#22d3ee']], ['siyah', 'Simsiyah', ['#000000', '#0c0c0e', '#4c9dff']]];
+  ['mor', 'Mor gece', ['#110e1b', '#1a1528', '#a78bfa']], ['okyanus', 'Okyanus', ['#06171e', '#0c242e', '#22d3ee']], ['siyah', 'Simsiyah', ['#000000', '#0c0c0e', '#4c9dff']],
+  // ekleme: kullanicinin paletleri (renk orneklerinde verilen kodlar gorunur; 4. oge durum/gezinme cubugu renkleri)
+  ['lacivert', 'Lacivert buz', ['#00246B', '#CADCFC'], ['#001640', '#00246B']], ['orman', 'Orman', ['#2C5F2D', '#97BC62'], ['#112412', '#1b3a1c']],
+  ['kraliyet', 'Kraliyet', ['#1E2761', '#408EC6', '#7A2048'], ['#121840', '#1E2761']], ['adacayi', 'Adaçayı', ['#31473A', '#EDF4F2'], ['#1d2b23', '#26392e']],
+  ['toprak', 'Toprak', ['#2A3132', '#763626', '#90AFC5'], ['#1a1f20', '#2A3132']]];
 function applyTheme() {
   const t = read('theme', 'gece'), th = THEMES.find((x) => x[0] === t) || THEMES[0]; if (t === 'gece') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-  if (window.Native?.setBars) try { Native.setBars(th[2][0], th[2][1]); } catch (e) { /* eski surum */ }
+  const bars = th[3] || th[2]; if (window.Native?.setBars) try { Native.setBars(bars[0], bars[1]); } catch (e) { /* eski surum */ }
 }
 applyTheme();
 
