@@ -11,6 +11,7 @@
 //  4) Lig performansi: secimlerimizin beklenenin anlamli derecede altinda kaldigi ligler (kuponlardan gecici olarak cikarilir).
 import { scorePmf, coherentScore, coherentHT, setScoreParams, SCORE, marketProbs, CMB, cmbHit } from '../web/src/oran.js';
 import { isotonic, calib } from '../web/src/kombine.js';
+import { izVec, izNear, izFreq, izGroup, izBlend } from './iz.mjs';
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const zOf = (n, hit, exp) => (hit - exp) / Math.sqrt(Math.max(1e-9, exp * (1 - exp / Math.max(1, n))));
@@ -24,7 +25,7 @@ const DEF_SCORE = { net: 0.58, netHt: 0.58, win: 0.5, draw: 1 };
  * picks: uygulamanin yaptigi, sonuclanmis secimler [{ d, key, p, odd, w (1/0), lg, ln }]
  * fam: (od, f) -> [{ fam, p, hit(sc) }] pazar bacaklari (veri hattinin kalibrasyonla ayni aileleri)
  */
-export function learn({ rows, picks, legsOf, today }) {
+export function learn({ rows, picks, legsOf, today, iz = null }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 1, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
@@ -78,6 +79,32 @@ export function learn({ rows, picks, legsOf, today }) {
   out.lig = Object.entries(lg).map(([k, o]) => ({ lg: k, ad: o.ad, n: o.n, tutan: o.w, beklenen: r3(o.e), z: r3(zOf(o.n, o.w, o.e)) })).sort((a, b) => a.z - b.z);
   out.kacinLig = out.lig.filter((o) => o.n >= 30 && o.z <= -2).map((o) => o.lg);
   if (out.kacinLig.length) say(`Beklenenin anlamlı derecede altında kalan ligler kuponlardan geçici çıkarıldı: ${out.lig.filter((o) => out.kacinLig.includes(o.lg)).map((o) => `${o.ad} (${o.tutan}/${o.n}, beklenen ${o.beklenen.toFixed(0)})`).join(', ')}.`);
+
+  // 6) oran izi (acilis -> kapanis): arsivde izi benzeyen maclardaki siklik, piyasa olasiligina ne kadar katilsin?
+  // Grup basina m ogrenilir (blend = (neff*f + m*p) / (neff + m)). Eski %60'ta secilir, yeni %40'ta piyasaya karsi sinanir.
+  if (iz?.I) {
+    const recs = [], hk = (k) => (k === 'X' ? '0' : k);
+    for (const x of rows) {
+      if (!x.od0) continue; const nb = izNear(iz.I, izVec(x.od0, x.od)); if (!nb) continue; const P = marketProbs(x.od, x.f);
+      for (const k of Object.keys(P)) { const g = izGroup(k); if (!g || typeof P[k] !== 'number') continue; const y = iz.hit(hk(k), ...x.sc); if (y == null) continue;
+        const fr = izFreq(iz.I, nb, (a, b, c, d) => iz.hit(hk(k), a, b, c, d)); if (fr) recs.push({ t: Date.parse(x.t), g, p: P[k], f: fr.f, n: fr.neff, y: y ? 1 : 0 }); }
+    }
+    recs.sort((a, b) => a.t - b.t); const ct = recs.length ? recs[Math.floor(recs.length * 0.6)].t : 0;
+    const ll = (R, m) => R.reduce((s, r) => { const q = Math.min(0.99, Math.max(0.01, izBlend(r.p, r.f, r.n, m))); return s - (r.y ? Math.log(q) : Math.log(1 - q)); }, 0) / Math.max(1, R.length);
+    const MS = [10, 30, 100, 300, 1000, Infinity], G = {};
+    for (const g of [...new Set(recs.map((r) => r.g))]) {
+      const tr = recs.filter((r) => r.g === g && r.t < ct), te = recs.filter((r) => r.g === g && r.t >= ct); if (tr.length < 300 || te.length < 200) continue;
+      const m = MS.reduce((b, m) => (ll(tr, m) < ll(tr, b) ? m : b), Infinity), a = ll(te, Infinity), b = ll(te, m);
+      // kabul: sinav setinde fark istatistiksel olarak anlamli olmali (eslestirilmis kayip farki, t >= 2), sans eseri iyilesme sayilmaz
+      const d = te.map((r) => { const L = (q) => { q = Math.min(0.99, Math.max(0.01, q)); return -(r.y ? Math.log(q) : Math.log(1 - q)); }; return L(r.p) - L(izBlend(r.p, r.f, r.n, m)); });
+      const md = d.reduce((x, y) => x + y, 0) / d.length, sd = Math.sqrt(d.reduce((x, y) => x + (y - md) ** 2, 0) / Math.max(1, d.length - 1)), tt = md / (sd / Math.sqrt(d.length) || 1e-9);
+      const ok = Number.isFinite(m) && md > 0 && tt >= 2;
+      G[g] = { n: tr.length + te.length, m: Number.isFinite(m) ? m : null, kabul: ok, t: Math.round(tt * 100) / 100, sinav: { piyasa: Math.round(a * 1e4) / 1e4, iz: Math.round(b * 1e4) / 1e4 } };
+    }
+    out.iz = { arsiv: iz.I.n, mac: new Set(recs.map((r) => r.t)).size, kayit: recs.length, grup: G, M: Object.fromEntries(Object.entries(G).map(([g, o]) => [g, o.kabul ? o.m : null])), izv: iz.v };
+    const ac = Object.entries(G).filter(([, o]) => o.kabul).map(([g]) => g), red = Object.entries(G).filter(([, o]) => !o.kabul).map(([g]) => g);
+    say(`Oran izi: ${iz.I.n.toLocaleString('tr-TR')} arşiv maçında açılış→kapanış izi benzeyen maçlar ${out.iz.mac} iddaa maçında sınandı. ${ac.length ? `Piyasayı geçen gruplar (tahmine katılıyor): ${ac.join(', ')}.` : 'Hiçbir grupta piyasa olasılığını geçemedi; iz şimdilik tahmine katılmıyor, her gün yeniden sınanıyor.'}${ac.length && red.length ? ` Geçemeyenler: ${red.join(', ')}.` : ''}`);
+  }
 
   // 5) liste / kupon karnesi (secimler bazinda)
   const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }

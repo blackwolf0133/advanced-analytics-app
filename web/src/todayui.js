@@ -115,12 +115,18 @@ function liveBox(m) {
  * Skor tahmini: iddaa maclarinda veri hattinin hesapladigi dagilim (iddaa skor oranlari + gol beklentisi, Dixon-Coles); en olasi
  * skorlar yuzdeleriyle. Skor bahsi aciksa iddaa orani yanda yazar, degilse "yalnizca analiz" notu dusulur.
  */
+/** Oran izi: acilis->kapanis oran hareketi benzeyen gecmis maclarda ne oldu (bilgi; tahmine katilmasi ogrenme motorunun sinavina bagli). */
+function izLine(m) {
+  const z = m.iz; if (!z?.d?.length || m.st === 'post') return '';
+  const pc = (x) => `%${Math.round(100 * x)}`;
+  return `<div class="izl"><b>Oran izi</b> · izi benzeyen ${z.n} geçmiş maç: ${z.d.map(([L, f, p]) => `${esc(L)} ${pc(f)} <span class="muted">(iddaa ${pc(p)})</span>`).join(' · ')}${z.sk ? ` · en sık skor ${z.sk[0]} ${pc(z.sk[1])}` : ''}${z.on ? '' : ' <span class="muted">· bilgi amaçlı: motor henüz tahmine katmıyor</span>'}</div>`;
+}
 function scoreLines(m, p) {
   const fin = m.st === 'post', live = m.st === 'in', fr = m.r ? `${m.r[0]}-${m.r[1]}` : null, hr = m.r1 ? `${m.r1[0]}-${m.r1[1]}` : null;
   if (m.sk) {   // tek ilk yari ve tek mac skoru (iddaa skor oranlari + gol beklentisi); yuzde gosterilmez
     const h1 = m.sk.ht[0][0], f1 = m.sk.ft[0][0], hit = (pred, real) => (real ? (pred === real ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
     const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
-    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>`;
+    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${izLine(m)}`;
   }
   const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
   return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;

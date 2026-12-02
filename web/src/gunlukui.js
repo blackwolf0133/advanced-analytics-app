@@ -280,7 +280,7 @@ function h4Part(G, today, yest) {
   const card = (c, title, info, past) => {
     if (!c) return `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`;
     const html = comboCard(c, title, 'h4');
-    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}${c.pool ? ` Bugün oynanabilen ${c.pool} maç tarandı; her maç üç kupondan yalnızca birinde, bir kuponda aynı ligden en fazla 2 maç.` : ''}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
+    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}${c.pool ? ` Bugün oynanabilen ${c.pool} maç tarandı. Güvenilen bir maç en fazla iki kuponda yer alır; aynı maçtaki seçimler skor tahminiyle uyumlu olduğu için birbiriyle çelişmez.` : ''}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
   };
   const rate = (o) => (o?.days ? `<b>${o.won}/${o.days}</b> tuttu (beklenen ${num(o.exp, 2)})` : '<span class="muted">sonuç birikiyor</span>');
   return `<h3 style="margin:4px 4px 8px">4'lü yüksek oran · ${dm(today)}</h3>
@@ -307,6 +307,10 @@ function ogrenPart(O) {
     <tr><td>İlk yarı tam skor</td><td>${pc(S.sinav?.eski?.iy)}</td><td><b>${pc(S.sinav?.yeni?.iy)}</b></td></tr>
     <tr><td>Maç sonu tam skor</td><td>${pc(S.sinav?.eski?.ms)}</td><td><b>${pc(S.sinav?.yeni?.ms)}</b></td></tr></table>
     <p class="muted" style="margin:8px 0 0">Tam skor doğası gereği zordur: en iyi modeller bile maçların ~%10'unda tutturur. Ayar: favori eşiği %${Math.round(100 * (S.params?.win ?? 0.5))}, maç sonu net taraf %${Math.round(100 * (S.params?.net ?? 0.58))}, ilk yarı net taraf %${Math.round(100 * (S.params?.netHt ?? 0.58))}.</p></div>
+  ${O.iz ? `<div class="card"><h2>Oran izi <span class="tag">${(O.iz.arsiv || 0).toLocaleString('tr-TR')} arşiv maçı</span></h2>
+    <p class="muted" style="margin:0 0 8px">Her maç için iddaa'daki açılış ve kapanış oranları alınır; arşivde açılış→kapanış izi en çok benzeyen maçlar bulunur ve her bahsin onlarda ne sıklıkla tuttuğu sayılır. Bu sıklık, geçmiş ${O.iz.mac} iddaa maçında piyasa olasılığına karşı sınanır (eski maçlarla ayar, yeni maçlarla sınav). Yalnızca anlamlı şekilde daha iyi tahmin eden gruplarda tahmine katılır.</p>
+    <table class="ktab"><tr><th>Grup</th><th>iddaa</th><th>İz</th><th>Durum</th></tr>${Object.entries(O.iz.grup || {}).map(([g, o]) => `<tr><td>${({ sonuc: 'Maç sonucu', gol: 'Gol alt/üst', kg: 'KG var/yok', ilkyari: 'İlk yarı golleri', iyms: 'İY/MS', birlesik: 'Birleşik (MS & gol/KG)' })[g] || g}</td><td>${o.sinav.piyasa}</td><td>${o.sinav.iz}</td><td${o.kabul ? ' class="hit"' : ''}>${o.kabul ? 'kullanılıyor' : 'geçemedi'}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Sayılar ortalama tahmin kaybıdır: küçük olan daha iyi. Sınavı geçemeyen grupta iz yalnızca maç kartında bilgi olarak görünür; motor her gün yeniden dener.</p></div>` : ''}
   <div class="card"><h2>Oran bantları <span class="tag">100 TL ne döndü?</span></h2>
     <table class="ktab"><tr><th>Oran</th><th>iddaa geneli</th><th>Bizim seçimler</th></tr>${(O.bant || []).map((b, i) => `<tr${kb.has(i) ? ' class="miss"' : ''}><td>${b.bant}${kb.has(i) ? ' · kaçınılıyor' : ''}</td><td>${b.piyasa ? `${tl(b.piyasa.getiri)} <span class="muted">(${b.piyasa.n})</span>` : '–'}</td><td>${b.bizim ? `${tl(b.bizim.getiri)} <span class="muted">(${b.bizim.n})</span>` : '–'}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">100 TL'nin altı = uzun vadede kayıp. Parantez içi örnek sayısıdır; az örnekli satırlar şans etkisi taşır.</p></div>

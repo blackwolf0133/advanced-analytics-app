@@ -63,7 +63,7 @@ try:
         assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
         assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
-        assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt
+        assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("iyms"); txt = pg.inner_text("#main"); print("IYMS:", txt[:800])
         assert pg.locator("#k-sub button").count() == 9 and pg.locator(".kcard.iyms").first.locator(".kleg").count() == 2 and len(set(pg.locator(".kcard.iyms").first.locator(".kleg b").all_inner_texts())) >= 3 and "En olası İY/MS ikilisi" in txt and "İY/MS 1/1 ·" in txt and "0 = beraberlik" in txt

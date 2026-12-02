@@ -1,11 +1,12 @@
 // Gunluk: iddaa bulteninin gercek oranlariyla gunluk banko kombine (toplam oran 1,35-1,45), 6+ gol ve
 // iki yarida karsilikli gol listeleri. Her gun bir kez, maclar baslamadan dondurulur; ertesi gun sonuclari islenir.
 // Ayrica her macin mac oncesi son oranlari saklanir (f/oran.json): sonuc biriktikce oran olasiliklari kalibre edilir.
-import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist, scorePmf, setScoreParams } from '../web/src/oran.js';
+import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist, scorePmf, setScoreParams, marketProbs as mp0 } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
 import { consensus } from './konsensus.mjs';
 import { learn, bandOf } from './ogren.mjs';
+import { izIndex, izVec, izNear, izFreq, izGroup, izBlend } from './iz.mjs';
 
 const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
 const istDay = (t) => new Date(Date.parse(t) + 3 * 36e5).toISOString().slice(0, 10);   // Turkiye saati (UTC+3, yaz saati yok)
@@ -39,8 +40,26 @@ export const SPECIAL = {
 HF.forEach((k, i) => { SPECIAL[`HF${k}`] = { key: `hf${k}`, hit: (h, a, h1, a1) => hfHit(k, h, a, h1, a1), ht: true, odd: (od) => od.iyms?.[i], mb: 'iyms' }; });
 // Birlesik pazar listeleri: her mac icin ailenin en olasi secenegi (or. MS 1 ve 2,5 Ust ya da MS 2 ve 2,5 Ust)
 /** Herhangi bir secimin (liste, kupon, guclu secim) verilen skorla tutup tutmadigi: h-a mac sonu, h1-a1 ilk yari. */
+// Oran izi (bkz. iz.mjs): bu calismada izi bulunan maclarin olasiliklari, ogrenme motorunun kabul ettigi gruplarda arsivdeki
+// benzer izli maclarin sikligiyla birlestirilir. Motor kabul etmediyse IZS bos kalir ve olasiliklar degismez.
+let IZS = null;   // { I, M: { grup: m }, near: WeakMap(od -> komsular), cache: WeakMap }
+const izKey = (k) => (k === 'X' ? '0' : k);
+function izAdj(od, k, p) {
+  if (!IZS || p == null) return p; const m = IZS.M[izGroup(k === '0' ? 'X' : k)], nb = IZS.near.get(od); if (!Number.isFinite(m) || !nb) return p;
+  const fr = izFreq(IZS.I, nb, (a, b, c, d) => pickHit(izKey(k), a, b, c, d)); return fr ? izBlend(p, fr.f, fr.neff, m) : p;
+}
+function marketProbs(od, f) {
+  const P = mp0(od, f); if (!IZS || !IZS.near.has(od)) return P;
+  const c = IZS.cache.get(od); if (c?.f === f) return { ...c.P };
+  for (const k of Object.keys(P)) if (typeof P[k] === 'number' && izGroup(k)) P[k] = izAdj(od, k, P[k]);
+  IZS.cache.set(od, { f, P: { ...P } }); return P;
+}
 const csvRows = (t) => { const L = String(t || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean), H = L[0].split(','); return L.slice(1).map((l) => { const v = l.split(','), o = {}; H.forEach((h, i) => (o[h] = v[i])); return o; }); };
+const HITC = new Map();   // saf fonksiyon: (secim, skor) sonucu onbellekte tutulur (oran izi binlerce komsu skoru tarar)
 export function pickHit(mk, h, a, h1 = null, a1 = null) {
+  const key = `${mk}|${h}|${a}|${h1}|${a1}`; let r = HITC.get(key); if (r === undefined) { r = pickHit0(mk, h, a, h1, a1); HITC.set(key, r); } return r;
+}
+function pickHit0(mk, h, a, h1, a1) {
   if (SPECIAL[mk]) return SPECIAL[mk].ht && h1 == null ? null : SPECIAL[mk].hit(h, a, h1, a1);
   if (/^C/.test(mk)) return cmbHit(mk, h, a);
   const r = legRule(mk); if (!r) return null; return r.ht && h1 == null ? null : r.hit(h, a, h1, a1);
@@ -162,16 +181,16 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const k of CMB) if (P[k] != null) (samples[k] ||= []).push([P[k], cmbHit(k, sc[0], sc[1]) ? 1 : 0]);
   }
   // 3a) Ogrenme motoru (gunde bir kez): gecmis tahmin, secim ve sonuclardan ayar ogrenir (bkz. tools/ogren.mjs) -> f/ogren.json
-  let OG = readJson('f/ogren.json', null);
-  if (!OG || OG.d !== today) {
+  let OG = readJson('f/ogren.json', null); const izJ = readJson('f/iz.json', null), izI = izIndex(izJ);
+  if (!OG || OG.d !== today || (izI && OG.iz?.izv !== izJ.updated)) {
     try {
       const rows = [], picks = [];
-      for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (sc && h.od?.ms) rows.push({ id, t: h.t, lg: h.lg, f: leagues[h.lg]?.f ?? 0.443, od: h.od, sc }); }
+      for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (sc && h.od?.ms) rows.push({ id, t: h.t, lg: h.lg, f: leagues[h.lg]?.f ?? 0.443, od: h.od, od0: h.od0, sc }); }
       for (const [d, T] of Object.entries(store.days)) for (const [k, v] of Object.entries(T)) if (v?.legs) for (const l of v.legs) if (l.res === 'W' || l.res === 'L') picks.push({ d, key: k, p: l.p, odd: l.odd, w: l.res === 'W' ? 1 : 0, lg: l.lg, ln: l.ln });
       const legsOf = (x) => { const o = [], sc = x.sc; for (const l of marketLegs(x.od)) { if (l.ht && sc[2] == null) continue; o.push({ fam: l.fam, p: l.pm, y: l.hit(...sc) ? 1 : 0, odd: l.odd }); }
         const P0 = marketProbs(x.od, x.f); for (const [k, S] of Object.entries(SPECIAL)) if (P0[k] != null && !(S.ht && sc[2] == null)) o.push({ fam: k, p: P0[k], y: S.hit(...sc) ? 1 : 0, odd: S.odd(x.od) });
         for (const k of CMB) if (P0[k] != null) o.push({ fam: k, p: P0[k], y: cmbHit(k, sc[0], sc[1]) ? 1 : 0, odd: cmbOdd(k, x.od) }); return o; };
-      OG = learn({ rows, picks, legsOf, today }); writeJson('f/ogren.json', OG); console.log('ogren:', OG.bulgular.join(' | '));
+      OG = learn({ rows, picks, legsOf, today, iz: izI ? { I: izI, hit: pickHit, v: izJ.updated } : null }); writeJson('f/ogren.json', OG); console.log('ogren:', OG.bulgular.join(' | '));
     } catch (e) { console.warn('ogren', e.message); OG = OG || null; }
   }
   setScoreParams(OG?.skor?.params);
@@ -181,6 +200,12 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // Kalibrasyon buzulmesi: duzeltme ornek sayisiyla orantili agirlik alir (w = n / (n + 3000)). 400 ornekte w ~ %12, 3000'de %50.
   // Az ornekte isotonik egri basamakli ve gurultuludur (farkli maclar ayni olasiliga duser, sira bozulur); oranlar zaten iyi kalibre.
   const P = (fam, p) => { const c = mcal[fam]; if (!c?.knots || p == null || !Number.isFinite(KCAL)) return p; const w = c.n / (c.n + KCAL); return (1 - w) * p + w * calib(c.knots, p); };
+  IZS = null;
+  if (izI && OG?.iz?.M && Object.values(OG.iz.M).some(Number.isFinite)) {
+    IZS = { I: izI, M: OG.iz.M, near: new WeakMap(), cache: new WeakMap() };
+    let n = 0; for (const m of matches) { if (m.st !== 'pre' || !m.od) continue; const nb = izNear(izI, izVec(hist.ev[m.id]?.od0, m.od)); if (nb) { IZS.near.set(m.od, nb); n++; } }
+    console.log(`gunluk: oran izi ${n} macta kullaniliyor (${Object.entries(OG.iz.M).filter(([, v]) => Number.isFinite(v)).map(([g]) => g).join(', ')})`);
+  }
 
   // 4) bugunun kombinesi ve listeleri (bir kez kurulur, sonra degismez)
   const htLeague = new Map(); { const c = {}; for (const r of Object.values(ev)) { const o = (c[r[1]] ||= [0, 0]); o[0]++; if (r[7] != null) o[1]++; } for (const [k, [n, h]] of Object.entries(c)) htLeague.set(k, n >= 10 && h / n >= 0.8); }
@@ -222,7 +247,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       const L0 = hist.ev[m.id]?.od0 ? marketLegs(hist.ev[m.id].od0) : [];
       for (const l of marketLegs(m.od)) {
         const l0 = L0.find((x) => x.mk === l.mk);
-        const pc = m.pc?.p?.[l.mk] ?? null, pm = pc != null ? (P(l.fam, l.pm) + pc) / 2 : P(l.fam, l.pm), q = model[MODEL_KEY[l.mk]] ?? null;   // Pinnacle/ortalama varsa iddaa ile ortalanir
+        const pc = m.pc?.p?.[l.mk] ?? null, pm = pc != null ? (P(l.fam, izAdj(m.od, l.mk, l.pm)) + pc) / 2 : P(l.fam, izAdj(m.od, l.mk, l.pm)), q = model[MODEL_KEY[l.mk]] ?? null;   // Pinnacle/ortalama varsa iddaa ile ortalanir
         if (l.ht && !htLeague.get(m.lg)) continue;
         if (!okStory(m.id, l.mk) || !okLearn(m.lg, l.odd)) continue;  // skor tahminiyle celisen ya da ogrenilen kacinmaya takilan secim bankoya girmez
         if (q != null && q < pm - 0.08) continue;                       // model acikca karsi cikiyorsa alinmaz
@@ -282,33 +307,33 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   if (!day.guclu && upcoming.length && !early) {
     const L = upcoming.filter((m) => !m.fdx).map((m) => {
       const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
-      const c = marketLegs(m.od).filter((l) => l.odd >= 1.2 && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), pm: r3(l.pm), mbs: io?.mb?.[l.mbKey] ?? m.mbs ?? 3, ht: l.ht }))
+      const c = marketLegs(m.od).filter((l) => l.odd >= 1.2 && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, izAdj(m.od, l.mk, l.pm))), pm: r3(l.pm), mbs: io?.mb?.[l.mbKey] ?? m.mbs ?? 3, ht: l.ht }))
         .concat(CMB.map((k) => { const odd = cmbOdd(k, m.od); return odd >= 1.2 && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), pm: r3(pr[k + 'm'] ?? pr[k]), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean));
       const b = c.filter((x) => okStory(m.id, x.mk) && okLearn(m.lg, x.odd)).sort((x, y) => y.p - x.p)[0]; return b && b.p >= 0.7 ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, res: null } : null;
     }).filter(Boolean).sort((x, y) => y.p - x.p).slice(0, 10);
     if (L.length >= 3) day.guclu = { built: NOW.toISOString(), legs: L };
   }
   // 4d) 4'lu yuksek oranli kuponlar (sosyal medyada paylasilan "MS & KG" kuponlari tarzinda), uc seviye.
-  // Kurallar: (1) bir mac uc kuponun yalnizca BIRINDE yer alir (ayni maca celisen secim olmaz); (2) her mactan o oran araliginda
-  // tutma ihtimali en yuksek secim; esitlikte iddaa fiyati adil degere en yakin olan; (3) bir kuponda ayni ligden en fazla 2 mac.
+  // Kurallar: (1) her mactan o oran araliginda tutma ihtimali en yuksek secim; esitlikte iddaa fiyati adil degere en yakin olan;
+  // (2) guvenilen bir mac en fazla IKI kuponda yer alabilir (uc kupon ayni maclarla dolmasin); ayni ligden mac sinirsiz;
+  // (3) her secim macin skor hikayesine uyar, bu yuzden ayni mac iki kupondaysa secimler birbiriyle celismez.
   // En dar havuzlu seviye (MS & KG) once kurulur. Havuz: sonucu takip edilebilen, iddaa'da o pazari acik, baslamamis bugunku maclar.
   const H4 = [['h4kg', { lo: 2.8, hi: 7, keys: ['C1KG', 'C0KG', 'C2KG', 'C1KY', 'C0KY', 'C2KY'] }], ['h4yuksek', { lo: 2.0, hi: 3.4, keys: 'cmb' }], ['h4orta', { lo: 1.5, hi: 2.2, keys: 'all' }]], H4K = H4.map((x) => x[0]);
   if (day.h4v !== 2) { for (const ck of H4K) if (day[ck] && !day[ck].legs.some(startedL)) delete day[ck]; day.h4v = 2; }   // bir kerelik: eski kurala gore kurulmus, baslamamis kuponlar yeniden kurulur
-  const usedH4 = new Set(H4K.flatMap((ck) => day[ck]?.legs.map((l) => l.id) || []));
+  const usedH4 = new Map(); for (const ck of H4K) for (const l of day[ck]?.legs || []) usedH4.set(l.id, (usedH4.get(l.id) || 0) + 1);
   for (const [ck, R] of H4) {
     if (day[ck] || !upcoming.length || early) continue;
-    const cands = upcoming.filter((m) => !usedH4.has(m.id)).map((m) => {
+    const cands = upcoming.filter((m) => (usedH4.get(m.id) || 0) < 2).map((m) => {
       const pr = marketProbs(m.od, leagues[m.lg]?.f), ht = htLeague.get(m.lg), io = iddaa.find((e) => e.io === m.io);
       const cm = (R.keys === 'all' || R.keys === 'cmb' ? CMB : R.keys).map((k) => { const odd = cmbOdd(k, m.od); return odd >= R.lo && odd <= R.hi && pr[k] != null ? { mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 } : null; }).filter(Boolean);
-      const ml = R.keys === 'all' ? marketLegs(m.od).filter((l) => l.odd >= R.lo && l.odd <= R.hi && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, l.pm)), mbs: io?.mb?.[l.mbKey] ?? 3, ht: l.ht })) : [];
+      const ml = R.keys === 'all' ? marketLegs(m.od).filter((l) => l.odd >= R.lo && l.odd <= R.hi && !(l.ht && !ht)).map((l) => ({ mk: l.mk, label: l.label, odd: l.odd, p: r3(P(l.fam, izAdj(m.od, l.mk, l.pm))), mbs: io?.mb?.[l.mbKey] ?? 3, ht: l.ht })) : [];
       const b = [...cm, ...ml].filter((x) => okStory(m.id, x.mk) && okLearn(m.lg, x.odd)).sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd)[0];
       return b ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, res: null } : null;
     }).filter(Boolean).sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd);
-    const per = [], nLg = {};
-    for (const c of cands) { if ((nLg[c.lg] || 0) >= 2) continue; per.push(c); nLg[c.lg] = (nLg[c.lg] || 0) + 1; if (per.length === 4) break; }
+    const per = cands.slice(0, 4);
     if (per.length === 4) {
       day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), pool: cands.length, legs: per };
-      for (const l of per) usedH4.add(l.id); if (day.eksik) delete day.eksik[ck];
+      for (const l of per) usedH4.set(l.id, (usedH4.get(l.id) || 0) + 1); if (day.eksik) delete day.eksik[ck];
       console.log(`gunluk: ${ck} (${cands.length} mac tarandi)`, JSON.stringify(per.map((l) => [l.h, l.label, l.odd, l.p])));
     } else (day.eksik ||= {})[ck] = [cands.length, NOW.toISOString()];
   }
@@ -403,6 +428,16 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
         sk.ft = pick(S.ft, all.ft, fk); sk.ht = pick(S.ht, all.ht, hk); }
       h.sk = sk; } } catch { /* oran eksik */ } }
     if (h.sk) m.sk = h.sk;
+    // oran izi ozeti (bilgi): acilis->kapanis izi benzeyen arsiv maclarinda en belirgin sapmalar. Tahmine katilmasi motorun sinavina bagli.
+    if (izI && m.st === 'pre' && h.od0 && (m.od || h.od)) { try { const od = m.od || h.od, nb = izNear(izI, izVec(h.od0, od)); if (nb && nb.neff >= 30) {
+      const P0 = mp0(od, leagues[m.lg]?.f ?? 0.443), lab = { 'U2.5': '2,5 Üst', 'A2.5': '2,5 Alt', 'U3.5': '3,5 Üst', 'U1.5': '1,5 Üst', KGV: 'KG Var', KGY: 'KG Yok', 'IU0.5': 'İY 0,5 Üst', 'IA0.5': 'İY 0,5 Alt', IYKG: 'İY KG Var', 1: 'MS 1', X: 'MS 0', 2: 'MS 2' };
+      for (const k of Object.keys(P0)) if (/^HF[0-2]{2}$/.test(k)) lab[k] = `İY/MS ${k[2]}/${k[3]}`;
+      const d = Object.entries(lab).map(([k, L]) => { const p = P0[k], fr = p == null ? null : izFreq(izI, nb, (a, b, c, e) => pickHit(izKey(k), a, b, c, e)); return fr ? [L, r3(fr.f), r3(p)] : null; }).filter(Boolean)
+        .sort((x, y) => Math.abs(y[1] - y[2]) - Math.abs(x[1] - x[2])).slice(0, 3);
+      const S = {}; let t = 0; for (let k = 0; k < nb.i.length; k++) { const o = nb.i[k] * 4, key = `${izI.Y[o]}-${izI.Y[o + 1]}`; S[key] = (S[key] || 0) + nb.w[k]; t += nb.w[k]; }
+      const top = Object.entries(S).sort((x, y) => y[1] - x[1])[0];
+      m.iz = { n: Math.round(nb.neff), d, sk: top ? [top[0], r3(top[1] / t)] : null, on: !!IZS };
+    } } catch { /* iz yok */ } }
   }
   // skor karnesi: son 30 gun, en olasi skor ve ilk 3 skor ne siklikla tuttu, olasiliklara gore beklenen
   const SK = { log: (hist.sklog ||= {}) };   // kayit f/oran.json'da (buyuk), ozet f/gunluk.json'da (telefon)
