@@ -1,7 +1,7 @@
 // Gunluk: iddaa bulteninin gercek oranlariyla gunluk banko kombine (toplam oran 1,35-1,45), 6+ gol ve
 // iki yarida karsilikli gol listeleri. Her gun bir kez, maclar baslamadan dondurulur; ertesi gun sonuclari islenir.
 // Ayrica her macin mac oncesi son oranlari saklanir (f/oran.json): sonuc biriktikce oran olasiliklari kalibre edilir.
-import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist, setScoreParams } from '../web/src/oran.js';
+import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, marketProbs, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist, scorePmf, setScoreParams } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
 import { consensus } from './konsensus.mjs';
@@ -200,7 +200,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   };
   const skFor = (m, od = m.od) => { try { return od ? scoreDist(od, leagues[m.lg]?.f ?? 0.443, 4, sidesFor({ ...m, od })) : null; } catch { return null; } };
   const story = new Map();
-  for (const m of upcoming) { const sk = skFor(m); if (!sk) continue; const [h, a] = sk.ft[0][0].split('-').map(Number), [h1, a1] = sk.ht[0][0].split('-').map(Number); story.set(m.id, [h, a, h1, a1]); }
+  for (const m of upcoming) { const fz = day.story?.[m.id]; if (fz) { story.set(m.id, fz); continue; }   // gunun secimlerinde kullanilan hikaye dondurulur
+    const sk = skFor(m); if (!sk) continue; const [h, a] = sk.ft[0][0].split('-').map(Number), [h1, a1] = sk.ht[0][0].split('-').map(Number); story.set(m.id, [h, a, h1, a1]); }
   const okStory = (id, mk) => { const x = story.get(id); return !x || pickHit(mk, ...x) !== false; };
   const fresh = {};   // bu calismada yeni kurulan listeler (aday havuzlariyla); en sonda celiskisiz hale getirilir
   // mac detayi (butun pazarlar: skor, IY skor, iki yarida KG, IY/MS, ilk yari alt/ust ...): onumuzdeki 30 saatteki iddaa maclari.
@@ -325,6 +326,18 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const k of Object.keys(Q)) { if (got[k].length >= 7) day[k].legs = got[k].sort((x, y) => y.p - x.p).map((l) => { const x = story.get(l.id); return x && !okStory(l.id, l.mk) ? { ...l, sk: x } : l; }); else { delete day[k]; (day.eksik ||= {})[k] = [got[k].length, NOW.toISOString()]; } }
     console.log('gunluk: liste uyumu', Object.entries(got).map(([k, g]) => `${k}:${g.length}`).join(' '));
   }
+  // gunun liste ve kuponlarinda gecen maclarin skor hikayesi dondurulur: oranlar gun icinde oynasa da gosterilen skor, secimler
+  // kurulurken kullanilan skorla ayni kalir (secim ile skor sonradan celismez).
+  if (!early) {
+    day.story ||= {}; const CK = new Set(['combo', 'cmbA', 'cmbB', 'cmbC', 'guclu', 'h4orta', 'h4yuksek', 'h4kg']), mks = {}, byId = new Map(upcoming.map((m) => [m.id, m]));
+    for (const [k, v] of Object.entries(day)) if (v?.legs && CK.has(k)) for (const l of v.legs) (mks[l.id] ||= []).push(l.mk);
+    // kupon secimiyle celisen hikaye (or. secim kurulduktan sonra oran oynadi) duzeltilir: mac skoru mumkunse korunur, kupon secimlerinin hepsine uyan en olasi skor secilir
+    const fix = (m, x, L) => { if (!m || L.every((mk) => pickHit(mk, ...x) !== false)) return x; const S = scorePmf(m.od, leagues[m.lg]?.f ?? 0.443); if (!S) return x; let best = null;
+      for (const [fk, fp] of Object.entries(S.ft)) { const [h, a] = fk.split(':').map(Number); for (const [hk, hp] of Object.entries(S.ht)) { const [h1, a1] = hk.split(':').map(Number); if (h1 > h || a1 > a) continue;
+        const y = [h, a, h1, a1], w = fp * hp * (h === x[0] && a === x[1] ? 4 : 1); if ((!best || w > best[1]) && L.every((mk) => pickHit(mk, ...y) !== false)) best = [y, w]; } }
+      return best ? best[0] : x; };
+    for (const v of Object.values(day)) if (v?.legs) for (const l of v.legs) if (!day.story[l.id] && story.has(l.id)) day.story[l.id] = fix(byId.get(l.id), story.get(l.id), mks[l.id] || []);
+  }
   // 4b) kapanis orani: baslamamis secimlerin guncel oranı her calismada yazilir; mac baslayinca son deger kapanis olur
   const byIo = new Map(iddaa.map((e) => [e.io, e]));
   for (const d of Object.values(store.days)) {
@@ -385,7 +398,10 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // skor tahmini (iddaa maclari): mac oncesi her turda yeniden hesaplanir, mac baslayinca son hali dondurulur (karne icin)
   for (const m of matches) {
     const h = hist.ev[m.id]; if (!h) continue;
-    if (m.st === 'pre') { try { const sk = skFor(m, m.od || h.od); if (sk) h.sk = sk; } catch { /* oran eksik */ } }
+    if (m.st === 'pre') { try { const sk = skFor(m, m.od || h.od); if (sk) { const fz = day.story?.[m.id];
+      if (fz) { const S = skFor(m, m.od || h.od), fk = `${fz[0]}-${fz[1]}`, hk = `${fz[2]}-${fz[3]}`, all = scoreDist(m.od || h.od, leagues[m.lg]?.f ?? 0.443, 40), pick = (L, A, k) => [A.find((x) => x[0] === k) || [k, null, null], ...L.filter((x) => x[0] !== k)].slice(0, L.length);
+        sk.ft = pick(S.ft, all.ft, fk); sk.ht = pick(S.ht, all.ht, hk); }
+      h.sk = sk; } } catch { /* oran eksik */ } }
     if (h.sk) m.sk = h.sk;
   }
   // skor karnesi: son 30 gun, en olasi skor ve ilk 3 skor ne siklikla tuttu, olasiliklara gore beklenen
