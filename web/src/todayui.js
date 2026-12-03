@@ -116,6 +116,17 @@ function liveBox(m) {
  * skorlar yuzdeleriyle. Skor bahsi aciksa iddaa orani yanda yazar, degilse "yalnizca analiz" notu dusulur.
  */
 /** Oran izi: acilis->kapanis oran hareketi benzeyen gecmis maclarda ne oldu (bilgi; tahmine katilmasi ogrenme motorunun sinavina bagli). */
+/** Robot konseyi: uc bagimsiz robotun gorusu ve ortak karar (ogrenme motorunun her gun ogrendigi agirliklarla). */
+function konLine(m) {
+  const K = m.kon; if (!K || m.st === 'post') return '';
+  const pc = (x) => (x == null ? '–' : `%${Math.round(100 * x)}`), lab = { 1: 'MS 1', X: 'MS 0', 2: 'MS 2', 'U2.5': '2,5 Üst', KGV: 'KG Var' };
+  const top = (i) => ['1', 'X', '2'].filter((k) => K[k]?.[i] != null).sort((a, b) => K[b][i] - K[a][i])[0];
+  const ti = top(0), tm = top(1), tk = top(2), n = [tm, tk].filter(Boolean).length, ag = [tm, tk].filter((x) => x && x === ti).length;
+  const verdict = !n ? 'Diğer robotların bu maç için görüşü yok.' : ag === n ? `Robotlar anlaşıyor: hepsi en olası sonuç ${lab[ti]} diyor.` : `Robotlar çelişiyor: iddaa ${lab[ti]}${tm && tm !== ti ? `, istatistik modeli ${lab[tm]}` : ''}${tk && tk !== ti ? `, dünya piyasası ${lab[tk]}` : ''} diyor. Çelişkili maçlarda belirsizlik yüksektir.`;
+  return `<details class="kon"><summary><b>Robot konseyi</b> · ${ag === n && n ? 'anlaşma' : n ? 'çelişki' : 'tek görüş'}</summary>
+    <table class="ktab"><tr><th></th><th>iddaa</th><th>Model</th><th>Dünya</th><th>Karar</th></tr>${Object.entries(lab).filter(([k]) => K[k]).map(([k, L]) => `<tr><td>${L}</td><td>${pc(K[k][0])}</td><td>${pc(K[k][1])}</td><td>${pc(K[k][2])}</td><td><b>${pc(K[k][3])}</b></td></tr>`).join('')}</table>
+    <p class="muted" style="margin:6px 0 0">${verdict} Karar sütunu, öğrenme motorunun geçmiş maçlarla sınadığı ortak karardır; bir robot tahmini iyileştirmiyorsa söz hakkı sıfırdır.</p></details>`;
+}
 function izLine(m) {
   const z = m.iz; if (!z?.d?.length || m.st === 'post') return '';
   const pc = (x) => `%${Math.round(100 * x)}`;
@@ -126,7 +137,7 @@ function scoreLines(m, p) {
   if (m.sk) {   // tek ilk yari ve tek mac skoru (iddaa skor oranlari + gol beklentisi); yuzde gosterilmez
     const h1 = m.sk.ht[0][0], f1 = m.sk.ft[0][0], hit = (pred, real) => (real ? (pred === real ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
     const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
-    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${izLine(m)}`;
+    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${izLine(m)}${konLine(m)}`;
   }
   const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
   return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;

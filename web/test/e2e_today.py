@@ -13,6 +13,7 @@ for m in G["matches"]:
     if m.get("pr") and m is not _pr[-1]: m["io"] = 1000 + G["matches"].index(m); m["mbs"] = 1; m["od"] = {"ms": [2.0, 3.2, 3.6]}
 _pr[0]["od"]["skor"] = {f"{h}:{a}": 7.5 for h in range(6) for a in range(6)}; _pr[0]["od"]["iyskor"] = {f"{h}:{a}": 3.1 for h in range(3) for a in range(3)}
 _pr[0]["sk"] = {"ft": [["2-0", 0.142, 5.3], ["1-0", 0.117, 6.59], ["2-1", 0.11, 7.99], ["3-0", 0.09, 8.5]], "ht": [["1-0", 0.281, 2.9], ["0-0", 0.263, 3.1], ["2-0", 0.148, 5.2]], "xg": [2.1, 0.7], "mk": True}
+_pr[0]["kon"] = {"1": [0.55, 0.48, 0.57, 0.55], "X": [0.25, 0.27, 0.24, 0.25], "2": [0.2, 0.25, 0.19, 0.2], "U2.5": [0.52, 0.5, None, 0.52], "KGV": [0.5, 0.53, None, 0.5]}
 _pr[0]["iz"] = {"n": 142, "d": [["3,5 Üst", 0.41, 0.33], ["KG Var", 0.58, 0.52]], "sk": ["1-1", 0.12], "on": False}
 SKOR_ID = _pr[0]["id"]; NOT_I = _pr[-1]["id"]
 # canli mac: tahmini olan, baslamamis bir mac 50 dakika once baslamis sayilir; ESPN taklidi 1-0 ve 67. dakika dondurur
@@ -38,7 +39,7 @@ try:
         pg.click('#fg-ch [data-a="all"]'); total = pg.locator("#fg-list .fm").count(); print("hepsi:", total); assert total > cards
         body = pg.inner_text("#fg-body"); assert "iddaa bülteninde olmayan" in body, body[:600]
         c0 = pg.locator(f'.fm[data-id="{SKOR_ID}"]')
-        if c0.count(): t0 = c0.inner_text(); print("skorlu kart:", t0[:400].replace("\n", " | ")); assert "Maç skoru tahmini" in t0 and "2-0" in t0 and "İY skor tahmini" in t0 and "1-0" in t0 and "%14" not in t0 and "Oran izi" in t0 and "izi benzeyen 142 geçmiş maç" in t0 and "3,5 Üst %41" in t0
+        if c0.count(): t0 = c0.inner_text(); print("skorlu kart:", t0[:400].replace("\n", " | ")); assert "Maç skoru tahmini" in t0 and "2-0" in t0 and "İY skor tahmini" in t0 and "1-0" in t0 and "%14" not in t0 and "Oran izi" in t0 and "izi benzeyen 142 geçmiş maç" in t0 and "3,5 Üst %41" in t0 and "Robot konseyi" in t0
         assert pg.locator(f'.fm[data-id="{NOT_I}"]').count() == 0
         others = [x for x in pg.locator("#fg-list .fm").all_inner_texts() if x.count("· model") == 0 and "skor tahmini" in x and False] or [x for x in pg.locator("#fg-list .fm").all_inner_texts() if "· model" in x]
         assert others and all("· model" in x for x in others), others[:1]

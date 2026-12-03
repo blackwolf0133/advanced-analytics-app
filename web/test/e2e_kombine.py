@@ -23,6 +23,7 @@ _T["guclu"] = {"built": _T["g6"]["built"], "legs": [_cl(_g[i], "1X", "ÇŞ 1-X",
 _T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
 _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
 _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
+_T["h4orta"]["legs"][1]["close"] = 1.95; _T["h4orta"]["guncel"] = {"at": _T["g6"]["built"], "legs": [_T["h4orta"]["legs"][0], dict(_T["h4orta"]["legs"][2], label="KG Var", mk="KGV"), _T["h4orta"]["legs"][2], _T["h4orta"]["legs"][3]], "swaps": [{"out": _T["h4orta"]["legs"][1]["id"], "in": _T["h4orta"]["legs"][2]["id"], "oh": _T["h4orta"]["legs"][1]["h"], "oa": "X", "olabel": "ÇŞ 1-X", "odd": 1.8, "now": 1.95, "dr": 0.083}], "odds": 12.1, "p": 0.2}
 _T["h4kg"] = {"built": _T["g6"]["built"], "odds": 302.5, "p": 0.0028, "pool": 30, "legs": [_cl(_g[i], k, lab, o, p, i) for i, (k, lab, o, p) in enumerate((("C2KY", "MS 2 ve KG Yok", 3.9, 0.24), ("C0KG", "MS X ve KG Var", 4.2, 0.22), ("C1KY", "MS 1 ve KG Yok", 3.5, 0.27), ("C0KY", "MS X ve KG Yok", 5.3, 0.19)))]}
 D = json.dumps(_D)
 _leg = lambda h, a, lab, o, p: {"id": h, "lg": "nba", "ln": "NBA", "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "h": h, "a": a, "mk": "1", "label": lab, "odd": o, "mbs": 1, "p": p, "pm": p, "q": p, "res": None}
@@ -62,9 +63,10 @@ try:
         assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
         sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600])
         assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
+        assert "Son dakika robotu" in txt and "%8 yükseldi" in txt and "Güncel kupon: oran" in txt and "Oran sabahtan beri %8 yükseldi" in txt, txt[:1500]
         assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
-        assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt
+        assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt and "Robot konseyi" in txt and "iddaa karar verir" in txt and "Son dakika: oran hareketi" in txt
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt

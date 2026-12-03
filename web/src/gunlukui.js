@@ -32,12 +32,22 @@ const pct = (p) => `%${num(p * 100, p < 0.1 ? 1 : 0)}`;
 
 /** Kapanis orani: aldigimiz oran son orandan yuksekse (oran sonradan dustu) yesil = iyi fiyat. */
 const closeTag = (l) => { if (!(l.close > 1)) return ''; const c = l.odd / l.close - 1; return `<div class="muted" style="font-size:12px">${Date.parse(l.t) > Date.now() ? 'şimdi' : 'kapanış'} ${o2(l.close)} <b class="${c > 0.005 ? 'hit' : c < -0.005 ? 'miss' : ''}">${c >= 0 ? '+' : ''}%${num(c * 100, 1)}</b></div>`; };
+/** Son dakika robotu: orani sabahtan beri yukselen secimler icin onerilen degisiklik ve guncel kupon. */
+function lateBox(c) {
+  const g = c.guncel; if (!g?.swaps?.length) return '';
+  const byId = new Map(g.legs.map((l) => [l.id, l])), gst = g.res === 'W' ? '<b class="hit">TUTTU ✓</b>' : g.res === 'L' ? '<b class="miss">YATTI ✗</b>' : '';
+  return `<div class="late"><b>${icon('zap')} Son dakika robotu</b> <span class="muted">· ${hm(g.at)}</span>
+    ${g.swaps.map((w) => { const n = w.in && byId.get(w.in); return `<p style="margin:6px 0 0">${esc(w.oh)} – ${esc(w.oa)} · ${esc(w.olabel)}: oran ${o2(w.odd)} → <b>${o2(w.now)}</b> (%${Math.round(100 * w.dr)} yükseldi). ${n ? `Öneri: yerine <b>${esc(n.h)} – ${esc(n.a)} · ${esc(n.label)}</b> (oran ${o2(n.odd)}, %${Math.round(100 * n.p)}, ${hm(n.t)}).` : 'Uygun yedek bulunamadı; bu seçimi çıkarmayı ya da küçük tutarla oynamayı düşün.'}</p>`; }).join('')}
+    ${g.swaps.some((w) => w.in) ? `<p style="margin:6px 0 0">Güncel kupon: oran <b>${o2(g.odds)}</b> · tutma olasılığı ${pct(g.p)}${gst ? ` · ${gst}` : ''}</p>` : ''}
+    <p class="muted" style="margin:6px 0 0">Geçmişte sabahtan sonra oranı %8+ yükselen seçimler beklenenden ~9 puan az tuttu. Kartın üstündeki kupon kayıt için değişmez; güncel kuponun karnesi ayrıca tutulur.</p></div>`;
+}
 function comboCard(c, title, cls = 'banko') {
   const st = c.res === 'W' ? '<b class="hit">TUTTU ✓</b>' : c.res === 'L' ? '<b class="miss">YATTI ✗</b>' : c.res === 'V' ? 'iptal' : '';
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">toplam oran ${o2(c.odds)}</span></h2>
-    ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div></div>
+    ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div>${!l.res && l.close > 1 && l.close / l.odd - 1 >= 0.05 ? `<div class="skn">${icon('alert')} Oran sabahtan beri %${Math.round(100 * (l.close / l.odd - 1))} yükseldi (${o2(l.odd)} → ${o2(l.close)}): piyasa bu seçimin aleyhine döndü, kadro ya da sakatlık haberi olabilir.</div>` : ''}</div>
       <div class="kpick"><b>${esc(l.label)}</b><div class="muted">oran ${o2(l.odd)} · %${Math.round(l.p * 100)}</div>${closeTag(l)}</div></div>`).join('')}
     <div class="ktot"><span>Tutma olasılığı (tahmin) <b>${pct(c.p)}</b></span><span>${st || `Oran ${o2(c.odds)}`}</span></div>
+    ${lateBox(c)}
     ${c.p && c.odds ? `<p class="muted" style="margin:6px 0 0">Uzun vadede 100 TL'nin beklenen dönüşü ≈ <b>${Math.round(c.p * c.odds * 100)} TL</b> ${c.p * c.odds < 1 ? '(iddaa\'nın kâr payı yüzünden 100\'ün altında; maç sayısı arttıkça düşer)' : '(tahmin oranın üstünde görünüyor; bu nadirdir ve çoğu zaman tahminin iyimser olduğu anlamına gelir, temkinli ol)'}.</p>` : ''}
     <p class="muted" style="margin:6px 0 0">Oranlar ${hm(c.built)} itibarıyla iddaa bülteninden; maç saatine kadar değişebilir, oynarken sitedeki güncel orana bakın.</p></div>`;
 }
@@ -319,6 +329,13 @@ function ogrenPart(O) {
     <p class="muted" style="margin:0 0 8px">Her maç için iddaa'daki açılış ve kapanış oranları alınır; arşivde açılış→kapanış izi en çok benzeyen maçlar bulunur ve her bahsin onlarda ne sıklıkla tuttuğu sayılır. Bu sıklık, geçmiş ${O.iz.mac} iddaa maçında piyasa olasılığına karşı sınanır (eski maçlarla ayar, yeni maçlarla sınav). Yalnızca anlamlı şekilde daha iyi tahmin eden gruplarda tahmine katılır.</p>
     <table class="ktab"><tr><th>Grup</th><th>iddaa</th><th>İz</th><th>Durum</th></tr>${Object.entries(O.iz.grup || {}).map(([g, o]) => `<tr><td>${({ sonuc: 'Maç sonucu', gol: 'Gol alt/üst', kg: 'KG var/yok', ilkyari: 'İlk yarı golleri', iyms: 'İY/MS', birlesik: 'Birleşik (MS & gol/KG)' })[g] || g}</td><td>${o.sinav.piyasa}</td><td>${o.sinav.iz}</td><td${o.kabul ? ' class="hit"' : ''}>${o.kabul ? 'kullanılıyor' : 'geçemedi'}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Sayılar ortalama tahmin kaybıdır: küçük olan daha iyi. Sınavı geçemeyen grupta iz yalnızca maç kartında bilgi olarak görünür; motor her gün yeniden dener.</p></div>` : ''}
+  ${O.konsey && Object.keys(O.konsey).length ? `<div class="card"><h2>Robot konseyi <span class="tag">3 robot</span></h2>
+    <p class="muted" style="margin:0 0 8px">iddaa piyasası, istatistik modeli (takımların geçmiş sonuçları; oranlara bakmaz) ve dünya bahis piyasası aynı maça bakar. Ortak kararın ağırlıkları her sabah geçmiş maçlardan öğrenilir; görmediği maçlarda iddaa'yı anlamlı şekilde geçerse kullanılır.</p>
+    <table class="ktab"><tr><th>Bahis</th><th>iddaa</th><th>Konsey</th><th>Model payı</th><th>Durum</th></tr>${Object.entries(O.konsey).map(([k, o]) => `<tr><td>${({ 1: 'MS 1', X: 'MS 0', 2: 'MS 2', 'U2.5': '2,5 Üst', KGV: 'KG Var' })[k] || k}</td><td>${o.sinav.iddaaOlcekli}</td><td>${o.sinav.konsey}</td><td>${o.agirlik.model}</td><td${o.kabul ? ' class="hit"' : ''}>${o.kabul ? 'kullanılıyor' : 'iddaa karar verir'}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Sayılar ortalama tahmin kaybıdır (küçük daha iyi). Model payı 0'a yakın ya da eksiyse istatistik modeli oranların bilmediği bir şey bilmiyor demektir.</p></div>` : ''}
+  ${O.hareket ? `<div class="card"><h2>Son dakika: oran hareketi <span class="tag">sabah → maç saati</span></h2>
+    <table class="ktab"><tr><th>Seçimin oranı</th><th>Seçim</th><th>Tuttu</th><th>Sabah beklentisi</th></tr>${O.hareket.bant.filter((b) => b.n).map((b) => `<tr><td>${b.ad}</td><td>${b.n}</td><td><b>${b.tutan}</b></td><td>${num(b.beklenen, 0)}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Kadro ve sakatlık haberleri maça doğru oranlara yansır. Oranı sonradan yükselen seçimler beklenenden az, düşenler fazla tutar. Son dakika robotu bu yüzden kupondaki yükselen seçim için yedek önerir.${O.hareket.guncel?.takas ? ` Şimdiye kadar ${O.hareket.guncel.takas} değişiklik: çıkarılanların ${O.hareket.guncel.eskiW}'i, yerine gelenlerin ${O.hareket.guncel.takasW}'i tuttu.` : ''}</p></div>` : ''}
   <div class="card"><h2>Oran bantları <span class="tag">100 TL ne döndü?</span></h2>
     <table class="ktab"><tr><th>Oran</th><th>iddaa geneli</th><th>Bizim seçimler</th></tr>${(O.bant || []).map((b, i) => `<tr${kb.has(i) ? ' class="miss"' : ''}><td>${b.bant}${kb.has(i) ? ' · kaçınılıyor' : ''}</td><td>${b.piyasa ? `${tl(b.piyasa.getiri)} <span class="muted">(${b.piyasa.n})</span>` : '–'}</td><td>${b.bizim ? `${tl(b.bizim.getiri)} <span class="muted">(${b.bizim.n})</span>` : '–'}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">100 TL'nin altı = uzun vadede kayıp. Parantez içi örnek sayısıdır; az örnekli satırlar şans etkisi taşır.</p></div>

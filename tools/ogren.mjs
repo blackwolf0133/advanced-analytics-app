@@ -12,6 +12,7 @@
 import { scorePmf, coherentScore, coherentHT, setScoreParams, SCORE, marketProbs, CMB, cmbHit } from '../web/src/oran.js';
 import { isotonic, calib } from '../web/src/kombine.js';
 import { izVec, izNear, izFreq, izGroup, izBlend } from './iz.mjs';
+import { konseyOgren, KON, QKEY } from './konsey.mjs';
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const zOf = (n, hit, exp) => (hit - exp) / Math.sqrt(Math.max(1e-9, exp * (1 - exp / Math.max(1, n))));
@@ -25,7 +26,7 @@ const DEF_SCORE = { net: 0.58, netHt: 0.58, win: 0.5, draw: 1 };
  * picks: uygulamanin yaptigi, sonuclanmis secimler [{ d, key, p, odd, w (1/0), lg, ln }]
  * fam: (od, f) -> [{ fam, p, hit(sc) }] pazar bacaklari (veri hattinin kalibrasyonla ayni aileleri)
  */
-export function learn({ rows, picks, legsOf, today, iz = null }) {
+export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 1, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
@@ -105,6 +106,22 @@ export function learn({ rows, picks, legsOf, today, iz = null }) {
     const ac = Object.entries(G).filter(([, o]) => o.kabul).map(([g]) => g), red = Object.entries(G).filter(([, o]) => !o.kabul).map(([g]) => g);
     say(`Oran izi: ${iz.I.n.toLocaleString('tr-TR')} arşiv maçında açılış→kapanış izi benzeyen maçlar ${out.iz.mac} iddaa maçında sınandı. ${ac.length ? `Piyasayı geçen gruplar (tahmine katılıyor): ${ac.join(', ')}.` : 'Hiçbir grupta piyasa olasılığını geçemedi; iz şimdilik tahmine katılmıyor, her gün yeniden sınanıyor.'}${ac.length && red.length ? ` Geçemeyenler: ${red.join(', ')}.` : ''}`);
   }
+
+  // 7) robot konseyi: iddaa, istatistik modeli ve keskin piyasa birlikte oylar; agirliklar gecmisten ogrenilir
+  const krec = []; for (const x of rows) { const P0 = marketProbs(x.od, x.f); for (const k of Object.keys(KON)) if (P0[k] != null) krec.push({ t: Date.parse(x.t), k, y: KON[k](x.sc[0], x.sc[1]) ? 1 : 0, a: P0[k], b: x.q?.[QKEY[k]] ?? null, c: x.pc?.p?.[k] ?? null }); }
+  out.konsey = konseyOgren(krec);
+  { const K = Object.entries(out.konsey), ac = K.filter(([, o]) => o.kabul).map(([k]) => k);
+    if (K.length) say(`Robot konseyi (iddaa + istatistik modeli + dünya piyasası): ${ac.length ? `ortak karar ${ac.join(', ')} bahislerinde iddaa'yı geçti ve kullanılıyor.` : `görmediği maçlarda hiçbir bahiste iddaa'yı anlamlı şekilde geçemedi; karar şimdilik iddaa'nın.`} İstatistik modelinin söz hakkı ${K.map(([k, o]) => `${k}: ${o.agirlik.model}`).join(', ')}; dünya piyasasınınki ${K.map(([k, o]) => `${k}: ${o.agirlik.keskin}`).join(', ')} (0 = katkı yok).`); }
+
+  // 8) son dakika: kuponlardaki secimlerin orani sabahtan mac saatine nasil hareket etti, sonuc ne oldu?
+  const DB = [['yukari8', 'oran %8+ yükseldi', (r) => r >= 1.08], ['yukari3', 'oran %3–8 yükseldi', (r) => r >= 1.03], ['dusuk8', 'oran %8+ düştü', (r) => r <= 0.92], ['dusuk3', 'oran %3–8 düştü', (r) => r <= 0.97], ['sabit', 'sabit (±%3)', () => true]];
+  const H = Object.fromEntries(DB.map(([k, ad]) => [k, { ad, n: 0, w: 0, e: 0 }])), gun = { n: 0, ilk: 0, yeni: 0, takas: 0, takasW: 0, eskiW: 0 };
+  for (const T of Object.values(days)) for (const [k, v] of Object.entries(T)) { if (!v?.legs) continue;
+    for (const l of v.legs) { if (!(l.close > 1) || !(l.odd > 1) || (l.res !== 'W' && l.res !== 'L')) continue; const r = l.close / l.odd, b = DB.find(([, , f]) => f(r))[0], o = H[b]; o.n++; o.w += l.res === 'W' ? 1 : 0; o.e += l.p; }
+    const g = v.guncel; if (g?.swaps?.length && v.res && g.res && v.res !== 'V' && g.res !== 'V') { gun.n++; if (v.res === 'W') gun.ilk++; if (g.res === 'W') gun.yeni++; }
+    if (g?.swaps) for (const sw of g.swaps) { const a = v.legs.find((l) => l.id === sw.out), b = g.legs.find((l) => l.id === sw.in); if (a?.res && b?.res && a.res !== 'V' && b.res !== 'V') { gun.takas++; if (a.res === 'W') gun.eskiW++; if (b.res === 'W') gun.takasW++; } } }
+  out.hareket = { bant: DB.map(([k]) => ({ k, ad: H[k].ad, n: H[k].n, tutan: H[k].w, beklenen: r3(H[k].e) })), guncel: gun };
+  { const u = H.yukari8, d = H.dusuk8; if (u.n >= 20) say(`Son dakika: sabahtan sonra oranı %8+ yükselen ${u.n} seçimin ${u.w}'i tuttu (sabah beklentisi ${u.e.toFixed(0)}); %8+ düşen ${d.n} seçimin ${d.w}'i tuttu (beklenti ${d.e.toFixed(0)}). Oranı yükselen seçimler kuponlarda son dakika robotuyla değiştirilmesi önerilir.${gun.takas ? ` Şimdiye kadar ${gun.takas} değişiklikte çıkarılan seçimlerin ${gun.eskiW}'i, yerine gelenlerin ${gun.takasW}'i tuttu.` : ''}`); }
 
   // 5) liste / kupon karnesi (secimler bazinda)
   const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }

@@ -259,3 +259,5 @@ ol.steps { margin: var(--s2) 0 0; padding-left: 20px; font-size: var(--fs-sm); c
 .card h2 > .muted { flex: 1; text-align: center; }
 .skn { margin-top: 3px; font-size: 12px; color: var(--warn); opacity: .9; line-height: 1.4; }
 .izl { margin-top: var(--s2); padding: 8px 10px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; color: var(--text); }
+.late { margin-top: var(--s3); padding: 10px 12px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--warn-line); font-size: 13px; line-height: 1.5; } .late .ic { color: var(--warn); }
+.kon { margin-top: var(--s2); padding: 8px 10px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--line); font-size: 13px; } .kon summary { cursor: pointer; } .kon .ktab { margin-top: 6px; font-size: 13px; }

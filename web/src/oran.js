@@ -4,7 +4,7 @@ export const IDDAA = 'https://sportsbookv2.iddaa.com/sportsbook/events?st=1&type
 export const IDDAA_COMP = 'https://sportsbookv2.iddaa.com/sportsbook/competitions';
 export const IDDAA_EVENT = (id) => `https://sportsbookv2.iddaa.com/sportsbook/event/${id}`;   // tek macin butun pazarlari (or. iki yarida KG)
 
-const MK = {   // tip_alttip -> kisa ad ; secenek adlari sirasiyla
+export const MK = {   // tip_alttip -> kisa ad ; secenek adlari sirasiyla
   '1_1': ['ms', ['1', '0', '2']], '2_92': ['cs', ['1 ve 0', '1 ve 2', '0 ve 2']], '2_89': ['kg', ['Var', 'Yok']], '2_4': ['tg', ['0-1 gol', '2-3 gol', '4-5 gol', '6+ gol']],
   '2_720': ['iykg', ['Var', 'Yok']], '2_821': ['y2kg', ['Var', 'Yok']], '2_866': ['kk2', ['Evet / Evet', 'Evet / Hayır', 'Hayır / Evet', 'Hayır / Hayır']], '2_88': ['iy', ['1', '0', '2']], '2_90': ['iyms', ['1/1', '1/0', '1/2', '0/1', '0/0', '0/2', '2/1', '2/0', '2/2']],
   '2_7': ['msou', ['1 ve Alt', '0 ve Alt', '2 ve Alt', '1 ve Üst', '0 ve Üst', '2 ve Üst']], '2_698': ['mskg', ['1 ve Var', '1 ve Yok', '0 ve Var', '0 ve Yok', '2 ve Var', '2 ve Yok']], '2_700': ['oukg', ['Alt ve Var', 'Üst ve Var', 'Alt ve Yok', 'Üst ve Yok']],
