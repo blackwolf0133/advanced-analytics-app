@@ -9,6 +9,7 @@ for _i, _m in enumerate(G["matches"]): _m["io"] = 5000 + _i   # hepsi iddaa bult
 _D = json.loads((HERE / "fixtures/veri_gunluk.json").read_text()); _ist = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3)
 _ks = sorted(_D["days"]); _D["days"] = {(_ist - dt.timedelta(days=len(_ks) - 1 - i)).strftime("%Y-%m-%d"): _D["days"][k] for i, k in enumerate(_ks)}   # dun / bugun
 _T = _D["days"][max(_D["days"])]
+_Y0 = _D["days"][min(_D["days"])]
 for _k, _o in (("hf11", 2.1), ("hf22", 2.6)):
     _T[_k] = {"built": _T["g6"]["built"], "legs": [{**l, "mk": "HF" + _k[2:], "odd": _o + i / 10, "mbs": 1, "p": 0.42 - i * 0.02, "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=3 + i)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "id": f"{_k}{i}", "res": None} for i, l in enumerate(_T["g6"]["legs"])]}
 _cl = lambda l, mk, lab, o, p, i: {**l, "mk": mk, "label": lab, "odd": o, "p": p, "mbs": 2, "id": f"c{mk}{i}", "h": f"Ev{i}", "a": f"Dep{i}", "res": None, "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=4 + i)).strftime("%Y-%m-%dT%H:%M:%S.000Z")}
@@ -29,7 +30,7 @@ _t = _ist.strftime("%Y-%m-%d")
 BB = json.dumps({"v": 2, "updated": dt.datetime.now(dt.timezone.utc).isoformat(), "days": {_t: {"d": _t, "combo": {"built": dt.datetime.now(dt.timezone.utc).isoformat(), "odds": 1.36, "p": 0.64, "legs": [_leg("New York Knicks", "Miami Heat", "MS 1", 1.36, 0.64)]},
   "orta": {"built": dt.datetime.now(dt.timezone.utc).isoformat(), "odds": 2.41, "p": 0.38, "legs": [_leg("Denver Nuggets", "Utah Jazz", "MS 1", 1.29, 0.74), _leg("Lakers", "Spurs", "İY 112,5 Üst", 1.87, 0.55)]}}},
   "sum": {"combo": {"days": 0, "won": 0, "exp": 0, "streak": 0, "best": 0}}})
-MOCK = "window.__b = %s; window.__g = %s; window.__d = %s; window.Native = { httpGet: (id, url) => setTimeout(() => { if (url.endsWith('f/gun.json')) return AAD.onHttp(id, 200, window.__g); if (url.endsWith('f/gunluk.json')) return AAD.onHttp(id, 200, window.__d); if (url.endsWith('b/gunluk.json')) return AAD.onHttp(id, 200, window.__b); if (url.endsWith('f/ogren.json')) return AAD.onHttp(id, 200, window.__o); AAD.onHttp(id, 404, ''); }, 20) }; window.__o = %s;" % (json.dumps(BB), json.dumps(json.dumps(G)), json.dumps(D), json.dumps((HERE / "fixtures/ogren.json").read_text()))
+MOCK = "window.__b = %s; window.__g = %s; window.__d = %s; window.Native = { httpGet: (id, url) => setTimeout(() => { if (url.endsWith('f/gun.json')) return AAD.onHttp(id, 200, window.__g); if (url.endsWith('f/gunluk.json')) return AAD.onHttp(id, 200, window.__d); if (url.endsWith('b/gunluk.json')) return AAD.onHttp(id, 200, window.__b); if (url.endsWith('f/ogren.json')) return AAD.onHttp(id, 200, window.__o); if (url.endsWith('f/arsiv/index.json')) return AAD.onHttp(id, 200, JSON.stringify({v: 1, futbol: ['2026-10']})); if (url.endsWith('f/arsiv/futbol-2026-10.json')) return AAD.onHttp(id, 200, window.__ar); AAD.onHttp(id, 404, ''); }, 20) }; window.__o = %s; window.__ar = %s;" % (json.dumps(BB), json.dumps(json.dumps(G)), json.dumps(D), json.dumps((HERE / "fixtures/ogren.json").read_text()), json.dumps(json.dumps({"v": 1, "days": {"2026-10-15": {"combo": dict(_Y0["combo"], res="W")}}})))
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8820", "--bind", "127.0.0.1"], cwd=WWW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); errs = []
 try:
     with sync_playwright() as p:
@@ -37,7 +38,7 @@ try:
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8820/index.html")
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
-        assert pg.locator("#ksec button").count() == 13
+        assert pg.locator("#ksec button").count() == 14
         pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True)
@@ -65,6 +66,12 @@ try:
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
         assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
+        sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
+        assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt
+        pg.click('#k-tarih button:text-is("Bugün")'); txt = pg.inner_text("#main"); assert "4'lü MS & KG" in txt and "MS + Üst kuponu" in txt and "Güçlü seçimler" in txt and "Gol listeleri" in txt
+        pg.screenshot(path="/tmp/kombine_tarih.png")
+        pg.wait_for_selector("#k-ay button", timeout=5000); pg.click("#k-ay button"); pg.wait_for_selector('#k-tarih [data-td="2026-10-15"]', timeout=5000)
+        pg.click('#k-tarih [data-td="2026-10-15"]'); txt = pg.inner_text("#main"); assert "15 Ekim" in txt and "1 tuttu" in txt, txt[:600]
         sec("iyms"); txt = pg.inner_text("#main"); print("IYMS:", txt[:800])
         assert pg.locator("#k-sub button").count() == 9 and pg.locator(".kcard.iyms").first.locator(".kleg").count() == 2 and len(set(pg.locator(".kcard.iyms").first.locator(".kleg b").all_inner_texts())) >= 3 and "En olası İY/MS ikilisi" in txt and "İY/MS 1/1 ·" in txt and "0 = beraberlik" in txt
         pg.screenshot(path="/tmp/kombine_iyms.png", full_page=True)

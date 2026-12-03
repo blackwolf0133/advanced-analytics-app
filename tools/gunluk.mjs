@@ -405,7 +405,12 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const [k, S] of Object.entries(SPECIAL)) { const key = S.key; if (!d[key]) continue; for (const l of d[key].legs) settle(l, S.hit, S.ht);
       const top = d[key].legs.slice(0, 7); d[key].hits = top.filter((l) => l.res === 'W').length; d[key].done = top.every((l) => l.res); d[key].exp = r3(top.reduce((s, l) => s + l.p, 0)); }
   }
-  for (const d of Object.keys(store.days)) if (d < istDay(new Date(now - 45 * 864e5).toISOString())) delete store.days[d];
+  // 45 gunden eski gunler silinmeden once aylik arsive yazilir (f/arsiv/futbol-YYYY-AA.json); telefonda "Tarih" bolumunden acilir
+  for (const d of Object.keys(store.days)) if (d < istDay(new Date(now - 45 * 864e5).toISOString())) {
+    const f = `f/arsiv/futbol-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 1, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
+    const X = readJson('f/arsiv/index.json', null) || { v: 1 }; X['futbol'] = [...new Set([...(X['futbol'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
+    delete store.days[d];
+  }
   // 6) ozet: deneme (ilk kombineden bugune), seri
   const ds = Object.keys(store.days).sort(), done = ds.map((d) => store.days[d].combo).filter((c) => c && c.res && c.res !== 'V');
   let streak = 0; for (let i = done.length - 1; i >= 0 && done[i].res === 'W'; i--) streak++;

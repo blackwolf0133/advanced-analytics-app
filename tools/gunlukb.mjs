@@ -180,7 +180,12 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
     }
     const rs = c.legs.map((l) => l.res); c.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null;
   }
-  for (const d of Object.keys(store.days)) if (d < istDay(now - 45 * 864e5)) delete store.days[d];
+  // 45 gunden eski gunler silinmeden once aylik arsive yazilir (f/arsiv/basket-YYYY-AA.json); telefonda "Tarih" bolumunden acilir
+  for (const d of Object.keys(store.days)) if (d < istDay(now - 45 * 864e5)) {
+    const f = `f/arsiv/basket-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 1, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
+    const X = readJson('f/arsiv/index.json', null) || { v: 1 }; X['basket'] = [...new Set([...(X['basket'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
+    delete store.days[d];
+  }
   const ds = Object.keys(store.days).sort(), stat = (k) => { const done = ds.map((d) => store.days[d][k]).filter((c) => c && c.res && c.res !== 'V');
     let streak = 0; for (let i = done.length - 1; i >= 0 && done[i].res === 'W'; i--) streak++;
     let best = 0, run = 0; for (const c of done) { run = c.res === 'W' ? run + 1 : 0; best = Math.max(best, run); }

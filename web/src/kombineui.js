@@ -6,7 +6,7 @@ import { read, write } from './store.js';
 import { $, esc, pct, num } from './ui.js';
 import { icon } from './icons.js';
 import { httpGet } from './net.js';
-import { dailySection, dailyBadges, downloadDaily, loadDaily, screenLegs } from './gunlukui.js';
+import { dailySection, dailyBadges, downloadDaily, downloadArsivMonth, loadDaily, screenLegs } from './gunlukui.js';
 import { watchLive } from './livekupon.js';
 import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
@@ -72,8 +72,8 @@ function couponCard(c, mode, ctx) {
 }
 const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
   ['gol', 'football', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
-  ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['model', 'flask', 'Model kuponları', 'deneysel']];
-const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'iyms', 'karne', 'ogren']);
+  ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
+const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'iyms', 'karne', 'ogren', 'tarih']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
   b.defter = defterBadge();
@@ -106,6 +106,8 @@ export function viewKombine(toast) {
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);
   if ($('#k-sub')) $('#k-sub').onclick = (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; const v = b.dataset.sub; if (v.startsWith('hf')) write('kb_hf', v.slice(2)); else if (['msu25', 'msu35', 'msa25', 'msa35', 'msx', 'mskg', 'ukg', 'akg', 'aky'].includes(v)) write('kb_cmb', v); else write('kb_gol', v); re(); };
+  if ($('#k-tarih')) { $('#k-tarih').onclick = (e) => { const b = e.target.closest('[data-td]'); if (b) { write('kb_tarih', b.dataset.td); re(); } }; $('#k-tarih .primary')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }
+  if ($('#k-ay')) $('#k-ay').onclick = (e) => { const b = e.target.closest('[data-ay]'); if (!b) return; b.disabled = true; b.textContent = 'İniyor…'; downloadArsivMonth(httpGet, b.dataset.ay).then(re, () => { toast('Arşiv inemedi'); re(); }); };
   if (sec === 'defter') bindDefter(re, toast);
   document.querySelectorAll('.kdel').forEach((x) => { x.onclick = () => { write('kb_saved', saved().filter((c) => c.id !== x.dataset.id)); re(); }; });
   // gunluk veri: ilk acilista ya da 30 dakikadan eskiyse kendiliginden iner

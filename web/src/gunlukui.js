@@ -14,7 +14,14 @@ async function grab(get, path, key) {
 }
 /** Ogrenme motoru raporu: arka planda iner, gunluk verinin inmesini geciktirmez. */
 async function grabOgren(get) { for (const b of VERI) { try { const o = JSON.parse(await get(b + 'f/ogren.json')); if (o?.bulgular) { write('fg_ogren', o); return; } } catch (e) { /* rapor henuz yok */ } } }
-export async function downloadDaily(get) { const j = await grab(get, 'f/gunluk.json', 'fg_daily'); try { await grab(get, 'b/gunluk.json', 'bb_daily'); } catch (e) { /* basketbol dosyasi henuz yok */ } grabOgren(get); return j; }
+/** Arsiv: 45 gunden eski gunler aylik dosyalarda (f/arsiv/...). Liste arka planda iner; ay, Tarih bolumunde istenince iner. */
+async function grabArsivIndex(get) { for (const b of VERI) { try { const o = JSON.parse(await get(b + 'f/arsiv/index.json')); if (o?.v) { write('fg_arsiv_idx', o); return; } } catch (e) { /* arsiv henuz yok */ } } }
+export async function downloadArsivMonth(get, ym) {
+  const A = read('fg_arsiv', { days: {}, bdays: {}, ay: [] });
+  for (const [kind, key] of [['futbol', 'days'], ['basket', 'bdays']]) for (const b of VERI) { try { const o = JSON.parse(await get(b + `f/arsiv/${kind}-${ym}.json`)); if (o?.days) { Object.assign(A[key], o.days); break; } } catch (e) { /* o ay bu spor yok */ } }
+  A.ay = [...new Set([...(A.ay || []), ym])]; write('fg_arsiv', A);
+}
+export async function downloadDaily(get) { const j = await grab(get, 'f/gunluk.json', 'fg_daily'); try { await grab(get, 'b/gunluk.json', 'bb_daily'); } catch (e) { /* basketbol dosyasi henuz yok */ } grabOgren(get); grabArsivIndex(get); return j; }
 const istDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
 const hm = (t) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 const dm = (d) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
@@ -194,6 +201,7 @@ function karnePart(G, today) {
 export function dailySection(key, busy) {
   const { today, yest } = days();
   if (key === 'basket') return basketPart(today, yest) || needDaily(busy);
+  if (key === 'tarih') return tarihPart(loadDaily(), loadDailyB()) || needDaily(busy);
   if (key === 'ogren') return ogrenPart(read('fg_ogren', null)) || `<div class="card"><h2>Öğrenme motoru</h2><p class="muted" style="margin:0">${busy ? 'Rapor iniyor…' : 'Motor raporu henüz inmedi. Aşağıdaki Yenile düğmesine bas; rapor her sabah 07:00 civarında güncellenir.'}</p></div>`;
   const G = loadDaily(); if (!G) return needDaily(busy);
   if (key === 'banko') return bankoPart(G, today, yest);
@@ -317,4 +325,36 @@ function ogrenPart(O) {
   ${lig.length ? `<div class="card"><h2>Ligler <span class="tag">son 30 gün</span></h2><table class="ktab"><tr><th>Lig</th><th>Tutan</th><th>Beklenen</th></tr>${[...worst, ...bestL.filter((x) => !worst.includes(x))].map((o) => `<tr${kl.has(o.lg) ? ' class="miss"' : ''}><td>${esc(o.ad)}${kl.has(o.lg) ? ' · kuponlardan çıkarıldı' : ''}</td><td>${o.tutan}/${o.n}</td><td>${num(o.beklenen, 1)}</td></tr>`).join('')}</table></div>` : ''}
   <div class="card"><h2>Listeler ve kuponlar <span class="tag">tutan / beklenen</span></h2><table class="ktab"><tr><th>Liste</th><th>Seçim</th><th>Tutan</th><th>Beklenen</th></tr>${(O.liste || []).map((o) => `<tr><td>${esc(name(o.k))}</td><td>${o.n}</td><td${o.z <= -2 ? ' class="miss"' : o.z >= 2 ? ' class="hit"' : ''}>${o.tutan}</td><td>${num(o.beklenen, 1)}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Tutan sayısı beklenene yakınsa olasılıklar doğru ölçülüyor demektir. Nadir bahis listeleri (6+ gol, İY/MS) çoğu gün yatar; bu bir hata değil, bahsin doğasıdır.</p></div>`;
+}
+
+/** Tarih: gecmiste kurulan kuponlar, guclu secimler, basketbol kuponlari ve listeler; sonuclariyla. Son 45 gun gunluk veriden,
+ * daha eskisi aylik arsivden gelir. Mevcut bolumlerin kart tasarimlari aynen kullanilir (gecmis gorunumu). */
+const FC = [['combo', 'Günlük banko', 'banko'], ['cmbA', 'MS + Üst kuponu', 'cmb'], ['cmbB', 'MS + KG / Üst + KG kuponu', 'cmb'], ['cmbC', 'Karışık kupon (Üst + Alt + KG)', 'cmb'], ['h4orta', "4'lü orta", 'h4'], ['h4yuksek', "4'lü yüksek", 'h4'], ['h4kg', "4'lü MS & KG", 'h4']];
+const BC = [['combo', 'Basketbol banko', 'bbanko'], ['orta', 'Basketbol orta', 'bbanko'], ['surpriz', 'Basketbol sürpriz', 'surpriz']];
+const LGR = [['Gol listeleri', GOL.map(([k]) => k)], ['MS + Gol listeleri', CMBL.map(([k]) => k)], ['İY / MS listeleri', HFORD.map((v) => 'hf' + v)]];
+function tarihPart(G, B) {
+  const A = read('fg_arsiv', { days: {}, bdays: {}, ay: [] }), X = read('fg_arsiv_idx', null), today = istDay(Date.now());
+  const FD = { ...A.days, ...(G?.days || {}) }, BD = { ...A.bdays, ...(B?.days || {}) };
+  const dates = [...new Set([...Object.keys(FD), ...Object.keys(BD)])].filter((d) => d <= today).sort().reverse();
+  if (!dates.length) return '';
+  let d = read('kb_tarih', null); if (!dates.includes(d)) d = dates.find((x) => x < today) || dates[0];
+  const T = FD[d] || {}, Bt = BD[d] || {}, short = (x) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' }).format(new Date(x + 'T12:00:00Z'));
+  const coupons = [...FC.map(([k, t, c]) => (T[k] ? [T[k], t, c] : null)), ...BC.map(([k, t, c]) => (Bt[k] ? [Bt[k], t, c] : null))].filter(Boolean);
+  const won = coupons.filter(([c]) => c.res === 'W').length, lost = coupons.filter(([c]) => c.res === 'L').length, wait = coupons.filter(([c]) => !c.res).length;
+  const lists = LGR.map(([g, ks]) => [g, ks.filter((k) => T[k]?.legs)]).filter(([, ks]) => ks.length);
+  const lh = lists.flatMap(([, ks]) => ks).reduce((a, k) => { const top = T[k].legs.slice(0, 7); return [a[0] + top.filter((l) => l.res === 'W').length, a[1] + top.reduce((s, l) => s + l.p, 0), a[2] + top.length]; }, [0, 0, 0]);
+  const months = (X ? [...new Set([...(X.futbol || []), ...(X.basket || [])])] : []).filter((m) => !(A.ay || []).includes(m)).sort().reverse();
+  const g = T.guclu, gw = g ? g.legs.filter((l) => l.res === 'W').length : 0;
+  return `<h3 style="margin:4px 4px 8px">Tarih · geçmiş analizler</h3>
+    <div class="card"><p class="muted" style="margin:0 0 8px">Bir gün seç: o gün kurulan kuponlar, güçlü seçimler ve listeler sonuçlarıyla görünür. Son 45 gün hazır; daha eskisi aylık arşivden iner.</p>
+      <div class="seg" id="k-tarih">${dates.map((x) => `<button data-td="${x}" class="${x === d ? 'primary' : ''}">${x === today ? 'Bugün' : short(x)}</button>`).join('')}</div>
+      ${months.length ? `<div class="chips" id="k-ay" style="margin:0"><span class="muted" style="align-self:center">Daha eski:</span>${months.map((m) => `<button data-ay="${m}">${new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m + '-15T12:00:00Z'))}</button>`).join('')}</div>` : ''}</div>
+    <div class="card"><h2>${dm(d)}</h2>
+      <div class="pa-k"><span>Kuponlar</span><span><b class="hit">${won} tuttu</b> · <b class="miss">${lost} yattı</b>${wait ? ` · ${wait} bekliyor` : ''}</span></div>
+      ${g ? `<div class="pa-k"><span>Güçlü seçimler</span><span><b>${gw}/${g.legs.length}</b> tuttu</span></div>` : ''}
+      ${lh[2] ? `<div class="pa-k"><span>Listeler (ilk 7'ler)</span><span><b>${lh[0]}</b> tuttu · beklenen ${num(lh[1], 1)}</span></div>` : ''}
+      ${!coupons.length && !g && !lh[2] ? '<p class="muted" style="margin:0">Bu gün için kayıt yok.</p>' : ''}</div>
+    ${coupons.map(([c, t, cls]) => comboCard(c, t, cls)).join('')}
+    ${g ? gucluCard(g, 'Güçlü seçimler', true) : ''}
+    ${lists.map(([gr, ks]) => `<details class="card"><summary><b>${gr}</b> <span class="muted">· ${ks.length} liste · ${ks.reduce((a, k) => a + T[k].legs.slice(0, 7).filter((l) => l.res === 'W').length, 0)} tutan</span></summary><div style="margin-top:10px">${ks.map((k) => listCard(T[k], LISTS[k][0], '', LISTS[k][1], true)).join('')}</div></details>`).join('')}`;
 }
