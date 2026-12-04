@@ -192,7 +192,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   }
   // 3a) Ogrenme motoru (gunde bir kez): gecmis tahmin, secim ve sonuclardan ayar ogrenir (bkz. tools/ogren.mjs) -> f/ogren.json
   let OG = readJson('f/ogren.json', null); const izJ = readJson('f/iz.json', null), izI = izIndex(izJ);
-  if (!OG || OG.d !== today || OG.v !== 2 || (izI && OG.iz?.izv !== izJ.updated)) {   // v: motor surumu (yeni bolum eklenince ayni gun yeniden calisir)
+  if (!OG || OG.d !== today || OG.v !== 3 || (izI && OG.iz?.izv !== izJ.updated)) {   // v: motor surumu (yeni bolum eklenince ayni gun yeniden calisir)
     try {
       const rows = [], picks = [];
       for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (sc && h.od?.ms) rows.push({ id, t: h.t, lg: h.lg, f: leagues[h.lg]?.f ?? 0.443, od: h.od, od0: h.od0, q: h.q, pc: h.pc, sc }); }

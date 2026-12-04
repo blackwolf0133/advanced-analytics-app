@@ -33,7 +33,7 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  */
 export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 2, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 3, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -120,12 +120,12 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
 
   // 8) son dakika: kuponlardaki secimlerin orani sabahtan mac saatine nasil hareket etti, sonuc ne oldu?
   const DB = [['yukari8', 'oran %8+ yükseldi', (r) => r >= 1.08], ['yukari3', 'oran %3–8 yükseldi', (r) => r >= 1.03], ['dusuk8', 'oran %8+ düştü', (r) => r <= 0.92], ['dusuk3', 'oran %3–8 düştü', (r) => r <= 0.97], ['sabit', 'sabit (±%3)', () => true]];
-  const H = Object.fromEntries(DB.map(([k, ad]) => [k, { ad, n: 0, w: 0, e: 0 }])), gun = { n: 0, ilk: 0, yeni: 0, takas: 0, takasW: 0, eskiW: 0 };
+  const H = Object.fromEntries(DB.map(([k, ad]) => [k, { ad, n: 0, w: 0, e: 0, ek: 0 }])), gun = { n: 0, ilk: 0, yeni: 0, takas: 0, takasW: 0, eskiW: 0 };
   for (const T of Object.values(days)) for (const [k, v] of Object.entries(T)) { if (!v?.legs) continue;
-    for (const l of v.legs) { if (!(l.close > 1) || !(l.odd > 1) || (l.res !== 'W' && l.res !== 'L')) continue; const r = l.close / l.odd, b = DB.find(([, , f]) => f(r))[0], o = H[b]; o.n++; o.w += l.res === 'W' ? 1 : 0; o.e += l.p; }
+    for (const l of v.legs) { if (!(l.close > 1) || !(l.odd > 1) || (l.res !== 'W' && l.res !== 'L')) continue; const r = l.close / l.odd, b = DB.find(([, , f]) => f(r))[0], o = H[b]; o.n++; o.w += l.res === 'W' ? 1 : 0; o.e += l.p; o.ek += Math.min(0.99, l.p * l.odd / l.close); }
     const g = v.guncel; if (g?.swaps?.length && v.res && g.res && v.res !== 'V' && g.res !== 'V') { gun.n++; if (v.res === 'W') gun.ilk++; if (g.res === 'W') gun.yeni++; }
     if (g?.swaps) for (const sw of g.swaps) { const a = v.legs.find((l) => l.id === sw.out), b = g.legs.find((l) => l.id === sw.in); if (a?.res && b?.res && a.res !== 'V' && b.res !== 'V') { gun.takas++; if (a.res === 'W') gun.eskiW++; if (b.res === 'W') gun.takasW++; } } }
-  out.hareket = { bant: DB.map(([k]) => ({ k, ad: H[k].ad, n: H[k].n, tutan: H[k].w, beklenen: r3(H[k].e) })), guncel: gun };
+  out.hareket = { bant: DB.map(([k]) => ({ k, ad: H[k].ad, n: H[k].n, tutan: H[k].w, beklenen: r3(H[k].e), kapanis: r3(H[k].ek) })), guncel: gun };
   { const u = H.yukari8, d = H.dusuk8; if (u.n >= 20) say(`Son dakika: sabahtan sonra oranı %8+ yükselen ${u.n} seçimin ${u.w}'i tuttu (sabah beklentisi ${u.e.toFixed(0)}); %8+ düşen ${d.n} seçimin ${d.w}'i tuttu (beklenti ${d.e.toFixed(0)}). Oranı yükselen seçimler kuponlarda son dakika robotuyla değiştirilmesi önerilir.${gun.takas ? ` Şimdiye kadar ${gun.takas} değişiklikte çıkarılan seçimlerin ${gun.eskiW}'i, yerine gelenlerin ${gun.takasW}'i tuttu.` : ''}`); }
 
   // 9) KAPANIS ORANI (CLV) karnesi: secimi aldigimiz oran / mac baslamadan onceki son oran - 1. Pozitif = piyasa sonradan bize
@@ -165,6 +165,15 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
       for (const c of T.t2 || []) if (coupon(c)) { t2.n++; t2.w += c.res === 'W' ? 1 : 0; t2.e += c.p; t2.ret += c.res === 'W' ? c.odds : 0; } }
     out.teyit = { durum: Object.entries(H).map(([k, o]) => ({ k, ad: TY[k], n: o.n, tutan: o.w, sabah: r3(o.e), kapanis: r3(o.ek) })), t2: { n: t2.n, tutan: t2.w, beklenen: r3(t2.e), getiri: t2.n ? r3(t2.ret / t2.n) : null } };
     const T = H.S.n + H.D.n, Y = H.Y.n + H.Z.n; if (T + Y >= 20) say(`Teyit robotu: maça 90 dk kala oranı sabit/düşen ${T} seçimin ${H.S.w + H.D.w}'i tuttu (sabah beklentisi ${(H.S.e + H.D.e).toFixed(0)}); yükselen ${Y} seçimin ${H.Y.w + H.Z.w}'i (beklenti ${(H.Y.e + H.Z.e).toFixed(0)}).${t2.n ? ` Teyitli 2'li: ${t2.n} kuponun ${t2.w}'i tuttu (beklenen ${t2.e.toFixed(1)}), 100 TL → ${Math.round(100 * t2.ret / t2.n)} TL.` : ''}`); }
+
+  // 13) DOGRULUK KARNESI: motorun verdigi olasilik dilimlerinde gercekte kac secim tuttu (tum liste ve kuponlar).
+  // "Sonuclar kotu" hissinin kaynagini gosterir: dusuk olasilikli secimler cogunlukla yatar, bu beklenen bir seydir.
+  { const D = [[0, 0.2, '%0–20'], [0.2, 0.35, '%20–35'], [0.35, 0.5, '%35–50'], [0.5, 0.6, '%50–60'], [0.6, 0.7, '%60–70'], [0.7, 0.8, '%70–80'], [0.8, 1.01, '%80+']].map(([a, b, ad]) => ({ a, b, ad, n: 0, w: 0, e: 0 }));
+    for (const T of Object.values(days)) for (const v of Object.values(T)) { const legs = v?.legs || (Array.isArray(v) ? v.flatMap((c) => c.legs || []) : []);
+      for (const l of legs) { if ((l.res !== 'W' && l.res !== 'L') || l.p == null) continue; const o = D.find((x) => l.p >= x.a && l.p < x.b); if (!o) continue; o.n++; o.w += l.res === 'W' ? 1 : 0; o.e += l.p; } }
+    const N = D.reduce((a, o) => a + o.n, 0), low = D[0].n + D[1].n;
+    out.dilim = { n: N, satir: D.filter((o) => o.n).map((o) => ({ ad: o.ad, n: o.n, tutan: o.w, beklenen: r3(o.e) })) };
+    if (N >= 100) say(`Doğruluk karnesi: ${N} seçimin %${Math.round((100 * low) / N)}'i motorun bile "%35'ten az" dediği sürpriz bahisler; bunların ${D[0].w + D[1].w}'i tuttu (beklenen ${(D[0].e + D[1].e).toFixed(0)}). %60 ve üstü seçimlerde ${D[4].w + D[5].w + D[6].w}/${D[4].n + D[5].n + D[6].n} tuttu (beklenen ${(D[4].e + D[5].e + D[6].e).toFixed(0)}). Kötü giden günler çoğunlukla sürpriz listelerden ve normal şans dalgalanmasından geliyor.`); }
 
   // 5) liste / kupon karnesi (secimler bazinda)
   const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }
