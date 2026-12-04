@@ -4,6 +4,9 @@ import android.graphics.Color;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
@@ -18,6 +21,10 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -109,6 +116,75 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(js, null);
     }
 
+    /** Uygulama ici guncelleme: yalnizca bu uygulamanin GitHub surumlerinden APK indirilir (yonlendirmeler dahil izinli adresler). */
+    private static final String APK_URL = "https://github.com/blackwolf0133/advanced-analytics-app/releases/latest/download/AdvancedAnalytics.apk";
+    private static final List<String> UPD_HOSTS = Arrays.asList("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com");
+
+    @SuppressWarnings("deprecation")
+    private static long codeOf(PackageInfo p) { return Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode; }
+
+    private void updState(String state, int pct) {
+        final String js = "window.AAD&&AAD.onUpdate&&AAD.onUpdate(" + JSONObject.quote(state) + "," + pct + ")";
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    }
+
+    /** APK'yi indirir, ayni paket ve daha yeni surum oldugunu dogrular, Android kurulum oturumunu baslatir (kullanici onaylar). */
+    private void downloadAndInstall() {
+        File f = new File(getCacheDir(), "update.apk");
+        HttpURLConnection con = null;
+        try {
+            String address = APK_URL;
+            for (int hop = 0; ; hop++) {
+                URL url = new URL(address);
+                if (!"https".equals(url.getProtocol()) || !UPD_HOSTS.contains(url.getHost())) throw new SecurityException("izinsiz adres");
+                con = (HttpURLConnection) url.openConnection();
+                con.setInstanceFollowRedirects(false);
+                con.setConnectTimeout(20000);
+                con.setReadTimeout(60000);
+                int st = con.getResponseCode();
+                if (st >= 300 && st < 400 && hop < 6) { address = new URL(url, con.getHeaderField("Location")).toString(); con.disconnect(); con = null; continue; }
+                if (st != 200) throw new IllegalStateException("HTTP " + st);
+                break;
+            }
+            long total = con.getContentLengthLong(), got = 0;
+            try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
+                byte[] buf = new byte[65536]; int n, last = -1;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n); got += n;
+                    if (got > 200L * 1024 * 1024) throw new IllegalStateException("dosya çok büyük");
+                    int p = total > 0 ? (int) (got * 100 / total) : -1;
+                    if (p != last && (p < 0 || p % 5 == 0)) { last = p; updState("iniyor", p); }
+                }
+            }
+        } catch (Exception e) {
+            updState("hata:indirilemedi", 0); return;
+        } finally {
+            if (con != null) con.disconnect();
+        }
+        try {
+            PackageInfo apk = getPackageManager().getPackageArchiveInfo(f.getPath(), 0);
+            if (apk == null || !getPackageName().equals(apk.packageName)) { updState("hata:dosya doğrulanamadı", 0); return; }
+            if (codeOf(apk) <= codeOf(getPackageManager().getPackageInfo(getPackageName(), 0))) { updState("guncel", 0); return; }
+            updState("kuruluyor", 100);
+            PackageInstaller pi = getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            sp.setAppPackageName(getPackageName());
+            int sid = pi.createSession(sp);
+            try (PackageInstaller.Session s = pi.openSession(sid)) {
+                try (InputStream in = new FileInputStream(f); OutputStream os = s.openWrite("app.apk", 0, f.length())) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    s.fsync(os);
+                }
+                Intent done = new Intent(this, UpdateReceiver.class);
+                PendingIntent cb = PendingIntent.getBroadcast(this, sid, done, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+                s.commit(cb.getIntentSender());
+            }
+        } catch (Exception e) {
+            updState("hata:kurulum başlatılamadı", 0);
+        }
+    }
+
     /** Izinli bir adresten metin indirir; sonucu AAD.onHttp(id, durum, govde) ile arayuze bildirir. Arka planda calisir. */
     private void fetch(String id, String address, String headersJson) { fetch(id, address, headersJson, null); }
 
@@ -165,6 +241,22 @@ public class MainActivity extends Activity {
 
     /** JavaScript'ten cagrilan kopru (window.Native). Yontemler arka plan is parcaciginda calisir. */
     private final class Bridge {
+        @JavascriptInterface
+        public int appVersion() {
+            try { return (int) codeOf(getPackageManager().getPackageInfo(getPackageName(), 0)); } catch (Exception e) { return 0; }
+        }
+
+        /** "izin": once "bilinmeyen kaynaklardan yukle" izni gerekir (ayar ekrani acilir); "ok": indirme basladi. */
+        @JavascriptInterface
+        public String installUpdate() {
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))));
+                return "izin";
+            }
+            new Thread(MainActivity.this::downloadAndInstall, "aad-update").start();
+            return "ok";
+        }
+
         @JavascriptInterface
         public String dbRead(String key) {
             return Store.read(MainActivity.this, key);
