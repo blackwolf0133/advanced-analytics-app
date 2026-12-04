@@ -39,6 +39,9 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFY = 42;
     private static final int REQ_NOTIFY_DAILY = 43;
     private static final int REQ_RESTORE = 44;
+    private static final int REQ_NOTIFY_GOAL = 45;
+    /** Ondeki pencere (gol seridi icin); arka plandayken null. */
+    private static volatile MainActivity front = null;
     /** Uygulamanin veri indirebilecegi adresler. Baska hicbir yere baglanilmaz. */
     private static final List<String> HOSTS = Arrays.asList("www.football-data.co.uk", "raw.githubusercontent.com", "cdn.jsdelivr.net", "site.api.espn.com", "cdn.espn.com", "api-live.euroleague.net", "sportsbookv2.iddaa.com");
     /** Yapay zeka servisleri: yalnizca bunlara soru (POST) gonderilebilir. Anahtarlar telefonda kalir, baska yere gitmez. */
@@ -62,7 +65,49 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        front = this;
         web.evaluateJavascript("window.AAD&&AAD.onResume()", null);
+        openFrom(getIntent());
+    }
+
+    @Override
+    protected void onPause() {
+        front = null;
+        super.onPause();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+    }
+
+    /** Gol bildirimine dokunuldu: Kombine ekranina gec. */
+    private void openFrom(Intent i) {
+        if (i == null || i.getStringExtra("view") == null) return;
+        String v = i.getStringExtra("view"); i.removeExtra("view");
+        web.evaluateJavascript("window.AAD&&AAD.openView&&AAD.openView(" + JSONObject.quote(v) + ")", null);
+    }
+
+    /** Gol servisi cagirir: uygulama ondeyse serit + ses burada gosterilir (true), degilse bildirim gerekir (false). */
+    static boolean onGoal(String json, boolean sound) {
+        final MainActivity a = front; if (a == null) return false;
+        a.runOnUiThread(() -> {
+            if (sound) playGoal(a);
+            if (a.web != null) a.web.evaluateJavascript("window.AAD&&AAD.onGoal&&AAD.onGoal(" + json + ")", null);
+        });
+        return true;
+    }
+
+    static void playGoal(android.content.Context c) {
+        try {
+            android.media.MediaPlayer mp = android.media.MediaPlayer.create(c, R.raw.gol);
+            if (mp == null) return;
+            mp.setOnCompletionListener(android.media.MediaPlayer::release);
+            mp.start();
+            android.os.Vibrator v = (android.os.Vibrator) c.getSystemService(VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(android.os.VibrationEffect.createWaveform(new long[] {0, 180, 90, 180, 90, 420}, -1));
+        } catch (Exception ignored) { }
     }
 
     @Override
@@ -86,6 +131,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == REQ_NOTIFY) askCapture();   // bildirim izni verilmese de okuma calisir
         if (code == REQ_NOTIFY_DAILY) DailyNotify.schedule(this);
+        if (code == REQ_NOTIFY_GOAL) GoalWatch.schedule(this);
     }
 
     @Override
@@ -241,6 +287,31 @@ public class MainActivity extends Activity {
 
     /** JavaScript'ten cagrilan kopru (window.Native). Yontemler arka plan is parcaciginda calisir. */
     private final class Bridge {
+        /** Gol bildirimi: bugunku kupon maclari (JSON dizi) ve acik/kapali. Bildirim izni yoksa ister. */
+        @JavascriptInterface
+        public void setGoalWatch(String json, boolean on) {
+            Store.write(MainActivity.this, GoalWatch.KEY_LIST, json == null ? "[]" : json);
+            Store.write(MainActivity.this, GoalWatch.KEY_ON, on ? "true" : "false");
+            runOnUiThread(() -> {
+                GoalService.channels(MainActivity.this);
+                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY_GOAL);
+                } else GoalWatch.schedule(MainActivity.this);
+            });
+        }
+
+        /** "on" servis calisiyor, "bekliyor" acik ama mac saati degil, "kapali", "izin" bildirim izni yok. */
+        @JavascriptInterface
+        public String goalState() {
+            if (!GoalWatch.enabled(MainActivity.this)) return "kapali";
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return "izin";
+            return GoalService.running ? "on" : "bekliyor";
+        }
+
+        /** Deneme: ses + serit (uygulama icinde). */
+        @JavascriptInterface
+        public void goalTest() { runOnUiThread(() -> playGoal(MainActivity.this)); }
+
         @JavascriptInterface
         public int appVersion() {
             try { return (int) codeOf(getPackageManager().getPackageInfo(getPackageName(), 0)); } catch (Exception e) { return 0; }

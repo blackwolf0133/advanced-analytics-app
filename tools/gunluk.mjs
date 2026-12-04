@@ -437,14 +437,16 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const T2 = (day.t2 ||= []), last = T2[T2.length - 1];
     if (T2.length < 3 && !(last && last.legs.some((l) => Date.parse(l.t) > now))) {
       const used = new Set(T2.flatMap((c) => c.legs.map((l) => l.id))), byId = new Map(upcoming.map((m) => [m.id, m])), best = new Map();
+      const DBG = {}, dbg = (k) => { if (DBG) DBG[k] = (DBG[k] || 0) + 1; };
       for (const [key, v] of Object.entries(day)) if (v?.legs) for (const l of v.legs) {
-        const m = byId.get(l.id), tt = Date.parse(l.t) - now; if (!m || m.fdx || used.has(l.id) || tt < 25 * 6e4 || tt > 150 * 6e4 || !(l.odd > 1)) continue;
+        const m = byId.get(l.id), tt = Date.parse(l.t) - now; dbg('aday'); if (!m) { dbg('macYok'); continue; } if (tt < 25 * 6e4 || tt > 150 * 6e4) { dbg('zaman'); continue; } if (m.fdx || used.has(l.id) || tt < 25 * 6e4 || tt > 150 * 6e4 || !(l.odd > 1)) continue;
         if (needHt(l.mk) && !htLeague.get(m.lg)) continue;
-        const cur = oddOf(l.mk, m.od); if (!(cur >= 1.2 && cur <= 1.85) || cur / l.odd > 1.005) continue;   // orani yukselen secim teyit almaz
-        const p = curP(m, l.mk); if (p == null || p < 0.58 || !okStory(l.id, l.mk) || !okLearn(m.lg, cur, l.mk) || mbsOf(m, l.mk) > 2) continue;
+        const cur = oddOf(l.mk, m.od); if (!(cur >= 1.2 && cur <= 1.85)) { dbg('oranAralik'); continue; } if (cur / l.odd > 1.005) { dbg('oranYukseldi'); continue; }   // orani yukselen secim teyit almaz
+        const p = curP(m, l.mk); if (p == null || p < 0.58) { dbg('p'); continue; } if (!okStory(l.id, l.mk)) { dbg('hikaye'); continue; } if (!okLearn(m.lg, cur, l.mk)) { dbg('ogren'); continue; } if (mbsOf(m, l.mk) > 2) { dbg('mbs'); continue; } dbg('gecti');
         const x = { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, mk: l.mk, label: l.label || labelOf(l.mk), odd: cur, odd0: l.odd, p: r3(p), mbs: mbsOf(m, l.mk), from: key, res: null };
         if (!best.has(m.id) || best.get(m.id).p < x.p) best.set(m.id, x);
       }
+      console.log('gunluk: teyit adaylari', JSON.stringify(DBG));
       const C = [...best.values()].sort((x, y) => y.p - x.p).slice(0, 10); let pick = null;
       for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) { const o = C[i].odd * C[j].odd, q = C[i].p * C[j].p; if (o >= 1.6 && o <= 3.2 && (!pick || q > pick.q)) pick = { q, o, legs: [C[i], C[j]] }; }
       if (pick) { T2.push({ at: NOW.toISOString(), odds: r3(pick.o), p: r3(pick.q), legs: pick.legs }); console.log("gunluk: teyitli 2'li", JSON.stringify(pick.legs.map((l) => [l.h, l.label, l.odd, l.p]))); }

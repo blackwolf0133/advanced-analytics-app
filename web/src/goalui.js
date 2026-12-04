@@ -1,0 +1,94 @@
+// Gol bildirimi: bugunku kuponlardaki (banko, 3 oranli, 4'luler, guclu secimler, teyitli 2'li) futbol maclari telefondaki
+// canli takip servisine verilir. Gol olunca uygulama aciksa ekranin altinda serit + gol sesi, kapaliysa sesli bildirim gelir.
+// Skor ESPN'den 30 sn'de bir okunur; ESPN'in gecikmesi kadar (genelde 30-90 sn) gec gelebilir.
+import { read, write } from './store.js';
+import { esc } from './ui.js';
+import { loadDaily } from './gunlukui.js';
+import { footState } from './livekupon.js';
+
+const KEYS = ['combo', 'cmbA', 'cmbB', 'cmbC', 'h4orta', 'h4yuksek', 'h4kg', 'guclu'];
+const st = { sent: null, q: [], cur: null, timer: null, onOpen: null };
+export const goalOn = () => read('goal_on', true) !== false;
+export const hasNative = () => !!window.Native?.setGoalWatch;
+
+/** Kupondaki, bitmemis futbol secimleri (son 3 saatte baslamis ya da onumuzdeki 2 gunde baslayacak). */
+function legsNow() {
+  const G = loadDaily(), now = Date.now(), out = []; if (!G?.days) return out;
+  const add = (l) => { if (!l?.id || l.res || /\|/.test(String(l.id))) return; const t = Date.parse(l.t); if (t > now - 3 * 36e5 && t < now + 2 * 864e5) out.push(l); };
+  for (const T of Object.values(G.days)) {
+    for (const k of KEYS) { const c = T?.[k]; for (const l of c?.legs || []) add(l); for (const l of c?.guncel?.legs || []) add(l); }
+    for (const c of T?.t2 || []) for (const l of c.legs || []) add(l);
+  }
+  return out;
+}
+/** Servise gidecek liste: mac basina bir kayit ve kupondaki secim adlari. */
+export function watchList() {
+  const M = new Map();
+  for (const l of legsNow()) { const id = String(l.id), m = M.get(id) || { id, lg: l.lg, t: l.t, h: l.h, a: l.a, picks: [] }; const lab = l.label || l.mk; if (!m.picks.includes(lab)) m.picks.push(lab); M.set(id, m); }
+  return [...M.values()].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+}
+/** Listeyi servise bildirir (degistiyse ya da zorla). */
+export function sync(force = false) {
+  if (!hasNative()) return;
+  const s = JSON.stringify(watchList()), key = s + goalOn();
+  if (!force && key === st.sent) return; st.sent = key;
+  try { Native.setGoalWatch(s, goalOn()); } catch (e) { /* eski surum kopru */ }
+}
+
+/** Secimin bu skorla durumu: tutuyor / tutmuyor / belli degil. */
+function pickRows(id, hs, as) {
+  const seen = new Set(), rows = [];
+  for (const l of legsNow()) {
+    if (String(l.id) !== String(id)) continue; const lab = l.label || l.mk; if (seen.has(lab)) continue; seen.add(lab);
+    const s = footState(l.mk, [hs, as], null, false, false);
+    rows.push(`<span class="gs-pk ${s === 'won' || s === 'ok' ? 'ok' : s === 'no' || s === 'lost' ? 'no' : ''}">${s === 'won' || s === 'ok' ? '✓' : s === 'no' || s === 'lost' ? '✗' : '·'} ${esc(lab)}</span>`);
+  }
+  return rows.join('');
+}
+
+function render(g) {
+  const bar = document.getElementById('golbar'); if (!bar) return;
+  const iptal = !!g.iptal, hs = g.hs, as = g.as, H = g.side === 0, A = g.side === 1;
+  const picks = g.demo ? `<span class="gs-pk ok">✓ KG Var</span><span class="gs-pk no">✗ 2,5 Alt</span>` : pickRows(g.id, hs, as);
+  bar.innerHTML = `<div class="gol-strip${iptal ? ' iptal' : ''}" role="status" aria-live="assertive">
+    <div class="gs-ball" aria-hidden="true">${iptal ? 'VAR' : '⚽'}</div>
+    <div class="gs-b">
+      <div class="gs-t">${iptal ? '<b>Gol iptal</b>' : `<b>GOL!</b> ${esc(g.team || '')}`}${g.min ? ` <span class="gs-min">${esc(g.min)}</span>` : ''}</div>
+      <div class="gs-s"><span class="${H ? 'gs-hl' : ''}">${esc(g.h)}</span> <b>${hs} – ${as}</b> <span class="${A ? 'gs-hl' : ''}">${esc(g.a)}</span></div>
+      ${g.who ? `<div class="gs-w">${esc(g.who)}</div>` : ''}
+      ${picks ? `<div class="gs-p">${picks}</div>` : ''}
+    </div>
+    <button class="gs-x" aria-label="Kapat">×</button></div>`;
+  const el = bar.firstElementChild; requestAnimationFrame(() => el.classList.add('on'));
+  el.querySelector('.gs-x').onclick = (e) => { e.stopPropagation(); next(); };
+  el.onclick = () => { next(); st.onOpen?.(); };
+}
+function next() {
+  clearTimeout(st.timer); const bar = document.getElementById('golbar'), el = bar?.firstElementChild;
+  if (el) { el.classList.remove('on'); setTimeout(() => { if (bar.firstElementChild === el) bar.innerHTML = ''; show(); }, 280); } else show();
+  st.cur = null;
+}
+function show() { if (st.cur || !st.q.length) return; st.cur = st.q.shift(); render(st.cur); st.timer = setTimeout(next, 10000); }
+
+/** Servisten gelen gol (uygulama ondeyken). Ses Java tarafinda calinir. */
+export function onGoal(g) { st.q.push(g); if (!st.cur) show(); }
+export function setOpen(fn) { st.onOpen = fn; }
+
+const STATE = { on: 'Açık · şu an maç izleniyor', bekliyor: 'Açık · sıradaki kupon maçında kendiliğinden başlar', kapali: 'Kapalı', izin: 'Bildirim izni verilmemiş: Android ayarlarından Advanced Analytics bildirimlerine izin ver' };
+/** Ayarlar karti. */
+export function card() {
+  const W = watchList(), s = hasNative() ? (() => { try { return Native.goalState(); } catch { return 'bekliyor'; } })() : null;
+  return `<div class="card" id="gol-card"><h2>⚽ Gol bildirimi</h2>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="gol-on" ${goalOn() ? 'checked' : ''}> Kupondaki maçlarda gol olunca sesli bildir</label>
+    <p class="muted" style="margin:6px 0 0">${hasNative() ? `Durum: <b>${esc(STATE[s] || s)}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}${W.length ? ` · takipte ${W.length} maç (ilki ${new Date(W[0].t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })})` : ' · bugün takip edilecek kupon maçı yok'}</p>
+    <div class="row" style="gap:8px;margin-top:10px"><button id="gol-test" class="grow">Deneme: sesi ve şeridi göster</button></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Banko, 3 oranlı, 4'lü kuponlar, güçlü seçimler ve teyitli 2'lideki maçlar izlenir. Uygulama açıkken ekranın altında şerit çıkar ve gol sesi çalar; kapalıyken telefon sesli bildirim gönderir (takım, skor, dakika, golü atan ve kupondaki seçimler). Maç saatlerinde “Canlı gol takibi” diye sessiz bir bildirim durur; oradan “Bugünlük kapat” diyebilirsin. Skorlar ESPN'den 30 saniyede bir okunur; gol bildirimi 30–90 saniye gecikebilir. VAR iptalleri de bildirilir.</p></div>`;
+}
+export function bind(toast, re) {
+  const on = document.getElementById('gol-on'); if (!on) return;
+  on.onchange = (e) => { write('goal_on', e.target.checked); sync(true); toast(e.target.checked ? 'Gol bildirimi açıldı.' : 'Gol bildirimi kapatıldı.'); setTimeout(re, 400); };
+  document.getElementById('gol-test').onclick = () => {
+    if (hasNative()) try { Native.goalTest(); } catch (e) { /* eski surum */ }
+    onGoal({ demo: true, side: 0, team: 'Ev Sahibi', h: 'Ev Sahibi', a: 'Deplasman', hs: 2, as: 1, min: "67'", who: 'Deneme Oyuncu' });
+  };
+}

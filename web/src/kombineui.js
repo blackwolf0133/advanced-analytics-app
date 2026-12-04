@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { httpGet } from './net.js';
 import { dailySection, dailyBadges, downloadDaily, downloadArsivMonth, loadDaily, screenLegs } from './gunlukui.js';
 import { watchLive } from './livekupon.js';
+import * as GOL from './goalui.js';
 import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
 
@@ -88,7 +89,7 @@ export function viewKombine(toast) {
   const update = async (dailyOnly) => {
     st.busy = true; re();
     const errs = [];
-    try { await downloadDaily(httpGet); } catch (e) { errs.push('günlük'); }
+    try { await downloadDaily(httpGet); GOL.sync(); } catch (e) { errs.push('günlük'); }
     if (!dailyOnly) {
       if (st.sport !== 'b' || savedNeeds('f')) { try { await T.download(httpGet); } catch (e) { errs.push('futbol'); } }
       if (st.sport !== 'f' || savedNeeds('b')) { try { await B.downloadAll(httpGet); st.cache = {}; } catch (e) { errs.push('basketbol'); } }
@@ -111,8 +112,8 @@ export function viewKombine(toast) {
   if (sec === 'defter') bindDefter(re, toast);
   document.querySelectorAll('.kdel').forEach((x) => { x.onclick = () => { write('kb_saved', saved().filter((c) => c.id !== x.dataset.id)); re(); }; });
   // gunluk veri: ilk acilista ya da 30 dakikadan eskiyse kendiliginden iner
-  if (!loadDaily() && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(re, () => {}); }
-  else if (loadDaily() && Date.now() - (loadDaily().fetched || 0) > 30 * 6e4 && !st.busy && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(() => { st.autoDaily = false; if ($('#ksec')) re(); }, () => { st.autoDaily = false; }); }
+  if (!loadDaily() && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(() => { GOL.sync(); re(); }, () => {}); }
+  else if (loadDaily() && Date.now() - (loadDaily().fetched || 0) > 30 * 6e4 && !st.busy && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(() => { st.autoDaily = false; GOL.sync(); if ($('#ksec')) re(); }, () => { st.autoDaily = false; }); }
 }
 function modelHtml() {
   const f = st.sport !== 'b' ? footLegs() : { legs: [], ok: true }, b = st.sport !== 'f' ? basketLegs() : { legs: [], ok: true };

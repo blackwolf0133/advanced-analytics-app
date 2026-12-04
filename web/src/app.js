@@ -8,8 +8,11 @@ import { viewKombine } from './kombineui.js';
 import * as AI from './aiui.js';
 import { onHttp } from './net.js';
 import * as U from './update.js';
+import * as GOL from './goalui.js';
+import { loadDaily, downloadDaily } from './gunlukui.js';
+import { httpGet } from './net.js';
 
-const VERSION = '0.35.0';
+const VERSION = '0.36.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 
@@ -140,6 +143,7 @@ function viewSettings() {
   $('#main').innerHTML = `${honest()}
   <div class="card"><h2>Uygulama</h2><p class="muted">Advanced Analytics · telefon sürümü ${VERSION}<br>Veriler yalnızca bu telefonda saklanır. Uygulama yalnızca izinli adreslere bağlanır: maç verisi (GitHub, ESPN, football-data.co.uk) ve isterseniz yapay zekâ servisleri. Oyuna müdahale etmez ve bahis yapmaz; rulette yalnızca ekrandaki sayıları okur.</p></div>
   ${U.card(VERSION)}
+  ${GOL.card()}
   <div class="card"><h2>Ekran okuma hakkında</h2><ol class="steps"><li>Yalnızca Avrupa ruleti (0-36) desteklenir.</li><li>Brave ve Chrome’da ek ayar gerekmez.</li><li><b>Tor Browser</b> ekran kaydını varsayılan olarak engeller; görüntü siyah gelir. Okuma için Tor Browser’da Ayarlar → Gelişmiş → “Ekran görüntülerine izin ver” (Allow screenshots) açılmalıdır. Bu ayar açıkken telefondaki başka uygulamalar da Tor ekranını kaydedebilir ve sayfa “son uygulamalar” önizlemesinde görünür; işiniz bitince kapatın.</li><li>Uygulama bu engeli kendisi aşmaz ve aşmaya çalışmaz.</li><li>Yüzen pencere okunan tablonun üstünü kapatmamalıdır.</li><li>Telefonu döndürürseniz bölgeyi yeniden seçmeniz gerekir.</li><li>Okunamayan sayı kaydedilmez; yanlış kayıt olursa “Geri al” ile silin.</li></ol></div>
   ${AI.settingsCard()}
   <div class="card"><h2>Renk teması</h2><div class="themes" id="themes">${THEMES.map(([k, n, c]) => `<button data-th="${k}" class="${(read('theme', 'gece')) === k ? 'on' : ''}"><span class="sw">${c.map((x) => `<i style="background:${x}"></i>`).join('')}</span>${n}</button>`).join('')}</div>
@@ -151,6 +155,7 @@ function viewSettings() {
   <div class="card"><h2>Veri</h2><p class="muted">${d.sessions.length} oturum, ${n} sayı kayıtlı.</p><button id="wipe" class="danger" style="width:100%">Bütün rulet verisini sil</button></div>`;
   AI.bindSettings(toast);
   U.bind($('#upd-card'), updRefresh, toast);
+  GOL.bind(toast, viewSettings);
   $('#themes').onclick = (e) => { const b = e.target.closest('[data-th]'); if (!b) return; write('theme', b.dataset.th); applyTheme(); viewSettings(); };
   $('#ntf').onchange = (e) => { write('notify_daily', e.target.checked); if (window.Native?.setDailyNotify) Native.setDailyNotify(e.target.checked); toast(e.target.checked ? 'Sabah bildirimi açıldı (07:30).' : 'Sabah bildirimi kapatıldı.'); };
   $('#bk-save').onclick = () => {
@@ -185,8 +190,15 @@ function updRefresh() {
   const c = $('#upd-card'); if (c) { c.outerHTML = U.card(VERSION); U.bind($('#upd-card'), updRefresh, toast); }
 }
 const updCheck = () => { if (U.installed()) U.check().then(updRefresh, () => {}); };
-window.AAD = { onHttp, onBackup, onUpdate: (s, p) => { U.onUpdate(s, p); updRefresh(); }, onResume: () => { if (st.view === 'roulette') viewRoulette(); updCheck(); } };
-updRefresh(); updCheck();
+/** Gol takibi: kupon maclarini servise ver; gunluk veri eskiyse (30 dk) arka planda yenile. */
+function golSync(force) {
+  GOL.sync(force);
+  const G = loadDaily(); if (GOL.hasNative() && (!G || Date.now() - (G.fetched || 0) > 30 * 6e4) && !golSync.busy) { golSync.busy = true; downloadDaily(httpGet).then(() => GOL.sync(), () => {}).finally(() => { golSync.busy = false; }); }
+}
+GOL.setOpen(() => setView('kombine'));
+window.AAD = { onHttp, onBackup, onUpdate: (s, p) => { U.onUpdate(s, p); updRefresh(); }, onGoal: GOL.onGoal, openView: (v) => { if (TITLES[v]) setView(v); },
+  onResume: () => { if (st.view === 'roulette') viewRoulette(); updCheck(); golSync(false); } };
+updRefresh(); updCheck(); golSync(true);
 setInterval(() => {
   if (st.view !== 'roulette' || document.hidden || st.armed) return;
   const cap = Native?.captureState ? Native.captureState() : 'none', s = activeSession(loadRoulette());
