@@ -26,6 +26,11 @@ _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_c
 _T["h4orta"]["legs"][1]["close"] = 1.95; _T["h4orta"]["guncel"] = {"at": _T["g6"]["built"], "legs": [_T["h4orta"]["legs"][0], dict(_T["h4orta"]["legs"][2], label="KG Var", mk="KGV"), _T["h4orta"]["legs"][2], _T["h4orta"]["legs"][3]], "swaps": [{"out": _T["h4orta"]["legs"][1]["id"], "in": _T["h4orta"]["legs"][2]["id"], "oh": _T["h4orta"]["legs"][1]["h"], "oa": "X", "olabel": "ÇŞ 1-X", "odd": 1.8, "now": 1.95, "dr": 0.083}], "odds": 12.1, "p": 0.2}
 _T["h4kg"] = {"built": _T["g6"]["built"], "odds": 302.5, "p": 0.0028, "pool": 30, "legs": [_cl(_g[i], k, lab, o, p, i) for i, (k, lab, o, p) in enumerate((("C2KY", "MS 2 ve KG Yok", 3.9, 0.24), ("C0KG", "MS X ve KG Var", 4.2, 0.22), ("C1KY", "MS 1 ve KG Yok", 3.5, 0.27), ("C0KY", "MS X ve KG Yok", 5.3, 0.19)))]}
 for _l in _T["guclu"]["legs"][:2]: _l["ty"] = "S"
+import copy
+if _T.get("combo"):
+    _T["combo2"] = copy.deepcopy(_T["combo"]); _T["combo3"] = copy.deepcopy(_T["combo"])
+    for _i, _k in enumerate(["combo2", "combo3"]):
+        for _l in _T[_k]["legs"]: _l["h"] = _l["h"] + " B" + str(_i + 2)
 _T["t2"] = [{"at": _T["g6"]["built"], "odds": 1.9, "p": 0.41, "legs": [dict(_cl(_g[0], "1X", "ÇŞ 1-X", 1.3, 0.7, 0), odd0=1.38, ty="D", mbs=1, t=(dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=70)).strftime("%Y-%m-%dT%H:%M:%S.000Z")), dict(_cl(_g[1], "KGV", "KG Var", 1.46, 0.6, 1), odd0=1.46, ty="S", mbs=1)]}]
 _T["deger"] = {"items": [dict(_cl(_g[2], "2", "MS 2", 3.6, 0.3, 2), pa=0.3, ev=0.08, src="Pinnacle")]}
 _D["sum"]["t2"] = {"n": 4, "won": 2, "exp": 1.7, "ret": 3.9}; _D["sum"]["deger"] = {"n": 10, "won": 3, "exp": 2.9, "ret": 10.4, "ev": 0.05}
@@ -47,9 +52,9 @@ try:
         pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Günün özeti" in oz and "Teyitli 2'li" in oz and "teyitli · oran sabit" in oz and "Değer radarı" in oz and "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_ozet_m.png")
-        sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Günlük banko kombinen')", timeout=15000)
+        sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Banko 2\\'li #1')", timeout=15000)
         txt = pg.inner_text("#main"); print(txt[:900])
-        assert "15 günlük deneme" in txt and "Dünün kombinesi" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt
+        assert "15 günlük deneme" in txt and "Dün · banko #1" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt and "Banko #2" in txt and "Banko #3" in txt and "farklı maçlardan" in txt
         pg.screenshot(path="/tmp/kombine_banko.png", full_page=True)
         sec("gol"); txt = pg.inner_text("#main"); assert pg.locator(".kcard.gol6").count() == 2 and "2 / 7 tuttu" in txt and "Neden 7 maçta" in txt and pg.locator("#k-sub button").count() == 7
         pg.click('#k-sub [data-sub="kk2"]'); pg.wait_for_timeout(150); assert pg.locator(".kcard.kk2").count() == 2
@@ -78,7 +83,7 @@ try:
         pg.screenshot(path="/tmp/kombine_deger.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_deger_m.png")
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
         assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt and "Robot konseyi" in txt and "iddaa karar verir" in txt and "Son dakika: oran hareketi" in txt
-        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
+        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "100'de 90 tutan oran var mı?" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt

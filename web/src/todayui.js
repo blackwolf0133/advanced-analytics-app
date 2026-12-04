@@ -137,7 +137,8 @@ function scoreLines(m, p) {
   if (m.sk) {   // tek ilk yari ve tek mac skoru (iddaa skor oranlari + gol beklentisi); yuzde gosterilmez
     const h1 = m.sk.ht[0][0], f1 = m.sk.ft[0][0], hit = (pred, real) => (real ? (pred === real ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
     const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
-    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${izLine(m)}${konLine(m)}`;
+    const alt = m.sk.ft.slice(1, 3).map((x) => x[0]).filter((x) => x !== f1), inAlt = fin && fr && alt.includes(fr);
+    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${alt.length ? `<div class="sline muted" style="font-size:12.5px"><span>Yakın ihtimaller${inAlt ? ' <b class="hit">✓</b>' : ''}</span><span>${alt.join(' · ')}</span></div>` : ''}${izLine(m)}${konLine(m)}`;
   }
   const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
   return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;
@@ -145,7 +146,7 @@ function scoreLines(m, p) {
 /** Skor karnesi (son 30 gun, veri hattindan). */
 function scoreKarne() {
   const S = read('fg_daily', null)?.skor; if (!S?.n) return '';
-  return `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Skor karnesi (son 30 gün, ${S.n} maç): maç skoru tahmini <b>${S.f1}</b> kez tuttu${S.nh ? `, ilk yarı skoru <b>${S.h1}</b>/${S.nh}` : ''}.</p>`;
+  return `<p class="muted" style="margin:8px 0 0;font-size:12.5px">Skor karnesi (son 30 gün, ${S.n} maç): maç skoru tahmini <b>${S.f1}</b> kez tuttu (%${Math.round((100 * S.f1) / S.n)})${S.nh ? `, ilk yarı skoru <b>${S.h1}</b>/${S.nh}` : ''}. Tam skor futbolun en zor tahminidir: en olası skorun bile ihtimali ortalama %12'dir, yani dünyadaki en iyi model de 100 maçta ~12–13 tam skor tutturur. Tahmin + iki yakın ihtimal birlikte ~%35 tutar.</p>`;
 }
 function list(data, ms) {
   if (!ms.length) return `<div class="card"><p class="muted">Seçili liglerde bu gün maç yok. “Ligler” kutusundan lig ekleyin ya da başka bir gün seçin.</p></div>`;

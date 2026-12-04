@@ -33,7 +33,7 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  */
 export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 3, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 4, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -174,6 +174,14 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
     const N = D.reduce((a, o) => a + o.n, 0), low = D[0].n + D[1].n;
     out.dilim = { n: N, satir: D.filter((o) => o.n).map((o) => ({ ad: o.ad, n: o.n, tutan: o.w, beklenen: r3(o.e) })) };
     if (N >= 100) say(`Doğruluk karnesi: ${N} seçimin %${Math.round((100 * low) / N)}'i motorun bile "%35'ten az" dediği sürpriz bahisler; bunların ${D[0].w + D[1].w}'i tuttu (beklenen ${(D[0].e + D[1].e).toFixed(0)}). %60 ve üstü seçimlerde ${D[4].w + D[5].w + D[6].w}/${D[4].n + D[5].n + D[6].n} tuttu (beklenen ${(D[4].e + D[5].e + D[6].e).toFixed(0)}). Kötü giden günler çoğunlukla sürpriz listelerden ve normal şans dalgalanmasından geliyor.`); }
+
+  // 14) YUKSEK ISABET ARASTIRMASI: "ayni oranla verilen 100 bahisten 90'i tutar mi?" Dusuk oranlari ince bantlara bolup tum pazar
+  // sonuclarinda gercek isabet ve 100 TL'nin ne dondugu olculur. %90 isabet ancak ~1,05 altinda gorulur; getiri yine 100'un altindadir.
+  { const FB = [[1.01, 1.06, '1,01–1,05'], [1.06, 1.11, '1,06–1,10'], [1.11, 1.16, '1,11–1,15'], [1.16, 1.21, '1,16–1,20'], [1.21, 1.31, '1,21–1,30']].map(([a, b, ad]) => ({ a, b, ad, n: 0, w: 0, ret: 0 }));
+    for (const x of rows) for (const l of legsOf(x)) { const o = FB.find((f) => l.odd >= f.a && l.odd < f.b); if (!o) continue; o.n++; o.w += l.y; o.ret += l.y * l.odd; }
+    out.yuksek = FB.filter((o) => o.n).map((o) => ({ ad: o.ad, n: o.n, isabet: r3(o.w / o.n), getiri: r3(o.ret / o.n) }));
+    const t = out.yuksek.find((o) => o.isabet >= 0.9 && o.n >= 50);
+    if (out.yuksek.length) say(`Yüksek isabet araştırması: ${out.yuksek.map((o) => `${o.ad} oranlarda ${o.n} bahsin %${Math.round(100 * o.isabet)}'i tuttu`).join(', ')}. ${t ? `100'de 90+ tutan tek aralık ${t.ad}; 100 TL ${Math.round(100 * t.getiri)} TL döndürdü.` : "Hiçbir oran aralığında 100'de 90 tutan bahis yok: iddaa çok düşük oranlarda da kâr payını yüksek tutuyor."} Banko kuponlar bu yüzden 2–3 seçimle ~1,35'e kurulur.`); }
 
   // 5) liste / kupon karnesi (secimler bazinda)
   const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }

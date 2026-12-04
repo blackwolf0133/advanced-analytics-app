@@ -6,7 +6,7 @@ import { esc } from './ui.js';
 import { loadDaily } from './gunlukui.js';
 import { footState } from './livekupon.js';
 
-const KEYS = ['combo', 'cmbA', 'cmbB', 'cmbC', 'h4orta', 'h4yuksek', 'h4kg', 'guclu'];
+const KEYS = ['combo', 'combo2', 'combo3', 'cmbA', 'cmbB', 'cmbC', 'h4orta', 'h4yuksek', 'h4kg', 'guclu'];
 const st = { sent: null, q: [], cur: null, timer: null, onOpen: null };
 export const goalOn = () => read('goal_on', true) !== false;
 export const hasNative = () => !!window.Native?.setGoalWatch;

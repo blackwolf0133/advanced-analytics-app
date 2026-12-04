@@ -165,7 +165,7 @@ export function dailyBadges() {
   const G = loadDaily(), Bk = loadDailyB(), { today, yest } = days(), out = {};
   const T = G?.days[today], Y = G?.days[yest];
   if (G) {
-    out.banko = T?.combo ? `bugün oran ${o2(T.combo.odds)}${T.combo.res === 'W' ? ' ✓' : T.combo.res === 'L' ? ' ✗' : ''}` : 'bugün hazırlanıyor';
+    { const B3 = [T?.combo, T?.combo2, T?.combo3].filter(Boolean); out.banko = B3.length ? `bugün ${B3.map((c) => `${o2(c.odds)}${c.res === 'W' ? ' ✓' : c.res === 'L' ? ' ✗' : ''}`).join(' · ')}` : 'bugün hazırlanıyor'; }
     for (const k of Object.keys(LISTS)) out[k] = Y?.[k] ? `dün ${Y[k].hits ?? 0}/7 tuttu` : T?.[k] ? 'bugün hazır' : 'hazırlanıyor';
     const nG = GOL.filter(([k]) => T?.[k]).length; out.gol = nG ? `bugün ${nG} liste hazır` : 'hazırlanıyor';
     out.msgol = T?.cmbA || T?.cmbB || T?.cmbC ? `bugün ${[T.cmbA, T.cmbB, T.cmbC].filter(Boolean).map((c) => o2(c.odds)).join(' · ')}` : Y?.cmbA ? `dün ${Y.cmbA.res === 'W' ? '✓' : Y.cmbA.res === 'L' ? '✗' : '…'}` : 'hazırlanıyor';
@@ -192,9 +192,12 @@ function listPart(G, k, today, yest) {
 function bankoPart(G, today, yest) {
   const T = G.days[today], Y = G.days[yest];
   return [`<h3 style="margin:4px 4px 8px">Günlük · ${dm(today)}</h3>`,
-    T?.combo ? comboCard(T.combo, 'Günlük banko kombinen') : `<div class="card"><h2>Günlük banko kombinen</h2><p class="muted">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`,
-    trial(G, today, '15 günlük deneme · futbol'),
-    Y?.combo ? comboCard(Y.combo, `Dünün kombinesi · ${dm(yest)}`) : '',
+    T?.combo ? comboCard(T.combo, 'Banko 2\'li #1') : `<div class="card"><h2>Günlük banko kuponları</h2><p class="muted">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`,
+    T?.combo2 ? comboCard(T.combo2, 'Banko #2') : '', T?.combo3 ? comboCard(T.combo3, 'Banko #3') : '',
+    T?.combo ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Üç banko kupon birbirinden farklı maçlardan kurulur; bir maç günün kuponlarından yalnızca birinde yer alır.</p>` : '',
+    trial(G, today, '15 günlük deneme · banko #1'),
+    G.sum?.combo2?.days ? `<div class="card"><h2>Banko #2 ve #3 karnesi</h2><div class="pa-k"><span>Banko #2</span><span><b>${G.sum.combo2.won}/${G.sum.combo2.days}</b> tuttu (beklenen ${num(G.sum.combo2.exp, 1)})</span></div>${G.sum.combo3?.days ? `<div class="pa-k"><span>Banko #3</span><span><b>${G.sum.combo3.won}/${G.sum.combo3.days}</b> tuttu (beklenen ${num(G.sum.combo3.exp, 1)})</span></div>` : ''}</div>` : '',
+    Y?.combo ? comboCard(Y.combo, `Dün · banko #1 · ${dm(yest)}`) : '', Y?.combo2 ? comboCard(Y.combo2, 'Dün · banko #2') : '', Y?.combo3 ? comboCard(Y.combo3, 'Dün · banko #3') : '',
     `<details class="card"><summary><b>Kombine nasıl kuruluyor?</b></summary><p class="muted" style="margin:8px 0 0">Kombine iddaa'nın gerçek oranlarıyla kurulur: her seçimin olasılığı oranlardan kâr payı temizlenerek bulunur, istatistik modeli açıkça karşı çıkıyorsa seçim alınmaz; toplam oranı 1,35–1,45 olan, MBS kuralına uyan ve tutma olasılığı en yüksek 2–3'lü seçilir. Sonuçlar biriktikçe oran olasılıkları gerçekleşen oranlara göre kendiliğinden düzeltilir. Son güncelleme ${hm(G.updated)}.</p></details>`].join('');
 }
 function karnePart(G, today) {
@@ -333,7 +336,7 @@ function teyitPart(G, today, yest) {
   const from = (c) => `<p class="muted" style="margin:-2px 0 8px;font-size:12.5px">Kaynak: ${c.legs.map((l) => `${esc(l.h)} → sabah ${o2(l.odd0)}, şimdi ${o2(l.odd)}${l.odd < l.odd0 - 0.005 ? ' <b class="hit">▼</b>' : ' (sabit)'}`).join(' · ')}</p>`;
   const card = (c, i, past) => comboCard({ ...c, built: c.at }, `${past ? 'Dün · ' : ''}${icon('check-circle')} Teyitli 2'li #${i + 1} <span class="muted" style="font-weight:400;font-size:13px">${hm(c.at)}</span>`, 'banko').replace('</h2>', `</h2>${past ? '' : from(c)}`);
   return `<h3 style="margin:4px 4px 8px">Teyitli 2'li · ${dm(today)}</h3>
-    <div class="card"><h2>Nasıl kurulur?</h2><p class="muted" style="margin:0">Sabah kurulan liste ve kuponlardaki seçimler maç saatine kadar izlenir. Kadro ve sakatlık haberleri çoğunlukla son 1–2 saatte oranlara yansır. Başlamasına <b>25–150 dakika</b> kalan, oranı sabahtan beri <b>yükselmemiş</b> (piyasa bizimle aynı yönde), güncel oranla tutma ihtimali %58+ olan seçimlerden en sağlam iki farklı maç seçilir (toplam oran 1,60–3,20, MBS ≤ 2). Günde en fazla 3 kupon; yenisi öncekinin maçları başlayınca kurulur.</p>
+    <div class="card"><h2>Nasıl kurulur?</h2><p class="muted" style="margin:0">Sabah kurulan liste ve kuponlardaki seçimler maç saatine kadar izlenir. Kadro ve sakatlık haberleri çoğunlukla son 1–2 saatte oranlara yansır. Başlamasına <b>25–150 dakika</b> kalan, oranı sabahtan beri <b>yükselmemiş</b> (piyasa bizimle aynı yönde), güncel oranla tutma ihtimali %58+ olan seçimlerden birbirinden farklı 6 maçla <b>3 ayrı 2'li</b> kurulur (her kupon toplam oran 1,60–3,20, MBS ≤ 2). Yeni üçlü, öncekilerin maçları başlayınca kurulur; günde en fazla 9 kupon.</p>
       <p class="muted" style="margin:6px 0 0">Dürüst not: düşmüş oranda oynamak ekstra kâr getirmez, çünkü haber fiyata yansımıştır. Amaç, günün en güncel bilgili ve en az maçlı kuponunu vermek: iddaa'nın kesintisi her ek maçta çarpıldığından 2'li, 4'lüye göre uzun vadede çok daha az kaybettirir.</p></div>
     ${T.length ? T.map((c, i) => card(c, i, false)).join('') : `<div class="card"><p class="muted" style="margin:0">Bugün henüz teyitli 2'li yok. İlk maçlara 2 saat kala, oranı sabit ya da düşen iki sağlam seçim bulununca burada belirir. ${stale(G)}</p></div>`}
     <div class="card"><h2>Karne</h2>${S?.n ? `<div class="pa-k"><span>Kupon</span><span><b>${S.won}/${S.n}</b> tuttu (beklenen ${num(S.exp, 1)})</span></div><div class="pa-k"><span>100 TL → </span><b class="${S.ret / S.n >= 1 ? 'hit' : 'miss'}">${Math.round((100 * S.ret) / S.n)} TL</b></div>` : '<p class="muted" style="margin:0">Sonuçlar birikiyor.</p>'}</div>
@@ -355,7 +358,7 @@ function degerPart(G, today, yest) {
 }
 
 /** Ogrenme motoru raporu (f/ogren.json): gecmis tahmin, secim ve sonuclardan ne ogrenildi, hangi ayarlar kullaniliyor. */
-const LNO = { combo: 'Günlük banko', guclu: 'Güçlü seçimler', cmbA: 'MS + Üst/Alt', cmbB: 'MS + KG', cmbC: 'Karışık', h4orta: "4'lü orta", h4yuksek: "4'lü yüksek", h4kg: "4'lü MS & KG", msu25: 'MS ve 2,5 Üst', msu35: 'MS ve 3,5 Üst', mskg: 'MS ve KG Var', ukg: '2,5 Üst ve KG Var', msa25: 'MS ve 2,5 Alt', msa35: 'MS ve 3,5 Alt', msx: 'MS 0 ve Alt', akg: '2,5 Alt ve KG Var', aky: '2,5 Alt ve KG Yok' };
+const LNO = { combo: 'Günlük banko', combo2: 'Banko #2', combo3: 'Banko #3', guclu: 'Güçlü seçimler', cmbA: 'MS + Üst/Alt', cmbB: 'MS + KG', cmbC: 'Karışık', h4orta: "4'lü orta", h4yuksek: "4'lü yüksek", h4kg: "4'lü MS & KG", msu25: 'MS ve 2,5 Üst', msu35: 'MS ve 3,5 Üst', mskg: 'MS ve KG Var', ukg: '2,5 Üst ve KG Var', msa25: 'MS ve 2,5 Alt', msa35: 'MS ve 3,5 Alt', msx: 'MS 0 ve Alt', akg: '2,5 Alt ve KG Var', aky: '2,5 Alt ve KG Yok' };
 function ogrenPart(O) {
   if (!O?.bulgular) return '';
   const pc = (x) => (x == null ? '–' : `%${(100 * x).toFixed(x < 0.1 ? 1 : 0)}`), tl = (x) => (x == null ? '–' : `${Math.round(100 * x)} TL`);
@@ -382,6 +385,9 @@ function ogrenPart(O) {
   ${O.dilim?.n ? `<div class="card"><h2>Doğruluk karnesi <span class="tag">${O.dilim.n} seçim</span></h2>
     <table class="ktab"><tr><th>Motorun verdiği ihtimal</th><th>Seçim</th><th>Tuttu</th><th>Beklenen</th></tr>${O.dilim.satir.map((r) => `<tr><td>${r.ad}</td><td>${r.n}</td><td><b>${r.tutan}</b></td><td>${num(r.beklenen, 0)}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Her satırda “tuttu” ile “beklenen” birbirine yakınsa motor doğru ölçüyor demektir. Seçimlerin büyük kısmı motorun bile düşük ihtimal verdiği sürpriz bahisler (İY/MS, 6+ gol, iki yarı KG, yüksek oranlı 4'lüler); bunlar çoğunlukla yatar. Kötü giden günlerin ana nedeni bu ve normal şans dalgalanması.</p></div>` : ''}
+  ${O.yuksek?.length ? `<div class="card"><h2>100'de 90 tutan oran var mı? <span class="tag">düşük oranlar</span></h2>
+    <table class="ktab"><tr><th>iddaa oranı</th><th>Bahis</th><th>Tuttu</th><th>100 TL →</th></tr>${O.yuksek.map((r) => `<tr><td>${r.ad}</td><td>${r.n}</td><td class="${r.isabet >= 0.9 ? 'hit' : ''}"><b>%${Math.round(100 * r.isabet)}</b></td><td>${Math.round(100 * r.getiri)} TL</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Bütün pazarlarda (MS, çifte şans, alt/üst, KG, İY) gerçekleşen sonuçlar. %90 isabet ancak 1,05 altındaki oranlarda görülür ve bunlar bile 100 TL'yi geri getirmez; iddaa düşük oranlarda da kâr payı alır. 56 bin maçlık arşivde de “%90 tutar” denilen favoriler gerçekten ~%91 kazandı, ama adil oranları zaten ~1,08'di. Bu yüzden banko kuponlar 2–3 güçlü seçimle ~1,35'e kurulur.</p></div>` : ''}
   ${O.hareket ? `<div class="card"><h2>Son dakika: oran hareketi <span class="tag">sabah → maç saati</span></h2>
     <table class="ktab"><tr><th>Seçimin oranı</th><th>Seçim</th><th>Tuttu</th><th>Sabah / kapanış beklentisi</th></tr>${O.hareket.bant.filter((b) => b.n).map((b) => `<tr><td>${b.ad}</td><td>${b.n}</td><td><b>${b.tutan}</b></td><td>${num(b.beklenen, 0)}${b.kapanis != null ? ` / ${num(b.kapanis, 0)}` : ''}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Kadro ve sakatlık haberleri maça doğru oranlara yansır. Oranı sonradan yükselen seçimler beklenenden az, düşenler fazla tutar. Son dakika robotu bu yüzden kupondaki yükselen seçim için yedek önerir.${O.hareket.guncel?.takas ? ` Şimdiye kadar ${O.hareket.guncel.takas} değişiklik: çıkarılanların ${O.hareket.guncel.eskiW}'i, yerine gelenlerin ${O.hareket.guncel.takasW}'i tuttu.` : ''}</p></div>` : ''}
@@ -408,7 +414,7 @@ function ogrenPart(O) {
 
 /** Tarih: gecmiste kurulan kuponlar, guclu secimler, basketbol kuponlari ve listeler; sonuclariyla. Son 45 gun gunluk veriden,
  * daha eskisi aylik arsivden gelir. Mevcut bolumlerin kart tasarimlari aynen kullanilir (gecmis gorunumu). */
-const FC = [['combo', 'Günlük banko', 'banko'], ['cmbA', 'MS + Üst kuponu', 'cmb'], ['cmbB', 'MS + KG / Üst + KG kuponu', 'cmb'], ['cmbC', 'Karışık kupon (Üst + Alt + KG)', 'cmb'], ['h4orta', "4'lü orta", 'h4'], ['h4yuksek', "4'lü yüksek", 'h4'], ['h4kg', "4'lü MS & KG", 'h4']];
+const FC = [['combo', 'Günlük banko', 'banko'], ['combo2', 'Banko #2', 'banko'], ['combo3', 'Banko #3', 'banko'], ['cmbA', 'MS + Üst kuponu', 'cmb'], ['cmbB', 'MS + KG / Üst + KG kuponu', 'cmb'], ['cmbC', 'Karışık kupon (Üst + Alt + KG)', 'cmb'], ['h4orta', "4'lü orta", 'h4'], ['h4yuksek', "4'lü yüksek", 'h4'], ['h4kg', "4'lü MS & KG", 'h4']];
 const BC = [['combo', 'Basketbol banko', 'bbanko'], ['orta', 'Basketbol orta', 'bbanko'], ['surpriz', 'Basketbol sürpriz', 'surpriz']];
 const LGR = [['Gol listeleri', GOL.map(([k]) => k)], ['MS + Gol listeleri', CMBL.map(([k]) => k)], ['İY / MS listeleri', HFORD.map((v) => 'hf' + v)]];
 function tarihPart(G, B) {

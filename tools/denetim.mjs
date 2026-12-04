@@ -9,7 +9,7 @@ const [, , fG, fM, dArg] = process.argv;
 const G = JSON.parse(fs.readFileSync(fG)), M = JSON.parse(fs.readFileSync(fM));
 const day = dArg || Object.keys(G.days).sort().pop(), T = G.days[day];
 const byId = new Map(M.matches.map((m) => [m.id, m]));
-const COUPONS = ['combo', 'cmbA', 'cmbB', 'cmbC', 'h4kg', 'h4yuksek', 'h4orta'];
+const COUPONS = ['combo', 'combo2', 'combo3', 'cmbA', 'cmbB', 'cmbC', 'h4kg', 'h4yuksek', 'h4orta'];
 
 // skor uzayi: mac sonu 0-8, ilk yari mac sonunu asamaz
 const S = []; for (let h = 0; h <= 8; h++) for (let a = 0; a <= 8; a++) for (let h1 = 0; h1 <= h; h1++) for (let a1 = 0; a1 <= a; a1++) S.push([h, a, h1, a1]);
