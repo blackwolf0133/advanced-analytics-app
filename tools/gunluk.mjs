@@ -432,7 +432,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // Gunde en fazla 3 kupon; yenisi ancak oncekinin iki maci da basladiktan sonra kurulur. Ayri karnesi tutulur.
   // Not: dusen oranda oynamak ek kar getirmez (bilgi fiyata yansimistir); amac gunun en saglam, guncel bilgili iki secimi.
   const curP = (m, mk) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[mk] == null) return null; const fam = /^C/.test(mk) || SPECIAL[mk] ? mk : marketLegs(m.od).find((x) => x.mk === mk)?.fam; return fam ? P(fam, pr[mk]) : pr[mk]; };
-  const mbsOf = (m, mk) => { const io = iddaa.find((e) => e.io === m.io); if (!io) return 3; const k = /^C/.test(mk) ? cmbMbKey(mk) : SPECIAL[mk] ? SPECIAL[mk].mb : marketLegs(m.od).find((x) => x.mk === mk)?.mbKey; return (k && io.mb?.[k]) ?? m.mbs ?? 3; };
+  const mbsOf = (m, mk) => { const io = iddaa.find((e) => e.io === m.io); if (!io) return 3; const k = /^C/.test(mk) ? cmbMbKey(mk) : SPECIAL[mk] ? SPECIAL[mk].mb : marketLegs(m.od).find((x) => x.mk === mk)?.mbKey; return (k && io.mb?.[k]) || io.mbs || hist.ev[m.id]?.mbs || 3; };   // pazar MBS'si yoksa macin MBS'si
   if (!early) {
     const T2 = (day.t2 ||= []), last = T2[T2.length - 1];
     if (T2.length < 3 && !(last && last.legs.some((l) => Date.parse(l.t) > now))) {
