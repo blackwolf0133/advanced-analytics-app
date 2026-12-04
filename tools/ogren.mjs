@@ -20,6 +20,11 @@ export const BANDS = [[1.01, 1.25], [1.25, 1.5], [1.5, 1.8], [1.8, 2.2], [2.2, 3
 export const bandOf = (o) => BANDS.findIndex(([a, b]) => o >= a && o < b);
 const bandName = (i) => (i < 0 ? '?' : BANDS[i][1] >= 1000 ? `${BANDS[i][0].toFixed(2)}+` : `${BANDS[i][0].toFixed(2)}-${(BANDS[i][1] - 0.01).toFixed(2)}`);
 const DEF_SCORE = { net: 0.58, netHt: 0.58, win: 0.5, draw: 1 };
+/** Secim anahtarindan pazar ailesi (kapanis orani karnesi ve kacinma icin). */
+export const famOf = (mk) => (/^C/.test(mk) ? 'Birleşik (MS & gol)' : /^HF/.test(mk) ? 'İY/MS' : /^[12X]$/.test(mk) ? 'Maç sonucu' : /^(1X|12|X2)$/.test(mk) ? 'Çifte şans'
+  : /^IYKG$/.test(mk) ? 'İY KG' : /^KG/.test(mk) ? 'KG' : /^I[AU]/.test(mk) ? 'İY alt/üst' : /^[AU]\d/.test(mk) ? 'Alt/üst' : mk === 'G6' ? '6+ gol' : mk === 'KK2' ? 'İki yarıda KG' : mk);
+const tStat = (A) => { const n = A.length; if (n < 2) return 0; const m = A.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(A.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)); return sd ? m / (sd / Math.sqrt(n)) : 0; };
+const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === 'L');
 
 /**
  * rows: sonucu belli, mac oncesi orani saklanan maclar [{ id, t, lg, f, od, sc: [h, a, h1, a1] }]
@@ -122,6 +127,44 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
     if (g?.swaps) for (const sw of g.swaps) { const a = v.legs.find((l) => l.id === sw.out), b = g.legs.find((l) => l.id === sw.in); if (a?.res && b?.res && a.res !== 'V' && b.res !== 'V') { gun.takas++; if (a.res === 'W') gun.eskiW++; if (b.res === 'W') gun.takasW++; } } }
   out.hareket = { bant: DB.map(([k]) => ({ k, ad: H[k].ad, n: H[k].n, tutan: H[k].w, beklenen: r3(H[k].e) })), guncel: gun };
   { const u = H.yukari8, d = H.dusuk8; if (u.n >= 20) say(`Son dakika: sabahtan sonra oranı %8+ yükselen ${u.n} seçimin ${u.w}'i tuttu (sabah beklentisi ${u.e.toFixed(0)}); %8+ düşen ${d.n} seçimin ${d.w}'i tuttu (beklenti ${d.e.toFixed(0)}). Oranı yükselen seçimler kuponlarda son dakika robotuyla değiştirilmesi önerilir.${gun.takas ? ` Şimdiye kadar ${gun.takas} değişiklikte çıkarılan seçimlerin ${gun.eskiW}'i, yerine gelenlerin ${gun.takasW}'i tuttu.` : ''}`); }
+
+  // 9) KAPANIS ORANI (CLV) karnesi: secimi aldigimiz oran / mac baslamadan onceki son oran - 1. Pozitif = piyasa sonradan bize
+  // katildi (oran dustu). Profesyonellerin olcutu: tutan sayisindan cok daha az orneklemle avantaj olup olmadigini gosterir.
+  // Ogrenme: bir pazar ailesinde kapanis surekli aleyhimize ise (eski %60'ta ort. <= -%2 ve t <= -2, yeni %40'ta da negatif)
+  // o aile kuponlardan cikarilir (kacin). Her gun yeniden sinanir; duzelirse geri gelir.
+  { const R = [];
+    for (const [d, T] of Object.entries(days)) for (const [k, v] of Object.entries(T)) { const legs = v?.legs || (Array.isArray(v) ? v.flatMap((c) => c.legs || []) : []);
+      for (const l of legs) if (l.close > 1 && l.odd > 1 && (l.res === 'W' || l.res === 'L')) R.push({ d, k, fam: famOf(l.mk || ''), c: l.odd / l.close - 1, w: l.res === 'W' ? 1 : 0, p: l.p ?? null, pk: l.p != null ? Math.min(0.99, l.p * l.odd / l.close) : null }); }
+    R.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    const agg = (A) => ({ n: A.length, ort: r3(A.reduce((a, r) => a + r.c, 0) / Math.max(1, A.length)), poz: r3(A.filter((r) => r.c > 0.005).length / Math.max(1, A.length)), neg: r3(A.filter((r) => r.c < -0.005).length / Math.max(1, A.length)),
+      tutan: A.reduce((a, r) => a + r.w, 0), sabah: r3(A.reduce((a, r) => a + (r.p ?? 0), 0)), kapanis: r3(A.reduce((a, r) => a + (r.pk ?? 0), 0)), t: r3(tStat(A.map((r) => r.c))) });
+    const by = (key) => Object.entries(R.reduce((o, r) => ((o[r[key]] ||= []).push(r), o), {})).map(([x, A]) => ({ k: x, ...agg(A) })).sort((a, b) => b.n - a.n);
+    const cutD = R.length ? R[Math.floor(R.length * 0.6)].d : '', aile = by('fam').map((o) => { const tr = R.filter((r) => r.fam === o.k && r.d < cutD), te = R.filter((r) => r.fam === o.k && r.d >= cutD);
+      const a = agg(tr), b = agg(te), kabul = a.n >= 40 && te.length >= 20 && a.ort <= -0.02 && a.t <= -2 && b.ort < 0; return { ...o, egitim: { n: a.n, ort: a.ort, t: a.t }, sinav: { n: b.n, ort: b.ort }, kacin: kabul }; });
+    out.clv = { ...agg(R), liste: by('k'), aile, kacin: aile.filter((o) => o.kacin).map((o) => o.k) };
+    if (R.length >= 30) { const g = out.clv;
+      say(`Kapanış oranı (CLV): ${g.n} seçimde aldığımız oran maç saatindeki son orana göre ortalama ${g.ort >= 0 ? '+' : ''}%${(100 * g.ort).toFixed(1)} (seçimlerin %${Math.round(100 * g.poz)}'inde oran sonradan düştü, %${Math.round(100 * g.neg)}'inde yükseldi; t=${g.t}). ${g.t >= 2 ? 'Piyasa sonradan bize katılıyor: gerçek avantaj işareti.' : g.t <= -2 ? `Piyasa sonradan ${g.ort > -0.01 ? 'hafifçe ' : ''}aleyhimize dönüyor (küçük ama tesadüf değil): sabah seçimlerinde avantaj yok, maça yakın teyit bu yüzden önemli.` : 'Anlamlı bir sapma yok: seçimlerimiz piyasa ile aynı çizgide.'}${g.kacin.length ? ` Kapanışı sürekli aleyhimize giden aileler kuponlardan çıkarıldı: ${g.kacin.join(', ')}.` : ''}`); } }
+
+  // 10) AYRISMA: iddaa ile dunya piyasasi (Pinnacle/ortalama) ayni macta 8+ puan farkli fiyat verdiginde hangisi hakli cikti?
+  { const A = []; for (const x of rows) { const c = x.pc?.p; if (!c || c['1'] == null) continue; const P0 = marketProbs(x.od, x.f); if (P0['1'] == null || P0['2'] == null) continue;
+      const a = [P0['1'], Math.max(0.01, 1 - P0['1'] - P0['2']), P0['2']], b = [c['1'], c.X, c['2']], dmax = Math.max(...a.map((v, i) => Math.abs(v - b[i]))), y = outc(x.sc[0], x.sc[1]);
+      A.push({ d: dmax, la: -Math.log(Math.max(0.01, a[y])), lb: -Math.log(Math.max(0.01, b[y])) }); }
+    const big = A.filter((r) => r.d >= 0.08), mean = (B, k) => B.reduce((s, r) => s + r[k], 0) / Math.max(1, B.length);
+    out.ayrisma = { n: A.length, buyuk: big.length, iddaa: r3(mean(big, 'la')), dunya: r3(mean(big, 'lb')), t: r3(tStat(big.map((r) => r.la - r.lb))), tum: { iddaa: r3(mean(A, 'la')), dunya: r3(mean(A, 'lb')) } };
+    if (big.length >= 15) { const o = out.ayrisma; say(`Piyasa ayrışması: iddaa ile dünya piyasası ${o.buyuk} maçta 8+ puan farklı fiyat verdi. Bu maçlarda ${o.t >= 2 ? '<b>dünya piyasası anlamlı şekilde daha isabetli</b>' : o.t <= -2 ? 'iddaa anlamlı şekilde daha isabetli' : 'ikisi arasında anlamlı fark yok'} (log-kayıp iddaa ${o.iddaa}, dünya ${o.dunya}; t=${o.t}).`.replace(/<\/?b>/g, '')); } }
+
+  // 11) KUPON MATEMATIGI: maç sayisina gore gercek geri donus (100 TL basina) ve iddaa'nin genel geri odemesine gore beklenen.
+  { const odeme = all.n ? all.ret / all.n : 0.8, G = {};
+    for (const T of Object.values(days)) for (const v of Object.values(T)) for (const c of Array.isArray(v) ? v : [v]) { if (!coupon(c)) continue; const n = c.legs.length, o = (G[n] ||= { n: 0, w: 0, ret: 0 }); o.n++; if (c.res === 'W') { o.w++; o.ret += c.odds; } }
+    out.kuponMat = { odeme: r3(odeme), satir: Object.entries(G).map(([k, o]) => ({ bacak: Number(k), n: o.n, kazanan: o.w, getiri: r3(o.ret / o.n), teorik: r3(odeme ** Number(k)) })).sort((a, b) => a.bacak - b.bacak) };
+    say(`Kupon matematiği: iddaa tekli bahiste 100 TL'nin ~${Math.round(100 * odeme)} TL'sini geri ödüyor; bu kesinti her maçta çarpılır: 2'li ~${Math.round(100 * odeme ** 2)}, 3'lü ~${Math.round(100 * odeme ** 3)}, 4'lü ~${Math.round(100 * odeme ** 4)} TL. Az maçlı kupon uzun vadede daha az kaybettirir.`); }
+
+  // 12) TEYIT: maca 90 dk kala oran durumu (D dustu / S sabit / Z biraz yukseldi / Y yukseldi) ve sonuc; teyitli 2'li karnesi
+  { const TY = { D: 'oran düştü', S: 'sabit', Z: 'biraz yükseldi', Y: 'yükseldi (%5+)' }, H = Object.fromEntries(Object.keys(TY).map((k) => [k, { n: 0, w: 0, e: 0, ek: 0 }])), t2 = { n: 0, w: 0, e: 0, ret: 0 };
+    for (const T of Object.values(days)) { for (const [k, v] of Object.entries(T)) { if (!v?.legs || k === 'deger') continue; for (const l of v.legs) { if (!l.ty || !H[l.ty] || (l.res !== 'W' && l.res !== 'L') || l.p == null) continue; const o = H[l.ty]; o.n++; o.w += l.res === 'W' ? 1 : 0; o.e += l.p; o.ek += l.close > 1 ? Math.min(0.99, l.p * l.odd / l.close) : l.p; } }
+      for (const c of T.t2 || []) if (coupon(c)) { t2.n++; t2.w += c.res === 'W' ? 1 : 0; t2.e += c.p; t2.ret += c.res === 'W' ? c.odds : 0; } }
+    out.teyit = { durum: Object.entries(H).map(([k, o]) => ({ k, ad: TY[k], n: o.n, tutan: o.w, sabah: r3(o.e), kapanis: r3(o.ek) })), t2: { n: t2.n, tutan: t2.w, beklenen: r3(t2.e), getiri: t2.n ? r3(t2.ret / t2.n) : null } };
+    const T = H.S.n + H.D.n, Y = H.Y.n + H.Z.n; if (T + Y >= 20) say(`Teyit robotu: maça 90 dk kala oranı sabit/düşen ${T} seçimin ${H.S.w + H.D.w}'i tuttu (sabah beklentisi ${(H.S.e + H.D.e).toFixed(0)}); yükselen ${Y} seçimin ${H.Y.w + H.Z.w}'i (beklenti ${(H.Y.e + H.Z.e).toFixed(0)}).${t2.n ? ` Teyitli 2'li: ${t2.n} kuponun ${t2.w}'i tuttu (beklenen ${t2.e.toFixed(1)}), 100 TL → ${Math.round(100 * t2.ret / t2.n)} TL.` : ''}`); }
 
   // 5) liste / kupon karnesi (secimler bazinda)
   const L = {}; for (const l of picks) { const o = (L[l.key] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += l.w; o.e += l.p; }

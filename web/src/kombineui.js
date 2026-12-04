@@ -71,9 +71,9 @@ function couponCard(c, mode, ctx) {
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
 const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['gol', 'football', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['gol', 'football', 'Gol listeleri', '6+ · 3,5Ü · KG · İY'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
   ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
-const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'iyms', 'karne', 'ogren', 'tarih']);
+const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'teyit', 'deger', 'iyms', 'karne', 'ogren', 'tarih']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
   b.defter = defterBadge();

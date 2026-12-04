@@ -25,6 +25,10 @@ _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g
 _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
 _T["h4orta"]["legs"][1]["close"] = 1.95; _T["h4orta"]["guncel"] = {"at": _T["g6"]["built"], "legs": [_T["h4orta"]["legs"][0], dict(_T["h4orta"]["legs"][2], label="KG Var", mk="KGV"), _T["h4orta"]["legs"][2], _T["h4orta"]["legs"][3]], "swaps": [{"out": _T["h4orta"]["legs"][1]["id"], "in": _T["h4orta"]["legs"][2]["id"], "oh": _T["h4orta"]["legs"][1]["h"], "oa": "X", "olabel": "ÇŞ 1-X", "odd": 1.8, "now": 1.95, "dr": 0.083}], "odds": 12.1, "p": 0.2}
 _T["h4kg"] = {"built": _T["g6"]["built"], "odds": 302.5, "p": 0.0028, "pool": 30, "legs": [_cl(_g[i], k, lab, o, p, i) for i, (k, lab, o, p) in enumerate((("C2KY", "MS 2 ve KG Yok", 3.9, 0.24), ("C0KG", "MS X ve KG Var", 4.2, 0.22), ("C1KY", "MS 1 ve KG Yok", 3.5, 0.27), ("C0KY", "MS X ve KG Yok", 5.3, 0.19)))]}
+for _l in _T["guclu"]["legs"][:2]: _l["ty"] = "S"
+_T["t2"] = [{"at": _T["g6"]["built"], "odds": 1.9, "p": 0.41, "legs": [dict(_cl(_g[0], "1X", "ÇŞ 1-X", 1.3, 0.7, 0), odd0=1.38, ty="D", mbs=1, t=(dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=70)).strftime("%Y-%m-%dT%H:%M:%S.000Z")), dict(_cl(_g[1], "KGV", "KG Var", 1.46, 0.6, 1), odd0=1.46, ty="S", mbs=1)]}]
+_T["deger"] = {"items": [dict(_cl(_g[2], "2", "MS 2", 3.6, 0.3, 2), pa=0.3, ev=0.08, src="Pinnacle")]}
+_D["sum"]["t2"] = {"n": 4, "won": 2, "exp": 1.7, "ret": 3.9}; _D["sum"]["deger"] = {"n": 10, "won": 3, "exp": 2.9, "ret": 10.4, "ev": 0.05}
 D = json.dumps(_D)
 _leg = lambda h, a, lab, o, p: {"id": h, "lg": "nba", "ln": "NBA", "t": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:00.000Z"), "h": h, "a": a, "mk": "1", "label": lab, "odd": o, "mbs": 1, "p": p, "pm": p, "q": p, "res": None}
 _t = _ist.strftime("%Y-%m-%d")
@@ -35,14 +39,14 @@ MOCK = "window.__b = %s; window.__g = %s; window.__d = %s; window.Native = { htt
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8820", "--bind", "127.0.0.1"], cwd=WWW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); errs = []
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); ctx = b.new_context(viewport={"width": 390, "height": 860}, device_scale_factor=2)
+        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); ctx = b.new_context(viewport={"width": 390, "height": int(__import__("os").environ.get("AAD_H", "860"))}, device_scale_factor=2)
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8820/index.html")
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
-        assert pg.locator("#ksec button").count() == 14
+        assert pg.locator("#ksec button").count() == 16
         pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
-        oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
-        pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True)
+        oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Günün özeti" in oz and "Teyitli 2'li" in oz and "teyitli · oran sabit" in oz and "Değer radarı" in oz and "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
+        pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_ozet_m.png")
         sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Günlük banko kombinen')", timeout=15000)
         txt = pg.inner_text("#main"); print(txt[:900])
         assert "15 günlük deneme" in txt and "Dünün kombinesi" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt
@@ -65,8 +69,16 @@ try:
         assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
         assert "Son dakika robotu" in txt and "%8 yükseldi" in txt and "Güncel kupon: oran" in txt and "Oran sabahtan beri %8 yükseldi" in txt, txt[:1500]
         assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
+        sec("teyit"); txt = pg.inner_text("#main"); print("TEYIT:", txt[:600])
+        assert "Teyitli 2'li #1" in txt and "teyitli · oran düştü" in txt and "sabah 1,38, şimdi 1,30" in txt and "2/4" in txt and "98 TL" in txt and "MBS 1" in txt, txt[:1500]
+        pg.screenshot(path="/tmp/kombine_teyit.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_teyit_m.png")
+        sec("deger"); txt = pg.inner_text("#main"); print("DEGER:", txt[:600])
+        assert "Değer radarı" in txt and "Şimdi oynanabilir" in txt and "+%8 değer" in txt and "adil 3,33" in txt and "3/10" in txt and "104 TL" in txt, txt[:1500]
+        assert "1 değerli oran" in pg.inner_text('#ksec [data-sec="deger"]') and "1 kupon" in pg.inner_text('#ksec [data-sec="teyit"]')
+        pg.screenshot(path="/tmp/kombine_deger.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_deger_m.png")
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
         assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt and "Robot konseyi" in txt and "iddaa karar verir" in txt and "Son dakika: oran hareketi" in txt
+        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt, txt[:3000]
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt
@@ -89,6 +101,10 @@ try:
         dt_ = pg.inner_text("#main"); print("DEFTER:", dt_[:600]); assert "limit doldu" in dt_ and "+120 TL" in dt_
         pg.screenshot(path="/tmp/kombine_defter.png", full_page=True)
         assert "bu hafta net" in pg.inner_text('#ksec [data-sec="defter"]')
+        pg.fill("#d-kasa", "1000"); pg.fill("#d-dlim", "5000"); pg.click("#d-lims"); pg.wait_for_timeout(150); assert "Kasana göre önerilen tutar" in pg.inner_text("#main") and "20 TL" in pg.inner_text("#main")
+        pg.click("#dq-t"); pg.wait_for_timeout(100); assert pg.input_value("#d-odds") == "1,90" and pg.input_value("#d-stake") == "20"
+        pg.fill("#d-stake", "500"); pg.click("#d-add"); pg.wait_for_timeout(150); assert "kasana göre yüksek" in pg.inner_text("#main")
+        pg.screenshot(path="/tmp/kombine_kasa.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_kasa_m.png")
         sec("karne"); txt = pg.inner_text("#main"); assert "Son günler" in txt or "Sanal kasa" in txt, txt
         sec("basket"); txt = pg.inner_text("#main")
         assert "Basketbol banko" in txt and "Basketbol orta" in txt and "Basketbol sürpriz" in txt and "İY 112,5 Üst" in txt, txt
