@@ -33,7 +33,7 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  */
 export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 5, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 6, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -185,6 +185,25 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
       const f = FV[d]; return n ? { d, n, tutan: w, beklenen: r3(e), z: r3((w - e) / Math.sqrt(v || 1)), fav: f ? { n: f.n, w: f.w, e: r3(f.e) } : null } : null; }).filter(Boolean);
     out.gunler = G; const kotu = G.filter((g) => g.z <= -1.5), ortak = kotu.filter((g) => g.fav && g.fav.w < g.fav.e - 1);
     if (G.length >= 5) say(`Gün gün: son ${G.length} günden ${kotu.length} gün beklentinin belirgin altında kaldı${kotu.length ? ` (${kotu.map((g) => g.d.slice(5)).join(', ')})` : ''}.${ortak.length ? ` Bunlardan ${ortak.length} günde favoriler bütün maçlarda da beklenenden az kazandı: sürpriz günü, motorun değil futbolun dalgalanması.` : ''} Toplamda ${G.reduce((a, g) => a + g.tutan, 0)} tuttu, beklenen ${G.reduce((a, g) => a + g.beklenen, 0).toFixed(0)}.`); }
+
+  // 16) HAREKET ROBOTU: acilis oranindan su anki orana hareket, iddaa'nin (marji temizlenmis) ihtimalinin otesinde bir sey
+  // soyluyor mu? Kalan hata (tuttu - ihtimal) hareketle regresyona sokulur; eski %60'ta t >= 2 ve yeni %40'ta ayni yonde ise kabul.
+  // Kabul edilirse teyitli 2'li secerken ihtimal hareketle duzeltilir. Simdiye kadar: kapanis orani hareketi zaten icinde tasiyor.
+  { const R = [];
+    for (const x of rows) { if (!x.od0?.ms) continue; const L0 = new Map(legsOf({ ...x, od: x.od0 }).map((l) => [l.mk, l.odd]));
+      for (const l of legsOf(x)) { const o0 = L0.get(l.mk); if (!(o0 > 1) || !(l.odd > 1) || l.p == null) continue; R.push({ t: x.t, mv: Math.log(l.odd / o0), r: l.y - l.p }); } }
+    R.sort((a, b) => (a.t < b.t ? -1 : 1)); const cut = R.length ? R[Math.floor(R.length * 0.6)].t : '';
+    const reg = (A) => { const sxx = A.reduce((a, z) => a + z.mv * z.mv, 0), b = sxx ? A.reduce((a, z) => a + z.mv * z.r, 0) / sxx : 0, rss = A.reduce((a, z) => a + (z.r - b * z.mv) ** 2, 0), se = sxx && A.length > 2 ? Math.sqrt(rss / (A.length - 1) / sxx) : 1; return { n: A.length, b: r3(b), t: r3(b / se) }; };
+    const tr = reg(R.filter((z) => z.t < cut)), te = reg(R.filter((z) => z.t >= cut)), all = reg(R), kabul = Math.abs(tr.t) >= 2 && Math.sign(te.b) === Math.sign(tr.b) && Math.abs(te.t) >= 1;
+    out.hareketRobotu = { ...all, egitim: tr, sinav: te, kabul };
+    if (R.length >= 500) say(`Hareket robotu: ${R.length} pazar sonucunda açılıştan kapanışa oran hareketi, iddaa'nın son oranının söylediğinin ötesinde ${kabul ? `<b>anlamlı bir bilgi taşıyor</b> (eğim ${all.b}, t=${all.t}); teyitli 2'li bu robotu kullanıyor` : `ek bilgi taşımıyor (t=${all.t}): son oran hareketin bütün bilgisini zaten içeriyor`}.`.replace(/<\/?b>/g, '')); }
+
+  // 17) MODEL MI IDDAA MI: istatistik modeli ile iddaa farkli mac sonucu dediginde hangisi hakli cikti?
+  { let n = 0, dis = 0, mH = 0, iH = 0; const am = (A) => A.indexOf(Math.max(...A));
+    for (const x of rows) { const q = x.q; if (!q || q['1'] == null || q.X == null || q['2'] == null) continue; const [o1, ox, o2] = x.od.ms || []; if (!(o1 > 1 && ox > 1 && o2 > 1)) continue;
+      const P = [1 / o1, 1 / ox, 1 / o2], Q = [q['1'], q.X, q['2']], y = outc(x.sc[0], x.sc[1]); n++; if (am(Q) !== am(P)) { dis++; mH += am(Q) === y ? 1 : 0; iH += am(P) === y ? 1 : 0; } }
+    out.modelIddaa = { n, ayrisan: dis, model: mH, iddaa: iH };
+    if (dis >= 30) say(`Model mi iddaa mı: ${n} maçın ${dis}'ünde istatistik modeli iddaa'dan farklı sonuç dedi; model ${mH}, iddaa ${iH} kez haklı çıktı. ${iH > mH ? 'Bu yüzden kuponlarda ve Futbol ekranındaki ana tahminde iddaa ağırlıklı konsey kararı kullanılıyor; model yalnızca ikinci görüş.' : 'Model bu dönemde iddaa kadar iyi.'}`); }
 
   // 14) YUKSEK ISABET ARASTIRMASI: "ayni oranla verilen 100 bahisten 90'i tutar mi?" Dusuk oranlari ince bantlara bolup tum pazar
   // sonuclarinda gercek isabet ve 100 TL'nin ne dondugu olculur. %90 isabet ancak ~1,05 altinda gorulur; getiri yine 100'un altindadir.

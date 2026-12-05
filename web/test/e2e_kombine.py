@@ -83,7 +83,7 @@ try:
         pg.screenshot(path="/tmp/kombine_deger.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_deger_m.png")
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
         assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt and "Robot konseyi" in txt and "iddaa karar verir" in txt and "Son dakika: oran hareketi" in txt
-        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "Favoriler (tüm maçlar)" in txt and "48 / 54" in txt and "sürpriz günü" in txt and "100'de 90 tutan oran var mı?" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
+        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "Favoriler (tüm maçlar)" in txt and "Tartışmanın sonucu" in txt and "4. robot · Hareket" in txt and "48 / 54" in txt and "sürpriz günü" in txt and "100'de 90 tutan oran var mı?" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt
