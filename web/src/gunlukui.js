@@ -220,7 +220,7 @@ export function dailySection(key, busy) {
   const { today, yest } = days();
   if (key === 'basket') return basketPart(today, yest) || needDaily(busy);
   if (key === 'tarih') return tarihPart(loadDaily(), loadDailyB()) || needDaily(busy);
-  if (key === 'ogren') return ogrenPart(read('fg_ogren', null)) || `<div class="card"><h2>Öğrenme motoru</h2><p class="muted" style="margin:0">${busy ? 'Rapor iniyor…' : 'Motor raporu henüz inmedi. Aşağıdaki Yenile düğmesine bas; rapor her sabah 07:00 civarında güncellenir.'}</p></div>`;
+  if (key === 'ogren') return saglikCard(loadDaily()) + (ogrenPart(read('fg_ogren', null)) || `<div class="card"><h2>Öğrenme motoru</h2><p class="muted" style="margin:0">${busy ? 'Rapor iniyor…' : 'Motor raporu henüz inmedi. Aşağıdaki Yenile düğmesine bas; rapor her sabah 07:00 civarında güncellenir.'}</p></div>`);
   const G = loadDaily(); if (!G) return needDaily(busy);
   if (key === 'banko') return bankoPart(G, today, yest);
   if (key === 'karne') return karnePart(G, today);
@@ -284,6 +284,7 @@ function ozetPart(G, today, yest) {
   const sF = G.sum?.combo, sB = Bk?.sum?.combo;
   const SG = G.sum?.guclu;
   return `<h3 style="margin:4px 4px 8px">Bugün · ${dm(today)}</h3>
+    ${G.saglik && G.saglik.durum !== 'iyi' ? `<div class="card"><p style="margin:0"><b class="${G.saglik.durum === 'hata' ? 'miss' : ''}">Sistem: ${G.saglik.kontroller.filter((k) => k.durum !== 'iyi').map((k) => `${esc(k.ad)} (${esc(k.deger)})`).join(' · ')}</b> <span class="muted">· ayrıntı Öğrenme motoru bölümünde</span></p></div>` : ''}
     ${gunOzet(T)}
     ${gucluCard(T.guclu, `${icon('zap')} Günün güçlü seçimleri`, false)}${SG?.n ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Güçlü seçim karnesi: ${SG.hits}/${SG.n} tuttu (%${Math.round((SG.hits / SG.n) * 100)}), beklenen ${num(SG.exp, 0)}.</p>` : ''}
     <div class="card">${box(T.combo, `${icon('star')} Futbol banko`)}${box(BT.combo, `${icon('basketball')} Basketbol banko`)}${BT.orta ? box(BT.orta, `${icon('basketball')} Basketbol orta`) : ''}${T.cmbA ? box(T.cmbA, `${icon('target')} MS + Üst`) : ''}${T.cmbB ? box(T.cmbB, `${icon('target')} MS + KG`) : ''}${T.cmbC ? box(T.cmbC, `${icon('target')} Karışık`) : ''}</div>
@@ -330,6 +331,14 @@ function h4Part(G, today, yest) {
     ${TIERS.map(([k, t]) => (Y[k] ? card(Y[k], `Dün · ${t}`, '', true) : '')).join('')}`;
 }
 
+/** Sistem sagligi: denetci robotun her turdaki kontrolleri (gunluk.json -> saglik). */
+const SD = { iyi: ['hit', 'İyi'], uyari: ['', 'Uyarı'], hata: ['miss', 'Hata'] };
+export function saglikCard(G) {
+  const S = G?.saglik; if (!S?.kontroller) return '';
+  return `<div class="card"><h2>Sistem sağlığı <span class="tag ${SD[S.durum][0]}">${SD[S.durum][1]}</span></h2>
+    <p class="muted" style="margin:0 0 8px">Denetçi robot her veri turunda kurulan her şeyi bağımsız kurallarla kontrol eder (son kontrol ${hm(S.at)}).</p>
+    ${S.kontroller.map((k) => `<div class="pa-k"><span>${k.durum === 'iyi' ? '✓' : k.durum === 'hata' ? '✗' : '!'} ${esc(k.ad)}</span><span class="${SD[k.durum][0]}" style="text-align:right">${esc(k.deger)}${k.not && k.durum !== 'iyi' ? `<br><span class="muted" style="font-size:12px">${esc(k.not)}</span>` : ''}</span></div>`).join('')}</div>`;
+}
 /** Teyitli 2'li: maca 2 saat kala, orani sabahtan beri yukselmemis secimlerden kurulan iki macli kuponlar. */
 function teyitPart(G, today, yest) {
   const T = G.days[today]?.t2 || [], Y = G.days[yest]?.t2 || [], S = G.sum?.t2;
@@ -366,6 +375,9 @@ function ogrenPart(O) {
   const name = (k) => LISTS[k]?.[0] || LNO[k] || (k.startsWith('hf') ? `İY/MS ${k[2]}/${k[3]}` : k);
   const lig = [...(O.lig || [])].filter((o) => o.n >= 15), worst = lig.slice(0, 5), bestL = lig.slice(-3).reverse();
   return `<h3 style="margin:4px 4px 8px">Öğrenme motoru</h3>
+  ${O.defter?.length ? `<div class="card"><h2>Karar defteri <span class="tag">${O.defter.at(-1).ayni ? 'dünle aynı' : 'değişti'}</span></h2>
+    <p class="muted" style="margin:0 0 8px">Motorun her günkü kararları (hangi lig ve oran bandından kaçınılacağı, hangi robotun söz hakkı olduğu) deftere yazılır. Bir karar ancak <b>iki gün üst üste</b> aynı çıkarsa uygulanır; tek günlük dalgalanma kuponları sağa sola savurmaz.</p>
+    ${O.defter.slice().reverse().map((e) => `<div class="pa-k"><span>${dm(e.d)}</span><span style="text-align:right">${e.degisim.length ? esc(e.degisim.map((x) => x.replace('kacinLig:', 'lig ').replace('kacinBant:', 'oran bandı ').replace('clvKacin:', 'pazar ').replace('konsey:', 'konsey ').replace('hareket:hareket', 'hareket robotu')).join(' · ')) : '<span class="muted">değişiklik yok</span>'}</span></div>`).join('')}</div>` : ''}
   <div class="card"><h2>Ne yapıyor? <span class="tag">${O.d ? dm(O.d) : ''}</span></h2><p class="muted" style="margin:0">Her sabah, sonucu belli <b>${O.n?.mac ?? 0}</b> maçı (iddaa oranlarıyla) ve uygulamanın yaptığı <b>${O.n?.secim ?? 0}</b> seçimi gelen sonuçlarla karşılaştırır. Bir ayarı ancak <b>görmediği maçlarda</b> da daha iyi sonuç veriyorsa benimser: eski ${O.n?.ogren ?? 0} maçla öğrenir, yeni ${O.n?.sinav ?? 0} maçla sınar. Bugünkü skor tahminleri, kuponlar ve listeler bu ayarlarla kuruldu.</p></div>
   <div class="card"><h2>Bugün öğrendikleri</h2>${O.bulgular.map((b) => `<p style="margin:0 0 8px;font-size:14px;line-height:1.5">${esc(b)}</p>`).join('')}</div>
   <div class="card"><h2>Skor modeli sınavı <span class="tag">${S.kabul ? 'yeni ayar kullanılıyor' : 'eski ayar korunuyor'}</span></h2>
