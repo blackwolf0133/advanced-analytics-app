@@ -192,7 +192,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   }
   // 3a) Ogrenme motoru (gunde bir kez): gecmis tahmin, secim ve sonuclardan ayar ogrenir (bkz. tools/ogren.mjs) -> f/ogren.json
   let OG = readJson('f/ogren.json', null); const izJ = readJson('f/iz.json', null), izI = izIndex(izJ);
-  if (!OG || OG.d !== today || OG.v !== 4 || (izI && OG.iz?.izv !== izJ.updated)) {   // v: motor surumu (yeni bolum eklenince ayni gun yeniden calisir)
+  if (!OG || OG.d !== today || OG.v !== 5 || (izI && OG.iz?.izv !== izJ.updated)) {   // v: motor surumu (yeni bolum eklenince ayni gun yeniden calisir)
     try {
       const rows = [], picks = [];
       for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (sc && h.od?.ms) rows.push({ id, t: h.t, lg: h.lg, f: leagues[h.lg]?.f ?? 0.443, od: h.od, od0: h.od0, q: h.q, pc: h.pc, sc }); }
@@ -451,7 +451,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   if (!early) {
     const T2 = (day.t2 ||= []);
     if (T2.length < 9 && !T2.some((c) => c.legs.some((l) => Date.parse(l.t) > now))) {   // bir seferde 3 kupon (6 farkli mac); yenileri oncekiler baslayinca
-      const used = new Set(T2.flatMap((c) => c.legs.map((l) => l.id))), byId = new Map(upcoming.map((m) => [m.id, m])), best = new Map();
+      // kupon maclari (banko, 3 oranli, 4'luler) ve onceki teyitli kuponlarin maclari kullanilmaz: ayni mac birden cok kuponu batirmasin
+      const used = new Set([...T2.flatMap((c) => c.legs.map((l) => l.id)), ...['combo', 'combo2', 'combo3', 'cmbA', 'cmbB', 'cmbC', 'h4orta', 'h4yuksek', 'h4kg'].flatMap((k) => (day[k]?.legs || []).map((l) => l.id))]), byId = new Map(upcoming.map((m) => [m.id, m])), best = new Map();
       const DBG = {}, dbg = (k) => { if (DBG) DBG[k] = (DBG[k] || 0) + 1; };
       for (const [key, v] of Object.entries(day)) if (v?.legs) for (const l of v.legs) {
         const m = byId.get(l.id), tt = Date.parse(l.t) - now; dbg('aday'); if (!m) { dbg('macYok'); continue; } if (tt < 25 * 6e4 || tt > 150 * 6e4) { dbg('zaman'); continue; } if (m.fdx || used.has(l.id) || tt < 25 * 6e4 || tt > 150 * 6e4 || !(l.odd > 1)) continue;

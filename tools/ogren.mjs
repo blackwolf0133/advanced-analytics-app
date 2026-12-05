@@ -33,7 +33,7 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  */
 export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 4, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 5, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -174,6 +174,17 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
     const N = D.reduce((a, o) => a + o.n, 0), low = D[0].n + D[1].n;
     out.dilim = { n: N, satir: D.filter((o) => o.n).map((o) => ({ ad: o.ad, n: o.n, tutan: o.w, beklenen: r3(o.e) })) };
     if (N >= 100) say(`Doğruluk karnesi: ${N} seçimin %${Math.round((100 * low) / N)}'i motorun bile "%35'ten az" dediği sürpriz bahisler; bunların ${D[0].w + D[1].w}'i tuttu (beklenen ${(D[0].e + D[1].e).toFixed(0)}). %60 ve üstü seçimlerde ${D[4].w + D[5].w + D[6].w}/${D[4].n + D[5].n + D[6].n} tuttu (beklenen ${(D[4].e + D[5].e + D[6].e).toFixed(0)}). Kötü giden günler çoğunlukla sürpriz listelerden ve normal şans dalgalanmasından geliyor.`); }
+
+  // 15) GUN GUN: bizim secimlerimiz (tutan/beklenen) ve ayni gun TUM maclarda favorilerin kazanma sayisi (piyasanin kendisi de
+  // yanildi mi?). Kotu gunlerin cogu, favorilerin topluca kaybettigi "surpriz gunleri"dir; bu motorun degil futbolun dalgalanmasidir.
+  { const ist = (t) => new Date(Date.parse(t) + 3 * 36e5).toISOString().slice(0, 10), FV = {};
+    for (const x of rows) { const [o1, ox, o2] = x.od.ms || []; if (!(o1 > 1 && ox > 1 && o2 > 1)) continue; const s = 1 / o1 + 1 / ox + 1 / o2, p1 = 1 / o1 / s, p2 = 1 / o2 / s, fi = p1 >= p2 ? 0 : 2, y = outc(x.sc[0], x.sc[1]);
+      const o = (FV[ist(x.t)] ||= { n: 0, w: 0, e: 0 }); o.n++; o.w += y === fi ? 1 : 0; o.e += fi === 0 ? p1 : p2; }
+    const G = Object.keys(days).sort().slice(-10).map((d) => { let n = 0, w = 0, e = 0, v = 0; for (const val of Object.values(days[d])) { const legs = val?.legs || (Array.isArray(val) ? val.flatMap((c) => c.legs || []) : []);
+      for (const l of legs) if ((l.res === 'W' || l.res === 'L') && l.p != null) { n++; w += l.res === 'W' ? 1 : 0; e += l.p; v += l.p * (1 - l.p); } }
+      const f = FV[d]; return n ? { d, n, tutan: w, beklenen: r3(e), z: r3((w - e) / Math.sqrt(v || 1)), fav: f ? { n: f.n, w: f.w, e: r3(f.e) } : null } : null; }).filter(Boolean);
+    out.gunler = G; const kotu = G.filter((g) => g.z <= -1.5), ortak = kotu.filter((g) => g.fav && g.fav.w < g.fav.e - 1);
+    if (G.length >= 5) say(`Gün gün: son ${G.length} günden ${kotu.length} gün beklentinin belirgin altında kaldı${kotu.length ? ` (${kotu.map((g) => g.d.slice(5)).join(', ')})` : ''}.${ortak.length ? ` Bunlardan ${ortak.length} günde favoriler bütün maçlarda da beklenenden az kazandı: sürpriz günü, motorun değil futbolun dalgalanması.` : ''} Toplamda ${G.reduce((a, g) => a + g.tutan, 0)} tuttu, beklenen ${G.reduce((a, g) => a + g.beklenen, 0).toFixed(0)}.`); }
 
   // 14) YUKSEK ISABET ARASTIRMASI: "ayni oranla verilen 100 bahisten 90'i tutar mi?" Dusuk oranlari ince bantlara bolup tum pazar
   // sonuclarinda gercek isabet ve 100 TL'nin ne dondugu olculur. %90 isabet ancak ~1,05 altinda gorulur; getiri yine 100'un altindadir.
