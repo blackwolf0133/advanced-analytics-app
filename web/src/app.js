@@ -12,7 +12,7 @@ import * as GOL from './goalui.js';
 import { loadDaily, downloadDaily } from './gunlukui.js';
 import { httpGet } from './net.js';
 
-const VERSION = '0.41.0';
+const VERSION = '0.42.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 

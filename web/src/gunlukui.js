@@ -4,6 +4,7 @@ import { liveTag } from './livekupon.js';
 import { read, write } from './store.js';
 import { esc, num } from './ui.js';
 import { icon } from './icons.js';
+import { cmbLabel } from './oran.js';
 import { VERI } from './today.js';
 
 export const loadDaily = () => read('fg_daily', null);
@@ -128,6 +129,8 @@ function basketPart(today, yest) {
 }
 const LISTS = { g6: ['6+ gol listesi', 'gol6', 'Maçta 6 ya da daha fazla gol. İki yol birleştirilir: iddaa\'nın “Toplam Gol 6+” oranı ve alt/üst + 1X2 çizgilerinden hesaplanan gol beklentisi. Sıradan bir maçta %6.'],
   kk2: ['İki yarıda karşılıklı gol', 'kk2', 'İlk yarıda da ikinci yarıda da iki takım gol atar. İddaa\'nın “1. ve 2. Yarıda KG” oranı ile çizgilerden hesaplanan değer birleştirilir. Sıradan bir maçta %5.'],
+  u15: ['1,5 Üst listesi (2+ gol)', 'u35', 'En sık tutan gol listesi: maçta en az 2 gol. Listedeki maçlarda ihtimal genelde %75–85, oranı düşüktür (1,15–1,35). Not: iddaa\'nın 1,5 Üst fiyatı gerçekte ~%8 fazla iyimser çıktı; öğrenme motoru bunu sınayıp düzeltir.'],
+  u25: ['2,5 Üst listesi (3+ gol)', 'u35', 'Maçta en az 3 gol. Listedeki maçlarda ihtimal genelde %60–75.'],
   u35: ['3,5 Üst listesi (4+ gol)', 'u35', 'Daha gerçekçi gol listesi: maçta en az 4 gol. Listedeki maçlarda ihtimal genelde %45–60.'],
   kgv: ['KG Var listesi', 'kgv', 'Daha gerçekçi gol listesi: iki takım da gol atar. Listedeki maçlarda ihtimal genelde %60–67.'],
   iykg: ['İlk yarı KG Var', 'kk2', 'İlk yarıda iki takım da gol atar. İddaa\'nın “1. Yarı KG” oranı ile gol beklentisinin ilk yarı payından hesaplanan değer birleştirilir. Sıradan bir maçta yaklaşık %20; listedeki maçlarda genelde %25–35.'],
@@ -149,9 +152,9 @@ LISTS.msx = ['MS X ve Alt', 'cmb', 'Beraberlik ve az gol. Dikkat: “MS X ve 2,5
 LISTS.akg = ['2,5 Alt ve KG Var', 'cmb', 'Dikkat: bu seçenek yalnızca 1-1 ile tutar (en fazla 2 gol ve iki takım da gol atar). Olasılıklar düşüktür (%10–14), oranlar yüksektir; dengeli, az gollü maçlar seçilir.'];
 LISTS.aky = ['2,5 Alt ve KG Yok', 'cmb', 'En fazla 2 gol ve bir takım gol atamaz: 0-0, 1-0, 0-1, 2-0, 0-2. Az gollü, tek taraflı ya da kilitli maçlarda en sık tutan seçenek.'];
 export const CMBL = [['msu25', 'MS & 2,5 Üst'], ['msu35', 'MS & 3,5 Üst'], ['msa25', 'MS & 2,5 Alt'], ['msa35', 'MS & 3,5 Alt'], ['msx', 'MS X & Alt'], ['mskg', 'MS & KG Var'], ['ukg', '2,5 Üst & KG Var'], ['akg', '2,5 Alt & KG Var'], ['aky', '2,5 Alt & KG Yok']];
-export const GOL = [['g6', '6+ gol'], ['u35', '3,5 Üst'], ['kgv', 'KG Var'], ['kk2', '2 yarı KG'], ['iykg', 'İY KG'], ['iu05', 'İY 0,5 Üst'], ['iu15', 'İY 1,5 Üst']];
+export const GOL = [['kgv', 'KG Var'], ['iu05', 'İY 0,5 Üst'], ['u15', '1,5 Üst'], ['u25', '2,5 Üst'], ['u35', '3,5 Üst'], ['iu15', 'İY 1,5 Üst'], ['iykg', 'İY KG'], ['g6', '6+ gol · sürpriz'], ['kk2', '2 yarı KG · sürpriz']];
 export const HFORD = ['11', '22', '10', '20', '12', '21', '01', '00', '02'];
-const LN = { g6: '6+ gol', kk2: '2 yarı KG', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
+const LN = { g6: '6+ gol', kk2: '2 yarı KG', u15: '1,5 Üst', u25: '2,5 Üst', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
 const RESEARCH = `<details class="card"><summary><b>Neden 7 maçta 1-2 tutuyor?</b> <span class="muted">(araştırma)</span></summary>
     <p class="muted" style="margin:8px 0 0">22 Avrupa liginin 2021-2026 arasındaki 41.373 maçında (football-data.co.uk, Pinnacle kapanış oranları) test ettim. Oranlardan hesaplanan olasılık gerçekle çok iyi uyuştu: bahisçinin en yüksek gördüğü %1'lik maçlarda bile 6+ gol %28,5, iki yarıda KG %13,5 oranında çıktı. Lig, güç farkı ve gol ortalaması gibi ek bilgiler eklemek tahmini iyileştirmedi; yani bu pazarlarda piyasayı geçmek çok zor. Bu yüzden 7 maçlık listede ortalama 1–2 maç tutması normal; liste “en olası maçlar”dır, kombine değildir. Daha sık tutan seçenek isterseniz 3,5 Üst ve KG Var listelerine bakın.</p>
     <p class="muted" style="margin:6px 0 0">${icon('trending-down')} işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
@@ -224,7 +227,7 @@ export function dailySection(key, busy) {
   const G = loadDaily(); if (!G) return needDaily(busy);
   if (key === 'banko') return bankoPart(G, today, yest);
   if (key === 'karne') return karnePart(G, today);
-  if (key === 'gol') { const k = GOL.some(([x]) => x === read('kb_gol', 'g6')) ? read('kb_gol', 'g6') : 'g6';
+  if (key === 'gol') { const k = GOL.some(([x]) => x === read('kb_gol', 'kgv')) ? read('kb_gol', 'kgv') : 'kgv';
     return `<div class="chips" id="k-sub">${GOL.map(([v, l]) => `<button data-sub="${v}" class="${k === v ? 'primary' : ''}">${l}</button>`).join('')}</div>` + listPart(G, k, today, yest); }
   if (key === 'iyms') { const k = HFORD.includes(read('kb_hf', '11')) ? read('kb_hf', '11') : '11';
     return `<div class="card"><h2>İY / MS <span class="tag">ilk yarı / maç sonu</span></h2><p class="muted" style="margin:0">İlk rakam ilk yarı, ikinci rakam maç sonucu; <b>0 = beraberlik</b>. Örnek: 1/0 = ilk yarı ev sahibi önde, maç berabere. Bir maç birden fazla İY/MS listesinde görünebilir: bunlar aynı maçın farklı sonuç ihtimalleridir, aynı anda tutmazlar, birlikte oynanmaz. Her seçenek için günün en olası 7 maçı listelenir.</p></div>`
@@ -313,15 +316,30 @@ function msgolPart(G, today, yest) {
 }
 
 /** 4'lu yuksek oranli kuponlar: orta (~10), yuksek (~50), MS & KG (~200+). Gercek tutma ihtimali "N'de 1" olarak yazilir. */
+const MKL = { G6: '6+ gol', KK2: 'İki yarıda KG', 'U1.5': '1,5 Üst', 'U2.5': '2,5 Üst', 'U3.5': '3,5 Üst', KGV: 'KG Var', IYKG: 'İY KG Var', IU05: 'İY 0,5 Üst', IU15: 'İY 1,5 Üst' };
+const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : k);
+/** Sistem 3/4: 4 maclik kupon 4 ayri 3'lu kupon olarak oynanir (100 TL = 4 x 25 TL); 3 mac tutarsa da para doner. */
+function sysBox(c) {
+  const L = (c.legs || []).filter((l) => l.odd > 1 && l.p != null); if (L.length !== 4) return '';
+  const p4 = L.reduce((a, l) => a * l.p, 1), miss = L.map((_, i) => L.reduce((a, l, j) => a * (j === i ? 1 - l.p : l.p), 1)), p3 = miss.reduce((a, b) => a + b, 0);
+  const tri = L.map((_, i) => L.reduce((a, l, j) => (j === i ? a : a * l.odd), 1)), r3s = tri.map((o) => 25 * o), all4 = r3s.reduce((a, b) => a + b, 0);
+  const lo = Math.min(...r3s), hi = Math.max(...r3s);
+  return `<div class="card" style="margin-top:-6px"><h2 style="font-size:15px">Sistem 3/4 seçeneği</h2>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">iddaa'da “Sistem 3/4” ile oynanır: aynı 4 maç, 4 ayrı 3'lü kupon olur (100 TL = 4 × 25 TL). 3 maç tutması yeter.</p>
+    <div class="pa-k"><span>Para dönme ihtimali</span><span><b>%${Math.round(100 * (p4 + p3))}</b> <span class="muted">(normal kupon %${(100 * p4).toFixed(1)})</span></span></div>
+    <div class="pa-k"><span>3 maç tutarsa</span><span>${Math.round(lo)}–${Math.round(hi)} TL</span></div>
+    <div class="pa-k"><span>4'ü tutarsa</span><span>${Math.round(all4)} TL <span class="muted">(normal kupon ${Math.round(100 * c.odds)} TL)</span></span></div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">Uzun vadede ikisi de iddaa'nın kesintisi kadar kaybettirir; sistem kupon daha sık para döndürür ama 4'ü tutunca daha az kazandırır.</p></div>`;
+}
 function h4Part(G, today, yest) {
   const T = G.days[today] || {}, Y = G.days[yest] || {}, S = G.sum || {};
   const TIERS = [['h4orta', "4'lü orta", 'Her maçtan 1,50–2,20 oranlı, tutma ihtimali en yüksek seçim (maç sonucu, çifte şans, alt/üst, KG, ilk yarı, birleşik).'],
-    ['h4yuksek', "4'lü yüksek", 'Birleşik bahislerden 2,00–3,40 oranlı seçimler (MS ve Alt/Üst, MS ve KG, Alt/Üst ve KG).'],
-    ['h4kg', "4'lü MS & KG", 'Sosyal medyada paylaşılan kuponlar tarzında: “1 & Var”, “X & Yok”, “2 & Yok” gibi MS & KG seçimleri, 2,80–7,00 oranlı.']];
+    ['h4yuksek', "4'lü yüksek", 'Birleşik bahislerden 1,70–2,30 oranlı seçimler (MS ve Alt/Üst, MS ve KG, Alt/Üst ve KG); kupon ~10 oran. 7 Aralık\'a kadar 2,00–3,40 idi (kupon ~18 oran, 25 günde bir tutar); daha sık tutsun diye düşürüldü.'],
+    ['h4kg', "4'lü MS & KG", 'Sürpriz kupon: “1 & Var”, “X & Yok”, “2 & Yok” gibi MS & KG seçimleri, 2,20–3,60 oranlı. Bu bahisler tek tek bile %25–35 tutar; dördü birden 100 günde ~1.']];
   const card = (c, title, info, past) => {
     if (!c) return `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`;
-    const html = comboCard(c, title, 'h4');
-    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}${c.pool ? ` Bugün oynanabilen ${c.pool} maç tarandı. Güvenilen bir maç en fazla iki kuponda yer alır; aynı maçtaki seçimler skor tahminiyle uyumlu olduğu için birbiriyle çelişmez.` : ''}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
+    const html = comboCard(c, title, 'h4') + (past ? '' : sysBox(c));
+    return html.replace('</h2>', `</h2>${past ? '' : `<p class="muted" style="margin:-4px 0 6px">${info}${c.pool ? ` Bugün oynanabilen ${c.pool} maç tarandı. Bir maç günün kuponlarından yalnızca birinde yer alır; aynı maçtaki seçimler skor tahminiyle uyumlu olduğu için birbiriyle çelişmez.` : ''}</p><div class="rare">Gerçek tutma ihtimali: <b>${oneIn(c.p)}</b>. Kazanırsa yüksek öder ama çoğu gün yatar; sadece çok küçük tutarla oynanır.</div>`}`);
   };
   const rate = (o) => (o?.days ? `<b>${o.won}/${o.days}</b> tuttu (beklenen ${num(o.exp, 2)})` : '<span class="muted">sonuç birikiyor</span>');
   return `<h3 style="margin:4px 4px 8px">4'lü yüksek oran · ${dm(today)}</h3>
@@ -400,6 +418,9 @@ function ogrenPart(O) {
     <table class="ktab"><tr><th>Motorun verdiği ihtimal</th><th>Seçim</th><th>Tuttu</th><th>Beklenen</th></tr>${O.dilim.satir.map((r) => `<tr><td>${r.ad}</td><td>${r.n}</td><td><b>${r.tutan}</b></td><td>${num(r.beklenen, 0)}</td></tr>`).join('')}</table>
     ${O.gunler?.length ? `<table class="ktab" style="margin-top:10px"><tr><th>Gün</th><th>Bizim seçimler<br><span class="muted">tuttu / beklenen</span></th><th>Favoriler (tüm maçlar)<br><span class="muted">kazandı / beklenen</span></th></tr>${O.gunler.slice().reverse().map((g) => `<tr><td>${g.d.slice(8, 10)}.${g.d.slice(5, 7)}</td><td class="${g.z <= -1.5 ? 'miss' : g.z >= 1.5 ? 'hit' : ''}"><b>${g.tutan}</b> / ${num(g.beklenen, 0)}</td><td class="${g.fav && g.fav.w < g.fav.e - 1 ? 'miss' : ''}">${g.fav ? `${g.fav.w} / ${num(g.fav.e, 0)}` : '–'}</td></tr>`).join('')}</table>` : ''}
     <p class="muted" style="margin:8px 0 0">Her satırda “tuttu” ile “beklenen” birbirine yakınsa motor doğru ölçüyor demektir. Gün tablosunda favorilerin de beklenenden az kazandığı günler “sürpriz günü”dür: o gün bütün piyasa yanılmıştır. Seçimlerin büyük kısmı motorun bile düşük ihtimal verdiği sürpriz bahisler (İY/MS, 6+ gol, iki yarı KG, yüksek oranlı 4'lüler); bunlar çoğunlukla yatar. Kötü giden günlerin ana nedeni bu ve normal şans dalgalanması.</p></div>` : ''}
+  ${O.sapma ? (() => { const A = Object.entries(O.sapma).filter(([, o]) => o.kabul || Math.abs(o.z) >= 2).sort((a, b) => Math.abs(b[1].z) - Math.abs(a[1].z)).slice(0, 8); return A.length ? `<div class="card"><h2>Pazar sapması <span class="tag">iddaa nerede yanılıyor?</span></h2>
+    <table class="ktab"><tr><th>Pazar</th><th>Tuttu / iddaa'nın beklentisi</th><th>Durum</th></tr>${A.map(([k, o]) => `<tr><td>${esc(labelOfMk(k))}</td><td>${o.tutan} / ${num(o.beklenen, 0)}</td><td class="${o.kabul ? 'hit' : 'muted'}">${o.kabul ? `düzeltiliyor ${o.r > 1 ? '+' : '−'}%${Math.round(Math.abs(o.r - 1) * 100)}` : 'izleniyor'}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin:8px 0 0">Bir pazarda iddaa'nın ihtimali sürekli fazla ya da eksik tutuyorsa (eski dönemde kanıtlanıp yeni dönemde de aynı yönde), motor o pazarın ihtimalini düzeltir ve listeler buna göre sıralanır. Karar defterindeki iki gün kuralına tabidir.</p></div>` : ''; })() : ''}
   ${O.yuksek?.length ? `<div class="card"><h2>100'de 90 tutan oran var mı? <span class="tag">düşük oranlar</span></h2>
     <table class="ktab"><tr><th>iddaa oranı</th><th>Bahis</th><th>Tuttu</th><th>100 TL →</th></tr>${O.yuksek.map((r) => `<tr><td>${r.ad}</td><td>${r.n}</td><td class="${r.isabet >= 0.9 ? 'hit' : ''}"><b>%${Math.round(100 * r.isabet)}</b></td><td>${Math.round(100 * r.getiri)} TL</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Bütün pazarlarda (MS, çifte şans, alt/üst, KG, İY) gerçekleşen sonuçlar. %90 isabet ancak 1,05 altındaki oranlarda görülür ve bunlar bile 100 TL'yi geri getirmez; iddaa düşük oranlarda da kâr payı alır. 56 bin maçlık arşivde de “%90 tutar” denilen favoriler gerçekten ~%91 kazandı, ama adil oranları zaten ~1,08'di. Bu yüzden banko kuponlar 2–3 güçlü seçimle ~1,35'e kurulur.</p></div>` : ''}

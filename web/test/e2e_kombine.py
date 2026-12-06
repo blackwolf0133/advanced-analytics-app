@@ -57,7 +57,7 @@ try:
         txt = pg.inner_text("#main"); print(txt[:900])
         assert "15 günlük deneme" in txt and "Dün · banko #1" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt and "Banko #2" in txt and "Banko #3" in txt and "farklı maçlardan" in txt
         pg.screenshot(path="/tmp/kombine_banko.png", full_page=True)
-        sec("gol"); txt = pg.inner_text("#main"); assert pg.locator(".kcard.gol6").count() == 2 and "2 / 7 tuttu" in txt and "Neden 7 maçta" in txt and pg.locator("#k-sub button").count() == 7
+        sec("gol"); assert pg.locator("#k-sub button").count() == 9 and pg.locator("#k-sub button.primary").inner_text() == "KG Var"; pg.click('#k-sub [data-sub="g6"]'); pg.wait_for_timeout(200); txt = pg.inner_text("#main"); assert pg.locator(".kcard.gol6").count() == 2 and "2 / 7 tuttu" in txt and "Neden 7 maçta" in txt
         pg.click('#k-sub [data-sub="kk2"]'); pg.wait_for_timeout(150); assert pg.locator(".kcard.kk2").count() == 2
         pg.click('#k-sub [data-sub="iykg"]'); pg.wait_for_timeout(150); assert "İlk yarı KG Var" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="iu15"]'); pg.wait_for_timeout(150); assert "İlk yarı 1,5 Üst ·" in pg.inner_text("#main")
@@ -71,7 +71,7 @@ try:
         pg.click('#k-sub [data-sub="aky"]'); pg.wait_for_timeout(150); assert "2,5 Alt ve KG Yok ·" in pg.inner_text("#main")
         pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
         assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
-        sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600])
+        sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600]); assert "Sistem 3/4 seçeneği" in txt and "Para dönme ihtimali" in txt, txt[:2000]
         assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
         assert "Son dakika robotu" in txt and "%8 yükseldi" in txt and "Güncel kupon: oran" in txt and "Oran sabahtan beri %8 yükseldi" in txt, txt[:1500]
         assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
@@ -84,7 +84,7 @@ try:
         pg.screenshot(path="/tmp/kombine_deger.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_deger_m.png")
         sec("ogren"); txt = pg.inner_text("#main"); print("OGREN:", txt[:500])
         assert "Öğrenme motoru" in txt and "görmediği maçlarda" in txt and "Skor modeli sınavı" in txt and "Oran bantları" in txt and "Russian Premier League · kuponlardan çıkarıldı" in txt and "Oran izi" in txt and "61.234 arşiv maçı" in txt and "kullanılıyor" in txt and "Robot konseyi" in txt and "iddaa karar verir" in txt and "Son dakika: oran hareketi" in txt
-        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "Favoriler (tüm maçlar)" in txt and "Tartışmanın sonucu" in txt and "Sistem sağlığı" in txt and "4 uygun aday var" in txt and "Karar defteri" in txt and "lig fra.1 eklendi" in txt and "4. robot · Hareket" in txt and "48 / 54" in txt and "sürpriz günü" in txt and "100'de 90 tutan oran var mı?" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
+        assert "Kapanış oranı (CLV)" in txt and "KG · kuponlardan çıkarıldı" in txt and "Teyit robotu" in txt and "Kupon matematiği" in txt and "Piyasa ayrışması" in txt and "38 TL" in txt and "Doğruluk karnesi" in txt and "Favoriler (tüm maçlar)" in txt and "Pazar sapması" in txt and "düzeltiliyor −%8" in txt and "Tartışmanın sonucu" in txt and "Sistem sağlığı" in txt and "4 uygun aday var" in txt and "Karar defteri" in txt and "lig fra.1 eklendi" in txt and "4. robot · Hareket" in txt and "48 / 54" in txt and "sürpriz günü" in txt and "100'de 90 tutan oran var mı?" in txt and "%0–20" in txt and "Sabah / kapanış beklentisi" in txt, txt[:3000]
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt
