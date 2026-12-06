@@ -580,8 +580,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // teyitli 2'li kurulamamasi, ogrenme motoru tazeligi, bulten ve eslesme sayilari.
   { const K = [], add = (ad, durum, deger, not = '') => K.push({ ad, durum, deger, not }), hr = new Date(now + 3 * 36e5).getUTCHours();
     const CK = ['combo', 'combo2', 'combo3', 'cmbA', 'cmbB', 'cmbC', 'h4orta', 'h4yuksek', 'h4kg'], allLegs = Object.values(day).flatMap((v) => v?.legs || (Array.isArray(v) ? v.flatMap((c) => c.legs || []) : []));
-    add('iddaa bülteni', iddaa.length > 100 ? 'iyi' : iddaa.length ? 'uyari' : 'hata', `${iddaa.length} maç`);
-    const pairsN = matches.filter((m) => m.io && istDay(m.t) === today).length; add('Eşleşen maç (bugün)', pairsN >= 20 || early ? 'iyi' : pairsN ? 'uyari' : 'hata', `${pairsN} maç`);
+    add('iddaa bülteni', iddaa.length > 30 ? 'iyi' : iddaa.length ? 'uyari' : 'hata', `${iddaa.length} maç`);
+    const pairsN = matches.filter((m) => m.io && Date.parse(m.t) > now).length; add('Eşleşen maç (başlamamış)', pairsN >= 10 ? 'iyi' : pairsN || !iddaa.length ? 'uyari' : 'hata', `${pairsN} maç`, pairsN ? '' : 'iddaa bülteni ile maç verisi eşleşmiyor');
     if (!early) { const lists = LIST_KEYS.filter((k) => day[k]).length, cps = CK.filter((k) => day[k]).length;
       add('Bugünün listeleri', lists >= 20 ? 'iyi' : lists >= 10 ? 'uyari' : 'hata', `${lists}/${LIST_KEYS.length}`, day.eksik ? `eksik: ${Object.keys(day.eksik).join(', ')}` : '');
       add('Bugünün kuponları', cps >= 7 ? 'iyi' : cps >= 4 ? 'uyari' : 'hata', `${cps}/9`); }
