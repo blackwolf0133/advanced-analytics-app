@@ -281,3 +281,16 @@ ol.steps { margin: var(--s2) 0 0; padding-left: 20px; font-size: var(--fs-sm); c
 .izl { margin-top: var(--s2); padding: 8px 10px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; color: var(--text); }
 .late { margin-top: var(--s3); padding: 10px 12px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--warn-line); font-size: 13px; line-height: 1.5; } .late .ic { color: var(--warn); }
 .kon { margin-top: var(--s2); padding: 8px 10px; border-radius: var(--r-md); background: var(--tile); border: 1px solid var(--line); font-size: 13px; } .kon summary { cursor: pointer; } .kon .ktab { margin-top: 6px; font-size: 13px; }
+
+/* Sanal oyun (ek) */
+.oyna { display: inline-block; margin-top: 6px; padding: 5px 10px; min-height: 0; font-size: 12.5px; font-weight: 600; border-radius: var(--r-pill); border: 1px solid var(--accent); background: transparent; color: var(--accent); }
+.oyna.on { background: var(--accent); color: #fff; }
+.oyna-all { display: block; width: 100%; margin: 8px 0 2px; padding: 8px 12px; font-size: 13px; font-weight: 600; border: 1px dashed var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: var(--r-md); }
+#sanalbar:empty { display: none; }
+#sanalbar { padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line); }
+.sn-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; min-height: 0; font-size: 13.5px; border-radius: var(--r-md); background: var(--accent); color: #fff; border: 0; }
+body.snb #golbar { bottom: calc(130px + env(safe-area-inset-bottom)); }
+body.snb #toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
+.sn-k { padding: 10px 0; border-top: 1px solid var(--line); }
+.sn-k:first-of-type { border-top: 0; }
+.sn-l { font-size: 13px; padding: 3px 0 0 2px; }

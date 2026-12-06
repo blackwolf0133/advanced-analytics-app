@@ -9,6 +9,7 @@ import { httpGet } from './net.js';
 import { dailySection, dailyBadges, downloadDaily, downloadArsivMonth, loadDaily, screenLegs } from './gunlukui.js';
 import { watchLive } from './livekupon.js';
 import * as GOL from './goalui.js';
+import { viewSanal, bindSanal, settleAll, tl as snTl } from './sanalui.js';
 import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
 
@@ -72,12 +73,13 @@ function couponCard(c, mode, ctx) {
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
 const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['gol', 'football', 'Gol listeleri', 'KG · İY 0,5 · 1,5/2,5/3,5 Üst'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['gol', 'football', 'Gol listeleri', 'KG · İY 0,5 · 1,5/2,5/3,5 Üst'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek · MS & KG'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['sanal', 'ticket', 'Sanal oyun', 'sanal kasa · kupon · sistem'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
   ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
 const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'teyit', 'deger', 'iyms', 'karne', 'ogren', 'tarih']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
   b.defter = defterBadge();
+  { const S = settleAll(); b.sanal = S.kasa0 == null ? 'sanal kasa · kupon · sistem' : `kasa ${snTl(S.kasa)}${S.slip.length ? ` · kuponda ${S.slip.length} maç` : ''}`; }
   b.mine = list.length ? `${list.length} kupon${wait ? ` · ${wait} sürüyor` : ''}` : 'henüz yok';
   return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}">${icon(ic)}<b>${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
 }
@@ -97,7 +99,8 @@ export function viewKombine(toast) {
     st.busy = false; resolveSaved(); toast(errs.length ? `${errs.join(', ')} verisi alınamadı.` : 'Veriler güncellendi.'); re();
   };
   let body = '';
-  if (sec === 'defter') body = viewDefter();
+  if (sec === 'sanal') body = viewSanal();
+  else if (sec === 'defter') body = viewDefter();
   else if (DAILY.has(sec)) body = dailySection(sec, st.busy) + (sec === 'ozet' && loadDaily() ? defterMini() : '') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Yenile'}</button>`;
   else if (sec === 'mine') { resolveSaved(); body = (savedCard() || '<div class="card"><h2>Kuponlarım</h2><p class="muted" style="margin:0">Henüz kayıtlı kupon yok. “Model kuponları” bölümünde bir kuponu “Kaydet ve takip et” ile ekleyin; maçlar bittikçe ✓ / ✗ işaretlenir.</p></div>') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Sonuçları güncelle'}</button>`; }
   else body = modelHtml();
@@ -110,6 +113,7 @@ export function viewKombine(toast) {
   if ($('#k-tarih')) { $('#k-tarih').onclick = (e) => { const b = e.target.closest('[data-td]'); if (b) { write('kb_tarih', b.dataset.td); re(); } }; $('#k-tarih .primary')?.scrollIntoView?.({ inline: 'center', block: 'nearest' }); }
   if ($('#k-ay')) $('#k-ay').onclick = (e) => { const b = e.target.closest('[data-ay]'); if (!b) return; b.disabled = true; b.textContent = 'İniyor…'; downloadArsivMonth(httpGet, b.dataset.ay).then(re, () => { toast('Arşiv inemedi'); re(); }); };
   if (sec === 'defter') bindDefter(re, toast);
+  if (sec === 'sanal') bindSanal(re, toast);
   document.querySelectorAll('.kdel').forEach((x) => { x.onclick = () => { write('kb_saved', saved().filter((c) => c.id !== x.dataset.id)); re(); }; });
   // gunluk veri: ilk acilista ya da 30 dakikadan eskiyse kendiliginden iner
   if (!loadDaily() && !st.autoDaily) { st.autoDaily = true; downloadDaily(httpGet).then(() => { GOL.sync(); re(); }, () => {}); }

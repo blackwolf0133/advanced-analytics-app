@@ -5,6 +5,7 @@ import { read, write } from './store.js';
 import { esc, num } from './ui.js';
 import { icon } from './icons.js';
 import { cmbLabel } from './oran.js';
+import { oynaBtn, oynaAllBtn } from './sanalui.js';
 import { VERI } from './today.js';
 
 export const loadDaily = () => read('fg_daily', null);
@@ -49,7 +50,8 @@ function comboCard(c, title, cls = 'banko') {
   const st = c.res === 'W' ? '<b class="hit">TUTTU ✓</b>' : c.res === 'L' ? '<b class="miss">YATTI ✗</b>' : c.res === 'V' ? 'iptal' : '';
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">toplam oran ${o2(c.odds)}</span></h2>
     ${c.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · MBS ${l.mbs}${l.res ? '' : mvTag(l.mv)}</div>${!l.res && l.close > 1 && l.close / l.odd - 1 >= 0.05 ? `<div class="skn">${icon('alert')} Oran sabahtan beri %${Math.round(100 * (l.close / l.odd - 1))} yükseldi (${o2(l.odd)} → ${o2(l.close)}): piyasa bu seçimin aleyhine döndü, kadro ya da sakatlık haberi olabilir.</div>` : ''}</div>
-      <div class="kpick"><b>${esc(l.label)}</b><div class="muted">oran ${o2(l.odd)} · %${Math.round(l.p * 100)}</div>${closeTag(l)}${tyTag(l)}</div></div>`).join('')}
+      <div class="kpick"><b>${esc(l.label)}</b><div class="muted">oran ${o2(l.odd)} · %${Math.round(l.p * 100)}</div>${closeTag(l)}${tyTag(l)}${oynaBtn(l)}</div></div>`).join('')}
+    ${oynaAllBtn(c.legs)}
     <div class="ktot"><span>Tutma olasılığı (tahmin) <b>${pct(c.p)}</b></span><span>${st || `Oran ${o2(c.odds)}`}</span></div>
     ${lateBox(c)}
     ${c.p && c.odds ? `<p class="muted" style="margin:6px 0 0">Uzun vadede 100 TL'nin beklenen dönüşü ≈ <b>${Math.round(c.p * c.odds * 100)} TL</b> ${c.p * c.odds < 1 ? '(iddaa\'nın kâr payı yüzünden 100\'ün altında; maç sayısı arttıkça düşer)' : '(tahmin oranın üstünde görünüyor; bu nadirdir ve çoğu zaman tahminin iyimser olduğu anlamına gelir, temkinli ol)'}.</p>` : ''}
@@ -59,7 +61,7 @@ const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">${icon
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
   const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div>${!past && l.sk && l.p >= 0.3 ? `<div class="skn">Skor tahmini İY ${l.sk[2]}-${l.sk[3]} · MS ${l.sk[0]}-${l.sk[1]}: bu seçim tutma ihtimali en yüksek maçlardan biri ama yine de ${pct(1 - l.p)} ihtimalle tutmaz.</div>` : ''}</div>
-    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div>${tyTag(l)}</div></div>`;
+    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div>${tyTag(l)}${past ? '' : oynaBtn({ ...l, label: l.label || labelOfMk(l.mk) })}</div></div>`;
   const exp = top.reduce((s, l) => s + l.p, 0);
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu · beklenen ${num(exp, 1)}` : `beklenen ${num(exp, 1)} / 7`}</span></h2>
     ${!past && exp < 2.5 ? `<div class="rare">Nadir bahis türü: bu listedeki 7 maçtan ortalama <b>${num(exp, 1)}</b> tanesi tutar, yani çoğu yatar. Bu normaldir ve listenin kötü olduğu anlamına gelmez; kupon yapılmaz, istenirse tek tek ve çok küçük tutarla oynanır.</div>` : ''}
@@ -317,7 +319,7 @@ function msgolPart(G, today, yest) {
 
 /** 4'lu yuksek oranli kuponlar: orta (~10), yuksek (~50), MS & KG (~200+). Gercek tutma ihtimali "N'de 1" olarak yazilir. */
 const MKL = { G6: '6+ gol', KK2: 'İki yarıda KG', 'U1.5': '1,5 Üst', 'U2.5': '2,5 Üst', 'U3.5': '3,5 Üst', KGV: 'KG Var', IYKG: 'İY KG Var', IU05: 'İY 0,5 Üst', IU15: 'İY 1,5 Üst' };
-const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : k);
+const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : /^HF/.test(k) ? `İY/MS ${k[2]}/${k[3]}` : k);
 /** Sistem 3/4: 4 maclik kupon 4 ayri 3'lu kupon olarak oynanir (100 TL = 4 x 25 TL); 3 mac tutarsa da para doner. */
 function sysBox(c) {
   const L = (c.legs || []).filter((l) => l.odd > 1 && l.p != null); if (L.length !== 4) return '';
@@ -373,7 +375,7 @@ function teyitPart(G, today, yest) {
 function degerPart(G, today, yest) {
   const T = G.days[today]?.deger?.items || [], Y = G.days[yest]?.deger?.items || [], S = G.sum?.deger, now = Date.now();
   const row = (l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)} · ${esc(l.src || 'dünya')}</div></div>
-    <div class="kpick"><b>${esc(l.label)}</b><div class="muted">iddaa ${o2(l.odd)} · adil ${o2(1 / l.pa)}</div><div class="hit" style="font-size:12px">+%${Math.round(100 * l.ev)} değer</div>${closeTag(l)}</div></div>`;
+    <div class="kpick"><b>${esc(l.label)}</b><div class="muted">iddaa ${o2(l.odd)} · adil ${o2(1 / l.pa)}</div><div class="hit" style="font-size:12px">+%${Math.round(100 * l.ev)} değer</div>${closeTag(l)}${oynaBtn(l)}</div></div>`;
   const up = T.filter((l) => Date.parse(l.t) > now), done = T.filter((l) => Date.parse(l.t) <= now);
   return `<h3 style="margin:4px 4px 8px">${icon('gem')} Değer radarı · ${dm(today)}</h3>
     <div class="card"><h2>Mantığı</h2><p class="muted" style="margin:0">Profesyonellerin en bilinen yöntemi: dünyanın en keskin bürosunun (Pinnacle; yoksa piyasa ortalaması) oranından kâr payı çıkarılınca gerçek olasılığa en yakın tahmin elde edilir. iddaa'nın oranı bu adil orandan yüksekse bahis uzun vadede <b>artı değerlidir</b>. Eşik +%2; +%25 üstü veri hatası şüphesiyle alınmaz. iddaa'nın kâr payı yüksek olduğu için bu nadir görülür.</p>

@@ -11,8 +11,9 @@ import * as U from './update.js';
 import * as GOL from './goalui.js';
 import { loadDaily, downloadDaily } from './gunlukui.js';
 import { httpGet } from './net.js';
+import * as SN from './sanalui.js';
 
-const VERSION = '0.42.0';
+const VERSION = '0.43.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 
@@ -27,8 +28,25 @@ function setView(v) {
   st.view = v; $('#title').textContent = TITLES[v];
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   ({ roulette: viewRoulette, football: () => viewFootball(toast), basket: () => viewBasket(toast), kombine: () => viewKombine(toast), settings: viewSettings })[v]();
-  $('#main').scrollTop = 0;
+  $('#main').scrollTop = 0; snBar();
 }
+/* ---------------- sanal oyun (ek) ---------------- */
+/** Kuponda secim varken alttaki serit; Sanal oyun bolumundeyken gizlenir. */
+function snBar() {
+  const here = st.view === 'kombine' && read('kb_sec', null) === 'sanal', h = here ? '' : SN.slipBar(), el = $('#sanalbar');
+  el.innerHTML = h; document.body.classList.toggle('snb', !!h);
+  const b = $('#sn-bar'); if (b) b.onclick = () => { write('kb_sec', 'sanal'); setView('kombine'); };
+}
+// "+ Oyna" / "Bu kuponu sanal oyna" dugmeleri her ekranda: tek dinleyici (satirin kendi tiklamasini tetiklemez).
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-sec],#sn-oyna,#sn-temizle,[data-sndel]')) setTimeout(snBar, 0);
+  const b = e.target.closest('[data-oyna],[data-oynaall]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  let d; try { d = JSON.parse(b.dataset.oyna || b.dataset.oynaall); } catch { return; }
+  toast(b.dataset.oynaall ? SN.addAll(d) : SN.toggle(d), 2200);
+  document.querySelectorAll('[data-oyna]').forEach((x) => { let y; try { y = JSON.parse(x.dataset.oyna); } catch { return; } const on = SN.inSlip(y); x.classList.toggle('on', on); x.textContent = on ? '✓ Kuponda' : '+ Oyna'; });
+  snBar();
+}, true);
 
 /* ---------------- rulet ---------------- */
 function viewRoulette() {
@@ -197,7 +215,7 @@ function golSync(force) {
 }
 GOL.setOpen(() => setView('kombine'));
 window.AAD = { onHttp, onBackup, onUpdate: (s, p) => { U.onUpdate(s, p); updRefresh(); }, onGoal: GOL.onGoal, openView: (v) => { if (TITLES[v]) setView(v); },
-  onResume: () => { if (st.view === 'roulette') viewRoulette(); updCheck(); golSync(false); } };
+  onResume: () => { if (st.view === 'roulette') viewRoulette(); updCheck(); golSync(false); SN.settleAll(); snBar(); } };
 updRefresh(); updCheck(); golSync(true);
 setInterval(() => {
   if (st.view !== 'roulette' || document.hidden || st.armed) return;
