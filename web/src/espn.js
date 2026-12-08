@@ -10,7 +10,8 @@ export function amDec(x) { if (x == null) return null; const s = String(x).trim(
  * Donus: { src, ms: [1, X, 2], ou: { cizgi: [alt, ust] } } ya da null.
  */
 export function espnOdds(list) {
-  for (const o of list || []) {
+  for (const o of Array.isArray(list) ? list : []) {
+    if (!o || typeof o !== 'object') continue;
     const ml = o.moneyline || {}, pick = (a, b) => amDec(a?.close?.odds ?? a?.current?.odds ?? a?.open?.odds) ?? amDec(b);
     const ms = [pick(ml.home, o.homeTeamOdds?.moneyLine), pick(ml.draw, o.drawOdds?.moneyLine), pick(ml.away, o.awayTeamOdds?.moneyLine)];
     const out = { src: o.provider?.name || 'ESPN' };
@@ -30,7 +31,7 @@ export function parseEvents(j, slug, k) {
     const row = { id: String(e.id), lg: slug, k, t: new Date(e.date).toISOString(), hid: String(H.team?.id), aid: String(A.team?.id), h: H.team?.displayName || H.team?.name, a: A.team?.displayName || A.team?.name,
       n: c.neutralSite ? 1 : 0, st: state, sn: name, clock: c.status?.displayClock || e.status?.displayClock || '', det: t.shortDetail || '' };
     if (!row.h || !row.a || /TBD/i.test(row.h + row.a)) continue;
-    if (state === 'pre') { const wo = espnOdds(c.odds); if (wo) row.wo = wo; }
+    if (state === 'pre') { try { const wo = espnOdds(c.odds); if (wo) row.wo = wo; } catch { /* oran bicimi beklenmedik: oransiz devam */ } }
     const hs = Number(H.score), as = Number(A.score);
     if (state !== 'pre' && Number.isFinite(hs) && Number.isFinite(as)) {
       row.sc = [hs, as];

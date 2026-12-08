@@ -10,7 +10,7 @@ test('yeni bicim', () => {
 });
 test('eski bicim ve eksik veri', () => {
   assert.deepEqual(espnOdds([{ provider: { name: 'DraftKings' }, homeTeamOdds: { moneyLine: -150 }, awayTeamOdds: { moneyLine: 400 }, drawOdds: { moneyLine: 280 } }]).ms, [1.667, 3.8, 5]);
-  assert.equal(espnOdds([{ provider: { name: 'x' } }]), null); assert.equal(espnOdds(undefined), null);
+  assert.equal(espnOdds([{ provider: { name: 'x' } }]), null); assert.equal(espnOdds(undefined), null); assert.equal(espnOdds([null, { provider: null, moneyline: null, total: null }]), null); assert.deepEqual(espnOdds([null, { homeTeamOdds: { moneyLine: 120 }, awayTeamOdds: { moneyLine: 200 }, drawOdds: { moneyLine: 230 } }]).ms, [2.2, 3.3, 3]);
 });
 test('parseEvents yalnizca baslamamis macta oran ekler', () => {
   const ev = (state) => ({ id: '1', date: '2026-12-09T20:00Z', status: { type: { state, name: 'STATUS_SCHEDULED' } }, competitions: [{ competitors: [{ homeAway: 'home', team: { id: 1, displayName: 'A' }, score: '0' }, { homeAway: 'away', team: { id: 2, displayName: 'B' }, score: '0' }],
