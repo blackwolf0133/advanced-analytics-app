@@ -136,7 +136,7 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
   const G = readJson('b/gunluk.json', null), store = G && G.v === V ? G : { v: V, days: {} };
   const leagues = index.basket.filter((l) => !/^ncaaw/.test(l.id)), dbs = new Map();
   for (const l of leagues) { const db = readJson(`b/${l.id}.json`, null); if (db) dbs.set(l.id, db); }
-  const RV = 3, day = (store.days[today] ||= { d: today });
+  const RV = 4, day = (store.days[today] ||= { d: today });
   for (const k of Object.keys(TIERS)) if (day[k] && day[k].rv !== RV && day[k].legs.every((l) => Date.parse(l.t) > now + 20 * 6e4)) delete day[k];   // kural degisti, hicbir mac baslamadi: yeniden kur
   const early = new Date(now + 3 * 36e5).getUTCHours() < 7;
   const need = Object.keys(TIERS).some((k) => !day[k]) && !early;
@@ -175,11 +175,13 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
       }
     }
     console.log(`gunluk basket: iddaa ${iddaa.length} mac, eslesen ${pairs.size}, detay ${withPer.length}, secenek ${legs.length}`);
+    // her kuponda farkli maclar (futboldaki gibi): banko once kurulur, orta ve surpriz onceki kuponlarin maclarini kullanmaz
+    const usedB = new Set(Object.keys(TIERS).flatMap((k) => (day[k]?.legs || []).map((l) => l.id)));
     for (const [k, T] of Object.entries(TIERS)) {
       if (day[k]) continue;
       // secim kurali: model varsa piyasadan belirgin dusuk olmamali (banko 8, digerleri 3 puan); ayni mactan tek secim
       const ok = legs.filter((l) => (!modelOn(OB, l.mk) || l.q == null || l.q >= l.pm - T.agree) && l.pm >= T.minP - 0.02);   // piyasa da inanmali; model yalnizca kanitlanmissa veto eder
-      const b = bestTier(ok, T);
+      const b = bestTier(ok.filter((l) => !usedB.has(l.id)), T); if (b) for (const l of b.legs) usedB.add(l.id);
       if (b) { day[k] = { rv: RV, built: NOW.toISOString(), tier: T.name, odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log(`gunluk basket ${T.name}:`, b.legs.length, 'secim, oran', r3(b.odds), 'olasilik', r3(b.p)); }
     }
   }
