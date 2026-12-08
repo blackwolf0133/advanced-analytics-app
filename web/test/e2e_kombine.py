@@ -25,6 +25,7 @@ _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g
 _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
 _T["h4orta"]["legs"][1]["close"] = 1.95; _T["h4orta"]["guncel"] = {"at": _T["g6"]["built"], "legs": [_T["h4orta"]["legs"][0], dict(_T["h4orta"]["legs"][2], label="KG Var", mk="KGV"), _T["h4orta"]["legs"][2], _T["h4orta"]["legs"][3]], "swaps": [{"out": _T["h4orta"]["legs"][1]["id"], "in": _T["h4orta"]["legs"][2]["id"], "oh": _T["h4orta"]["legs"][1]["h"], "oa": "X", "olabel": "ÇŞ 1-X", "odd": 1.8, "now": 1.95, "dr": 0.083}], "odds": 12.1, "p": 0.2}
 _T["h4kg"] = {"built": _T["g6"]["built"], "odds": 302.5, "p": 0.0028, "pool": 30, "legs": [_cl(_g[i], k, lab, o, p, i) for i, (k, lab, o, p) in enumerate((("C2KY", "MS 2 ve KG Yok", 3.9, 0.24), ("C0KG", "MS X ve KG Var", 4.2, 0.22), ("C1KY", "MS 1 ve KG Yok", 3.5, 0.27), ("C0KY", "MS X ve KG Yok", 5.3, 0.19)))]}
+_T["h4kg"]["legs"][0]["gp"] = {"e": [2.1, 1.6, 12, 0.75, 0.9, 0.8], "d": [1.8, 1.9, 12, 0.67, 0.8, 0.85], "l": [3.1, 0.6, 0], "p": 0.68, "g": 1.2}
 for _l in _T["guclu"]["legs"][:2]: _l["ty"] = "S"
 _D["saglik"] = {"at": _T["g6"]["built"], "durum": "hata", "kontroller": [{"ad": "iddaa bülteni", "durum": "iyi", "deger": "990 maç", "not": ""}, {"ad": "Teyitli 2'li", "durum": "hata", "deger": "4 uygun aday var ama kupon kurulmadı", "not": "mbs 4"}], "gecmis": []}
 import copy
@@ -72,9 +73,9 @@ try:
         pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
         assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
         sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600]); assert "Sistem 3/4 seçeneği" in txt and "Para dönme ihtimali" in txt, txt[:2000]
-        assert "4'lü orta" in txt and "4'lü MS & KG" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
+        assert "4'lü orta" in txt and "4'lü KG (gollü)" in txt and "Ev son 12: 2,1 attı" in txt and "gollü profil" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
         assert "Son dakika robotu" in txt and "%8 yükseldi" in txt and "Güncel kupon: oran" in txt and "Oran sabahtan beri %8 yükseldi" in txt, txt[:1500]
-        assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
+        assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.locator(".kcard.h4", has_text="KG (gollü)").first.screenshot(path="/tmp/h4kg_card.png"); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
         sec("teyit"); txt = pg.inner_text("#main"); print("TEYIT:", txt[:600])
         assert "Teyitli 2'li #1" in txt and "teyitli · oran düştü" in txt and "sabah 1,38, şimdi 1,30" in txt and "2/4" in txt and "98 TL" in txt and "MBS 1" in txt, txt[:1500]
         pg.screenshot(path="/tmp/kombine_teyit.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_teyit_m.png")
@@ -88,7 +89,7 @@ try:
         pg.screenshot(path="/tmp/kombine_ogren.png", full_page=True)
         sec("tarih"); txt = pg.inner_text("#main"); print("TARIH:", txt[:400])
         assert "Tarih · geçmiş analizler" in txt and pg.locator("#k-tarih button").count() == 2 and "Kuponlar" in txt and "Günlük banko" in txt
-        pg.click('#k-tarih button:text-is("Bugün")'); txt = pg.inner_text("#main"); assert "4'lü MS & KG" in txt and "MS + Üst kuponu" in txt and "Güçlü seçimler" in txt and "Gol listeleri" in txt
+        pg.click('#k-tarih button:text-is("Bugün")'); txt = pg.inner_text("#main"); assert "4'lü KG (gollü)" in txt and "MS + Üst kuponu" in txt and "Güçlü seçimler" in txt and "Gol listeleri" in txt
         pg.screenshot(path="/tmp/kombine_tarih.png")
         pg.wait_for_selector("#k-ay button", timeout=5000); pg.click("#k-ay button"); pg.wait_for_selector('#k-tarih [data-td="2026-10-15"]', timeout=5000)
         pg.click('#k-tarih [data-td="2026-10-15"]'); txt = pg.inner_text("#main"); assert "15 Ekim" in txt and "1 tuttu" in txt, txt[:600]

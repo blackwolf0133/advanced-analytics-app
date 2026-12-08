@@ -26,9 +26,9 @@ function solve(A, b) { const n = b.length, M = A.map((r, i) => [...r, b[i]]); fo
 export const konseyP = (w, a, b, c) => sg(feats({ a, b, c }, { b: true, c: true }).reduce((s, v, i) => s + v * w[i], 0));
 
 /** recs: [{ t, k, y, a (iddaa), b (model, null), c (keskin, null) }] -> { [k]: { w, kabul, sinav, n } } */
-export function konseyOgren(recs) {
+export function konseyOgren(recs, keys = Object.keys(KON)) {
   const out = {};
-  for (const k of Object.keys(KON)) {
+  for (const k of keys) {
     const R = recs.filter((r) => r.k === k).sort((x, y) => x.t - y.t); if (R.length < 250) continue;
     const ct = Math.floor(R.length * 0.6), tr = R.slice(0, ct), te = R.slice(ct);
     const w0 = fit(tr, { b: false, c: false }), w1 = fit(tr, { b: true, c: true });

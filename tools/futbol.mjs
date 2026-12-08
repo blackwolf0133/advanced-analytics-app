@@ -108,7 +108,7 @@ export async function futbol({ get, pool, readJson, writeJson, NOW, milliGames, 
     if (e.st === 'pre') { pr = predictOne(e, M); if (pr) preds.p[e.id] = { pr, t: e.t, lg: e.lg, made: NOW.toISOString() }; }
     else if (!pr) { pr = predictOne(e, backModel(Math.floor(dayOf(e.t)))); bt = pr ? 1 : 0; if (pr) preds.p[e.id] = { pr, t: e.t, lg: e.lg, made: 'geriye-donuk' }; }
     out.push({ id: e.id, lg: e.lg, k: e.k, t: e.t, h: e.h, a: e.a, n: e.n, st: e.st, sn: e.sn, clock: e.clock, det: e.det, r: e.sc || null, r1: e.ht || null, pr, bt,
-      fh: form(e.hid, e.t), fa: form(e.aid, e.t), hh: h2h(e.hid, e.aid, e.t) });
+      fh: form(e.hid, e.t), fa: form(e.aid, e.t), hh: h2h(e.hid, e.aid, e.t), ...(e.wo ? { wo: e.wo } : {}) });
   }
   // 5) karne: kaydedilen tahminler + sonuclar (son 60 gun)
   const res60 = new Map(rows.map((m) => [m.id, m])), stat = {}, add = (k, s) => { const o = stat[k] || (stat[k] = { n: 0, hit: 0, sc: 0, nht: 0, ht: 0, ll: 0 }); o.n++; o.hit += s.hit; o.sc += s.sc; o.ll += s.ll; if (s.ht != null) { o.nht++; o.ht += s.ht; } };
