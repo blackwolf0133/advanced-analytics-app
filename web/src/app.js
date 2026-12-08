@@ -13,7 +13,7 @@ import { loadDaily, downloadDaily } from './gunlukui.js';
 import { httpGet } from './net.js';
 import * as SN from './sanalui.js';
 
-const VERSION = '0.43.0';
+const VERSION = '0.44.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 
@@ -214,7 +214,7 @@ function golSync(force) {
   const G = loadDaily(); if (GOL.hasNative() && (!G || Date.now() - (G.fetched || 0) > 30 * 6e4) && !golSync.busy) { golSync.busy = true; downloadDaily(httpGet).then(() => GOL.sync(), () => {}).finally(() => { golSync.busy = false; }); }
 }
 GOL.setOpen(() => setView('kombine'));
-window.AAD = { onHttp, onBackup, onUpdate: (s, p) => { U.onUpdate(s, p); updRefresh(); }, onGoal: GOL.onGoal, openView: (v) => { if (TITLES[v]) setView(v); },
+window.AAD = { onHttp, onBackup, onUpdate: (s, p) => { U.onUpdate(s, p); updRefresh(); }, onGoal: GOL.onGoal, openView: (v) => { if (v === 'teyit') { write('kb_sec', 'teyit'); setView('kombine'); } else if (TITLES[v]) setView(v); },
   onResume: () => { if (st.view === 'roulette') viewRoulette(); updCheck(); golSync(false); SN.settleAll(); snBar(); } };
 updRefresh(); updCheck(); golSync(true);
 setInterval(() => {

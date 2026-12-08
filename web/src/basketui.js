@@ -4,6 +4,7 @@ import { read, write } from './store.js';
 import { $, esc, pct, num } from './ui.js';
 import { httpGet } from './net.js';
 import { fetchLive } from './bblive.js';
+import { fair } from './oran.js';
 
 const st = { id: read('bb_sel', 'all'), min: 0.5, tab: 'games', db: null, model: null, ev: null, key: null, busy: false, home: null, away: null, neutral: false,
   region: read('bb_region', 'Hepsi'), ncaa: read('bb_ncaa', false), cache: {}, step: '' };
@@ -16,6 +17,19 @@ function modelOf(id, full) {
   if (full) { const M = B.build(db); st.cache[id] = { key, full: M, lite: M }; return M; }
   const M = B.buildLite(db); st.cache[id] = { key, lite: M }; return M;
 }
+/**
+ * Favori ihtimali (Futbol ekranindaki konsey gibi): mac iddaa bulteninde varsa marji temizlenmis iddaa ihtimali + basketbol
+ * ogrenme motorunun kabul ettigi duzeltmeler; model yalnizca ogrenme motoru piyasadan iyi oldugunu kanitlarsa karisir.
+ * Bultende yoksa model. Eskiden her zaman model kullaniliyordu; model ev avantajini fazla sayip ev sahibini cok seciyordu.
+ */
+function konB(M, home, away, neutral, key) {
+  const p = B.predict(M, home, away, neutral), O = B.loadLines(), x = key && O?.g?.[key];
+  if (!x?.ms || !(x.ms[0] > 1 && x.ms[1] > 1)) return { ph: p.pHome, src: 'model', p, pq: p.known ? p.pHome : null };
+  const pm = fair(x.ms)[0], og = O.og || {}, w = (p.known && og.model?.ms) || 0; let ph = pm + w * (p.pHome - pm);
+  const r = og.aile?.[ph >= 0.5 ? 'msEvFav' : 'msDepFav']; if (r) ph = ph >= 0.5 ? ph * r : 1 - (1 - ph) * r;
+  return { ph: Math.min(0.98, Math.max(0.02, ph)), src: 'iddaa', p, pq: p.known ? p.pHome : null, pm };
+}
+const keyOf = (lg, utc, home) => `${lg}|${utc}|${home}`;
 const sgn = (v, d = 1) => (v > 0 ? '+' : '') + num(v, d);
 const trTime = (utc) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(utc));
 const trDay = (ms) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
@@ -78,17 +92,18 @@ function totalLine(p, key) {
 }
 const iTag = (key) => { const O = B.loadLines(); if (!O || !key) return ''; return O.g?.[key] ? ' <span class="itag">iddaa</span>' : ' <span class="itag no">iddaa bülteninde değil</span>'; };
 function card(home, away, when, neutral = 0, M = st.model, league = '', key = '') {
-  const p = B.predict(M, home, away, neutral), ph = p.pHome, pick = ph >= 0.5 ? home : away, conf = Math.max(ph, 1 - ph), tl = totalLine(p, key);
+  const K = konB(M, home, away, neutral, key), p = K.p, ph = K.ph, pick = ph >= 0.5 ? home : away, conf = Math.max(ph, 1 - ph), tl = totalLine(p, key);
+  const mq = K.pq, mPick = mq == null ? null : mq >= 0.5 ? home : away, ayri = K.src === 'iddaa' && mq != null && mPick !== pick;
   return `<div class="card">${league || iTag(key) ? `<p class="lgtag">${esc(league)}${iTag(key)}</p>` : ''}<h2>${esc(away)} <span class="muted">@</span> ${esc(home)}</h2>
     ${when ? `<p class="muted" style="margin:-4px 0 8px">${when} (Türkiye saati)${neutral ? ' · tarafsız saha' : ''}</p>` : neutral ? '<p class="muted" style="margin:-4px 0 8px">Tarafsız saha</p>' : ''}
-    <div class="tiles"><div class="tile ${conf >= 0.7 ? 'gold' : ''}"><span>Favori</span><b style="font-size:15px">${esc(pick)} ${pct(conf, 0)}</b></div>
+    <div class="tiles"><div class="tile ${conf >= 0.7 ? 'gold' : ''}"><span>Favori${K.src === 'iddaa' ? ' · iddaa' : ' · model'}</span><b style="font-size:15px">${esc(pick)} ${pct(conf, 0)}</b></div>
       <div class="tile"><span>Beklenen fark</span><b>${num(Math.abs(p.margin))}</b></div><div class="tile"><span>Beklenen toplam</span><b>${num(p.total)}</b>${tl.tile}</div></div>
     <div class="bar2"><i style="width:${ph * 100}%"></i></div>
-    <p class="muted" style="margin:6px 0 0">Ev sahibi ${esc(home)} ${pct(ph)} · deplasman ${esc(away)} ${pct(1 - ph)}${neutral ? '' : ` · ev avantajı ${num(M.s.hfa)} sayı`}${p.known ? '' : ' · takımlardan biri için veri yok'}${tl.text}${M === st.model ? '<br>' + confNote(conf) : ''}</p></div>`;
+    <p class="muted" style="margin:6px 0 0">Ev sahibi ${esc(home)} ${pct(ph)} · deplasman ${esc(away)} ${pct(1 - ph)}${K.src === 'iddaa' ? ` (iddaa oranlarından)<br>Model (ikinci görüş): ${mq == null ? 'takım verisi yok' : `${esc(mPick)} ${pct(Math.max(mq, 1 - mq), 0)}`}${ayri ? ' · <b class="miss">model ters tarafı seçiyor, iddaa esas alındı</b>' : ''}` : ' (iddaa bülteninde yok; yalnızca model)'}${neutral ? '' : ` · ev avantajı ${num(M.s.hfa)} sayı`}${p.known ? '' : ' · takımlardan biri için veri yok'}${tl.text}${M === st.model && K.src === 'model' ? '<br>' + confNote(conf) : ''}</p></div>`;
 }
 function chips() {
   const al = st.ev?.atLeast.find((x) => x.t === st.min);
-  return `<div class="card"><h2>Güven eşiği <span class="tag">modelin favoriye verdiği olasılık</span></h2>
+  return `<div class="card"><h2>Güven eşiği <span class="tag">favoriye verilen olasılık (iddaa varsa iddaa)</span></h2>
     <div class="chips eq" id="b-min">${[[0.5, 'Hepsi'], [0.6, '%60+'], [0.7, '%70+'], [0.8, '%80+']].map(([v, l]) => `<button data-m="${v}" class="${st.min === v ? 'primary' : ''}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0">${al && al.n ? `Geçmiş testte güveni ${pct(st.min, 0)} ve üstü olan <b>${al.n}</b> tahminin <b>${pct(al.rate)}</b>’i tuttu (aralık ${pct(al.ci[0], 0)}–${pct(al.ci[1], 0)}).` : 'Bu eşik için geçmiş testte yeterli tahmin yok.'}
       ${st.min >= 0.7 ? ' Eşik yükseldikçe isabet artar, maç sayısı ve bahis oranı düşer.' : ''}</p></div>`;
@@ -97,7 +112,7 @@ function bindChips(redraw) { $('#b-min').onclick = (e) => { const b = e.target.c
 function tabGames() {
   const now = Date.now(), up = (st.db.upcoming || []).map(([utc, home, away, neutral]) => ({ t: Date.parse(utc), utc, home, away, neutral })).filter((g) => g.t > now - 3 * 3600e3).sort((a, b) => a.t - b.t);
   const horizon = up.length ? Math.max(up[0].t + 36 * 3600e3, now + 48 * 3600e3) : 0, all = up.filter((g) => g.t <= horizon);
-  const list = all.filter((g) => { const p = B.predict(st.model, g.home, g.away, g.neutral).pHome; return Math.max(p, 1 - p) >= st.min; });
+  const list = all.filter((g) => { const p = konB(st.model, g.home, g.away, g.neutral, keyOf(st.id, g.utc, g.home)).ph; return Math.max(p, 1 - p) >= st.min; });
   $('#b-body').innerHTML = chips() + (list.length ? `<p class="muted" style="margin:0 4px 10px">Sıradaki ${all.length} maçın ${list.length} tanesi bu eşiğin üstünde.</p>` + list.map((g) => card(g.home, g.away, trTime(g.utc), g.neutral, st.model, '', `${st.id}|${g.utc}|${g.home}`)).join('')
     : `<div class="card"><p class="muted">${all.length ? `Sıradaki ${all.length} maçın hiçbiri bu eşiğin üstünde değil. Daha düşük bir eşik seçin.` : 'Önümüzdeki 3 hafta içinde listelenen maç yok (lig arası ya da sezon bitmiş olabilir). “Verileri güncelle”ye dokunun ya da “Analiz” sekmesinden takımları kendiniz seçin.'}</p></div>`);
   bindChips(tabGames);
@@ -182,7 +197,7 @@ function allGames(ls) {
     const db = B.loadLeague(l.id), list = (db.upcoming || []).map(([utc, home, away, neutral]) => ({ t: Date.parse(utc), utc, home, away, neutral, l })).filter((g) => g.t > now - 3 * 3600e3 && g.t <= until);
     if (!list.length) continue; const M = modelOf(l.id, false); if (!M) continue;
     const O = B.loadLines()?.g || {}, onlyI = read('bb_iddaa', false);
-    for (const g of list) { if (onlyI && !O[`${l.id}|${g.utc}|${g.home}`]) continue; const p = B.predict(M, g.home, g.away, g.neutral).pHome; if (Math.max(p, 1 - p) >= st.min) items.push({ ...g, M }); }
+    for (const g of list) { if (onlyI && !O[`${l.id}|${g.utc}|${g.home}`]) continue; const p = konB(M, g.home, g.away, g.neutral, keyOf(l.id, g.utc, g.home)).ph; if (Math.max(p, 1 - p) >= st.min) items.push({ ...g, M }); }
   }
   items.sort((a, b) => a.t - b.t);
   const shown = items.slice(0, 120);
@@ -195,7 +210,7 @@ function allGames(ls) {
 let liveTimer = null;
 function allLive(ls) {
   const ids = new Set(ls.map((l) => l.id)), L = st.live;
-  const pred = (g) => { const M = B.loadLeague(g.lg) ? modelOf(g.lg, false) : null; if (!M) return null; const p = B.predict(M, g.h, g.a, 0); return p.known ? p : null; };
+  const pred = (g) => { const M = B.loadLeague(g.lg) ? modelOf(g.lg, false) : null; if (!M) return null; const K = konB(M, g.h, g.a, 0, keyOf(g.lg, new Date(g.t).toISOString(), g.h)); return K.src === 'iddaa' || K.p.known ? { ...K.p, pHome: K.ph } : null; };
   const show = L ? L.list.filter((g) => ids.has(g.lg) || !B.loadLeague(g.lg)).filter((g) => st.ncaa || !/^ncaa/.test(g.lg)) : [];
   const row = (g) => { const p = pred(g), fav = p ? (p.pHome >= 0.5 ? 'h' : 'a') : null, conf = p ? Math.max(p.pHome, 1 - p.pHome) : 0;
     const lead = g.hs === g.as ? null : g.hs > g.as ? 'h' : 'a', ok = fav && lead ? fav === lead : null;

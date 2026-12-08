@@ -74,6 +74,10 @@ function show() { if (st.cur || !st.q.length) return; st.cur = st.q.shift(); ren
 export function onGoal(g) { st.q.push(g); if (!st.cur) show(); }
 export function setOpen(fn) { st.onOpen = fn; }
 
+const T2S = { acik: 'Açık · yeni kupon çıkınca bildirir', kapali: 'Kapalı', izin: 'Bildirim izni verilmemiş: Android ayarlarından Advanced Analytics bildirimlerine izin ver' };
+const t2Native = () => !!window.Native?.setT2;
+const t2State = () => { try { return Native.t2State(); } catch { return 'acik'; } };
+export const t2On = () => read('t2_on', true) !== false;
 const STATE = { on: 'Açık · şu an maç izleniyor', bekliyor: 'Açık · sıradaki kupon maçında kendiliğinden başlar', kapali: 'Kapalı', izin: 'Bildirim izni verilmemiş: Android ayarlarından Advanced Analytics bildirimlerine izin ver' };
 /** Ayarlar karti. */
 export function card() {
@@ -82,12 +86,21 @@ export function card() {
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="gol-on" ${goalOn() ? 'checked' : ''}> Kupondaki maçlarda gol olunca sesli bildir</label>
     <p class="muted" style="margin:6px 0 0">${hasNative() ? `Durum: <b>${esc(STATE[s] || s)}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}${W.length ? ` · takipte ${W.length} maç (ilki ${new Date(W[0].t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })})` : ' · bugün takip edilecek kupon maçı yok'}</p>
     <div class="row" style="gap:8px;margin-top:10px"><button id="gol-test" class="grow">Deneme: sesi ve şeridi göster</button></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Banko, 3 oranlı, 4'lü kuponlar, güçlü seçimler ve teyitli 2'lideki maçlar izlenir. Uygulama açıkken ekranın altında şerit çıkar ve gol sesi çalar; kapalıyken telefon sesli bildirim gönderir (takım, skor, dakika, golü atan ve kupondaki seçimler). Maç saatlerinde “Canlı gol takibi” diye sessiz bir bildirim durur; oradan “Bugünlük kapat” diyebilirsin. Skorlar ESPN'den 30 saniyede bir okunur; gol bildirimi 30–90 saniye gecikebilir. VAR iptalleri de bildirilir.</p></div>`;
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Banko, 3 oranlı, 4'lü kuponlar, güçlü seçimler ve teyitli 2'lideki maçlar izlenir. Uygulama açıkken ekranın altında şerit çıkar ve gol sesi çalar; kapalıyken telefon sesli bildirim gönderir (takım, skor, dakika, golü atan ve kupondaki seçimler). Maç saatlerinde “Canlı gol takibi” diye sessiz bir bildirim durur; oradan “Bugünlük kapat” diyebilirsin. Skorlar ESPN'den 30 saniyede bir okunur; gol bildirimi 30–90 saniye gecikebilir. VAR iptalleri de bildirilir.</p></div>
+  <div class="card" id="t2-card"><h2>✓ Teyitli 2'li bildirimi</h2>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="t2-on" ${t2On() ? 'checked' : ''}> Teyitli 2'li yayınlanınca sesli bildir</label>
+    <p class="muted" style="margin:6px 0 0">${t2Native() ? `Durum: <b>${esc(T2S[t2State()] || 'Açık')}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}</p>
+    <div class="row" style="gap:8px;margin-top:10px"><button id="t2-test" class="grow">Şimdi kontrol et</button></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Teyitli 2'li, maç saatine 25–150 dakika kala oranlar teyit edilince kurulur; saati önceden belli değildir. Telefon 09:00–02:00 arası 15 dakikada bir çok küçük bir dosyaya (~1 KB) bakar, yeni kupon çıkınca maçlar, saatler ve oranlarla bildirim gönderir. Bildirime dokununca doğrudan Teyitli 2'li bölümü açılır. Pil tasarrufu modu bildirimi birkaç dakika geciktirebilir.</p></div>`;
 }
 export function bind(toast, re) {
   const on = document.getElementById('gol-on'); if (!on) return;
   on.onchange = (e) => { write('goal_on', e.target.checked); sync(true); toast(e.target.checked ? 'Gol bildirimi açıldı.' : 'Gol bildirimi kapatıldı.'); setTimeout(re, 400); };
-  document.getElementById('gol-test').onclick = () => {
+  const t2 = document.getElementById('t2-on');
+  if (t2) t2.onchange = (e) => { write('t2_on', e.target.checked); if (t2Native()) try { Native.setT2(e.target.checked); } catch (x) { /* eski surum */ } toast(e.target.checked ? "Teyitli 2'li bildirimi açıldı." : "Teyitli 2'li bildirimi kapatıldı."); setTimeout(re, 400); };
+  const t2t = document.getElementById('t2-test');
+  if (t2t) t2t.onclick = () => { if (t2Native()) { try { Native.t2Check(); } catch (x) { /* eski surum */ } toast('Kontrol edildi: yeni Teyitli 2\'li varsa bildirim gelir.', 3500); } else toast('Yalnızca telefon uygulamasında.'); };
+    document.getElementById('gol-test').onclick = () => {
     if (hasNative()) try { Native.goalTest(); } catch (e) { /* eski surum */ }
     onGoal({ demo: true, side: 0, team: 'Ev Sahibi', h: 'Ev Sahibi', a: 'Deplasman', hs: 2, as: 1, min: "67'", who: 'Deneme Oyuncu' });
   };

@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Native");
         setContentView(web);
         web.loadUrl("file:///android_asset/www/index.html");
+        T2Watch.schedule(this);   // Teyitli 2'li bildirimi (varsayilan acik)
     }
 
     @Override
@@ -299,6 +300,30 @@ public class MainActivity extends Activity {
                 } else GoalWatch.schedule(MainActivity.this);
             });
         }
+
+        /** Teyitli 2'li bildirimi ac/kapat; Android 13+ icin bildirim izni ister. */
+        @JavascriptInterface
+        public void setT2(boolean on) {
+            Store.write(MainActivity.this, T2Watch.KEY_ON, on ? "true" : "false");
+            runOnUiThread(() -> {
+                if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY_GOAL);
+                }
+                T2Watch.schedule(MainActivity.this);
+            });
+        }
+
+        /** "acik", "kapali" ya da "izin" (bildirim izni yok). */
+        @JavascriptInterface
+        public String t2State() {
+            if (!T2Watch.enabled(MainActivity.this)) return "kapali";
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return "izin";
+            return "acik";
+        }
+
+        /** Deneme: f/t2.json'a hemen bakar (yeni kupon yoksa bildirim cikmaz). */
+        @JavascriptInterface
+        public void t2Check() { new Thread(() -> { try { T2Watch.check(MainActivity.this.getApplicationContext()); } catch (Exception ignored) { } }, "aad-t2c").start(); }
 
         /** "on" servis calisiyor, "bekliyor" acik ama mac saati degil, "kapali", "izin" bildirim izni yok. */
         @JavascriptInterface

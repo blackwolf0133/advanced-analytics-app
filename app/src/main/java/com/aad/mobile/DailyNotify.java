@@ -50,7 +50,7 @@ public class DailyNotify extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         String a = intent.getAction();
-        if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { schedule(c); GoalWatch.schedule(c.getApplicationContext()); return; }
+        if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) { schedule(c); GoalWatch.schedule(c.getApplicationContext()); T2Watch.schedule(c.getApplicationContext()); return; }
         final PendingResult pr = goAsync();
         final Context app = c.getApplicationContext();
         new Thread(() -> {

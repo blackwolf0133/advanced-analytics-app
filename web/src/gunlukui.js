@@ -61,7 +61,7 @@ const mvTag = (mv) => (mv != null && mv <= -0.06 ? ` · <span class="hit">${icon
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
   const row = (l, i) => `<div class="kleg"><div>${past ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}${l.label && /^C/.test(l.mk) ? `<div class="klabel">${esc(l.label)}</div>` : ''}<div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${!past && l.pm != null && l.pd != null ? ` · oran ${pct(l.pm)}, çizgiler ${pct(l.pd)}` : ''}${past ? '' : mvTag(l.mv)}</div>${!past && l.sk && l.p >= 0.3 ? `<div class="skn">Skor tahmini İY ${l.sk[2]}-${l.sk[3]} · MS ${l.sk[0]}-${l.sk[1]}: bu seçim tutma ihtimali en yüksek maçlardan biri ama yine de ${pct(1 - l.p)} ihtimalle tutmaz.</div>` : ''}</div>
-    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div>${tyTag(l)}${past ? '' : oynaBtn({ ...l, label: l.label || labelOfMk(l.mk) })}</div></div>`;
+    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">${l.odd ? `oran ${o2(l.odd)}` : `adil ${o2(1 / l.p)}`}</div>${tyTag(l)}${l.dg ? `<div class="hit" style="font-size:12px" title="öğrenme motorunun kanıtladığı pazar sapmasıyla">değer +%${Math.round(100 * l.dg)}</div>` : ''}${past ? '' : oynaBtn({ ...l, label: l.label || labelOfMk(l.mk) })}</div></div>`;
   const exp = top.reduce((s, l) => s + l.p, 0);
   return `<div class="card kcard ${cls}"><h2>${title} <span class="tag">${past ? `${L.hits ?? 0} / 7 tuttu · beklenen ${num(exp, 1)}` : `beklenen ${num(exp, 1)} / 7`}</span></h2>
     ${!past && exp < 2.5 ? `<div class="rare">Nadir bahis türü: bu listedeki 7 maçtan ortalama <b>${num(exp, 1)}</b> tanesi tutar, yani çoğu yatar. Bu normaldir ve listenin kötü olduğu anlamına gelmez; kupon yapılmaz, istenirse tek tek ve çok küçük tutarla oynanır.</div>` : ''}
@@ -116,6 +116,21 @@ function weeklyCard(O, title, lists = []) {
       ${lists.map(([k]) => { const x = w.lists[k]; return `<td>${x ? `${x.hits}/${x.days * 7} <span class="muted">(${num(x.exp, 1)})</span>` : '–'}</td>`; }).join('')}</tr>`).join('')}</table>
     <p class="muted" style="margin:6px 0 0">Parantez içi: olasılıklara göre beklenen. Gerçekleşen beklenene yakınsa sistem dürüst çalışıyor; sürekli üstündeyse avantaj, altındaysa kalibrasyon sorunu vardır.</p></div>`;
 }
+/** Basketbol ogrenme motoru karti + kuponlardaki ev/deplasman dagilimi (son gunler, gercek sonuclar). */
+function bOgrenCard(B) {
+  const O = B.ogren, side = { ev: [0, 0, 0], dep: [0, 0, 0] }, seen = new Set();
+  for (const d of Object.values(B.days || {})) for (const k of ['combo', 'orta', 'surpriz']) for (const l of d[k]?.legs || []) {
+    if (seen.has(l.id + l.mk)) continue; seen.add(l.id + l.mk);
+    const sd = /^(1|H1|IH1)/.test(l.mk) ? 'ev' : /^(2|H2|IH2)/.test(l.mk) ? 'dep' : null; if (!sd) continue;
+    side[sd][0]++; if (l.res === 'W' || l.res === 'L') { side[sd][1]++; side[sd][2] += l.res === 'W' ? 1 : 0; } }
+  const row = (t, [n, d, w]) => `<div>${t}: <b>${n}</b> seçim${d ? ` · sonuçlanan ${d}, tutan <b>${w}</b> (%${Math.round(100 * w / d)})` : ''}</div>`;
+  const aile = O ? Object.values(O.aile || {}).filter((a) => a.n >= 30) : [];
+  return `<div class="card"><h2>Basketbol öğrenme motoru <span class="tag">${O ? `${O.n} maç öğrenildi` : 'başlıyor'}</span></h2>
+    ${O ? O.bulgular.map((b) => `<p style="margin:0 0 6px">${esc(b)}</p>`).join('') : '<p class="muted" style="margin:0">Öğrenme kaydı ilk veri güncellemesinde başlar.</p>'}
+    ${aile.length ? `<table class="t" style="margin-top:6px"><thead><tr><th>Aile</th><th>Maç</th><th>Tutan</th><th>iddaa bekledi</th></tr></thead><tbody>${aile.map((a) => `<tr><td>${esc(a.ad)}${a.kabul ? ' ✓' : ''}</td><td>${a.n}</td><td><b>${a.tutan}</b></td><td>${num(a.beklenen, 0)}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="muted" style="margin:10px 0 4px"><b>Kuponlardaki taraf dağılımı</b> (son günler)</p>${row('Ev sahibi tarafı', side.ev)}${row('Deplasman tarafı', side.dep)}
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Kuponlar artık iddaa ihtimaliyle kuruluyor; NCAA'da güçlü takımlar zayıf rakipleri çoğunlukla kendi salonunda ağırladığı için ev sahibi seçimleri yine fazla olabilir, ama artık modelin ev avantajı abartısından gelmiyor. ✓ işaretli aileler düzeltiliyor.</p></div>`;
+}
 function basketPart(today, yest) {
   const B = loadDailyB(); if (!B) return '';
   const T = B.days[today] || {}, Y = B.days[yest] || {}, S = B.sum || {}, out = [`<h3 style="margin:4px 4px 8px">Basketbol kuponları · ${dm(today)}</h3>`];
@@ -125,8 +140,9 @@ function basketPart(today, yest) {
   out.push(trial(B, today, '15 günlük deneme · basketbol banko'));
   const st = TI.map(([k, title]) => [title, S[k]]).filter(([, x]) => x?.days);
   if (st.length) out.push(`<div class="card"><h2>Basketbol kupon karnesi</h2>${st.map(([t, x]) => `<div>${t.replace('Basketbol ', '')}: <b>${x.won}/${x.days}</b> tuttu <span class="muted">(beklenen ${num(x.exp, 1)})</span></div>`).join('')}</div>`);
+  out.push(bOgrenCard(B));
   out.push(kasaCard(B.ozet, 'Sanal kasa · basketbol banko')); out.push(clvCard(B.ozet, 'Kapanış oranı · basketbol'));
-  out.push(`<details class="card"><summary><b>Basketbol kuponları nasıl kuruluyor?</b></summary><p class="muted" style="margin:8px 0 0">Pazarlar: maç sonucu, handikap, toplam sayı (uzatmalar dahil), ilk yarı toplam ve handikap, çeyrek toplamları. Her seçimin olasılığı iddaa oranından kâr payı temizlenerek bulunur ve güç modelimizle birleştirilir (piyasa esas; model piyasadan en fazla 8 puan ayrılsa bile etkisi 2 puanla sınırlı, piyasanın da en az %55–60 vermesi şart). İlk yarı ve çeyrekler için model, maçın tahmini toplamını ligin ölçülen ilk yarı/çeyrek payıyla böler (NBA, NCAA, G League, NBL, EuroLeague, EuroCup çeyrek skorlarından). Banko: toplam oran 1,35–2,00, en yüksek tutma olasılığı. Orta ve sürpriz: her seçim en az %60 / %57 olasılıklı ve model onaylı; yüksek oran zayıf takımla değil, daha çok sayıda sağlam seçimle kurulur. Aynı maçtan tek seçim alınır, MBS kuralına uyulur.</p></details>`);
+  out.push(`<details class="card"><summary><b>Basketbol kuponları nasıl kuruluyor?</b></summary><p class="muted" style="margin:8px 0 0">Pazarlar: maç sonucu, handikap, toplam sayı (uzatmalar dahil), ilk yarı toplam ve handikap, çeyrek toplamları. Her seçimin olasılığı iddaa oranından kâr payı temizlenerek bulunur; basketbol öğrenme motoru iddaa'nın sürekli yanıldığı bir aile (ör. ev sahibi favorileri) kanıtlarsa o düzeltme eklenir. Güç modelimiz yalnızca öğrenme motoru onun iddaa'dan iyi olduğunu kanıtlarsa karışır; şu an ikinci görüştür (eskiden sabit karışıyordu ve ev sahibine fazla ihtimal verdiği için kuponlar hep ev sahibine kayıyordu). İlk yarı ve çeyrekler için model, maçın tahmini toplamını ligin ölçülen ilk yarı/çeyrek payıyla böler (NBA, NCAA, G League, NBL, EuroLeague, EuroCup çeyrek skorlarından). Banko: toplam oran 1,35–2,00, en yüksek tutma olasılığı. Orta ve sürpriz: her seçim en az %60 / %57 olasılıklı; yüksek oran zayıf takımla değil, daha çok sayıda sağlam seçimle kurulur. Aynı maçtan tek seçim alınır, MBS kuralına uyulur.</p></details>`);
   return out.join('');
 }
 const LISTS = { g6: ['6+ gol listesi', 'gol6', 'Maçta 6 ya da daha fazla gol. İki yol birleştirilir: iddaa\'nın “Toplam Gol 6+” oranı ve alt/üst + 1X2 çizgilerinden hesaplanan gol beklentisi. Sıradan bir maçta %6.'],

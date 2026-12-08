@@ -33,7 +33,7 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  */
 export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 7, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 8, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -209,7 +209,7 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
   // marji temizlenmis ihtimali gercekte surekli fazla ya da eksik mi tutuyor? Eski %60'ta |z| >= 2 ve yeni %40'ta ayni yonde
   // ise duzeltme orani (tutan+30)/(beklenen+30) kabul edilir; o pazarin ihtimali bu oranla carpilir. Her gun yeniden sinanir.
   { const A = {}; const srt = [...rows].sort((a, b) => (a.t < b.t ? -1 : 1)), cut = srt.length ? srt[Math.floor(srt.length * 0.6)].t : '';
-    for (const x of rows) for (const l of legsOf(x)) { if (!/^(C|G6|KK2|U[123]\.5|KGV|IYKG|IU0?[15])/.test(l.fam) || l.p == null) continue; const o = (A[l.fam] ||= { tr: { n: 0, w: 0, e: 0, v: 0 }, te: { n: 0, w: 0, e: 0, v: 0 } }), b = x.t < cut ? o.tr : o.te; b.n++; b.w += l.y; b.e += l.p; b.v += l.p * (1 - l.p); }
+    for (const x of rows) for (const l of legsOf(x)) { if (!/^(C|HF|G6|KK2|U[123]\.5|KGV|IYKG|IU0?[15])/.test(l.fam) || l.p == null) continue; const o = (A[l.fam] ||= { tr: { n: 0, w: 0, e: 0, v: 0 }, te: { n: 0, w: 0, e: 0, v: 0 } }), b = x.t < cut ? o.tr : o.te; b.n++; b.w += l.y; b.e += l.p; b.v += l.p * (1 - l.p); }
     const zz = (b) => (b.v ? (b.w - b.e) / Math.sqrt(b.v) : 0);
     out.sapma = Object.fromEntries(Object.entries(A).filter(([, o]) => o.tr.n + o.te.n >= 200).map(([k, o]) => { const w = o.tr.w + o.te.w, e = o.tr.e + o.te.e, z1 = zz(o.tr), z2 = zz(o.te);
       return [k, { n: o.tr.n + o.te.n, tutan: w, beklenen: r3(e), r: r3((w + 30) / (e + 30)), z: r3(zz({ w, e, v: o.tr.v + o.te.v })), kabul: Math.abs(z1) >= 2 && Math.sign(z2) === Math.sign(z1) && Math.abs(z2) >= 0.5 }]; }));

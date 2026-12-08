@@ -9,6 +9,7 @@ import { IDDAA_BASKET, IDDAA_COMP, IDDAA_EVENT, MK_BASKET, parseIddaa, matchEven
 import * as R from '../web/src/rating.js';
 import { summarize } from './ozet.mjs';
 import { periodsOf } from './periyot.mjs';
+import { learnB, pOf, modelOn } from './ogrenb.mjs';
 
 const r3 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 1000) / 1000);
 const istDay = (ms) => new Date(ms + 3 * 36e5).toISOString().slice(0, 10);
@@ -88,6 +89,7 @@ export function barajlar({ iddaa, dbs, now, writeJson, readJson = () => null, NO
   const games = []; for (const [id, db] of dbs) for (const [utc, h, a, neu] of db.upcoming || []) { const t = Date.parse(utc); if (t > now - 3 * 36e5 && t < now + 3 * 864e5) games.push({ id: `${id}|${utc}|${h}`, lg: id, t: utc, h, a, neu }); }
   const pairs = matchEvents(games, iddaa), g = {}, ts = {}, models = new Map();
   const B0 = readJson('b/baraj.json', null), log = B0 && B0.v === 2 ? B0.log : {};
+  const H0 = readJson('b/hist.json', null), HB = H0 && H0.v === 1 ? H0.ev : {};
   const main = (o) => { let best = null; for (const [line, v] of Object.entries(o || {})) { const d = Math.abs(Math.log(v[0] / v[1])); if (!best || d < best[0]) best = [d, Number(line), v]; } return best && [best[1], ...best[2]]; };
   const modelOf = (lg) => { if (!models.has(lg)) models.set(lg, model(dbs.get(lg))); return models.get(lg); };
   for (const x of games) {
@@ -97,6 +99,10 @@ export function barajlar({ iddaa, dbs, now, writeJson, readJson = () => null, NO
     if (hcp) r.hcp = hcp; if (e.od.ms) r.ms = e.od.ms;
     if (!Object.keys(r).length) continue;
     g[x.id] = r; const M = modelOf(x.lg); if (!(x.lg in ts)) ts[x.lg] = M ? r3(M.tsig) : null;
+    // ogrenme kaydi: baslamamis macin son (kapanisa en yakin) oranlari ve modelin tahmini
+    if (Date.parse(x.t) > now) { const pr = M ? R.predictWith(M.P, M.s, M.sigma, x.h, x.a, x.neu) : null, q = pr?.known ? { ph: r3(pr.pHome), mg: r3(pr.margin), T: r3(pr.total),
+        ...(hcp ? { ph1: r3(R.phi((pr.margin + hcp[0]) / M.sigma)) } : {}), ...(tot ? { pu: r3(1 - R.phi((tot[0] - pr.total) / M.tsig)) } : {}) } : null;
+      HB[x.id] = { t: x.t, lg: x.lg, h: x.h, a: x.a, neu: x.neu ? 1 : 0, ...(e.od.ms ? { ms: e.od.ms } : {}), ...(hcp ? { hcp } : {}), ...(tot ? { tot } : {}), q, at: NOW.toISOString().slice(0, 16) }; }
     if (tot && M && !log[x.id] && Date.parse(x.t) > now + 10 * 6e4) {
       const pr = R.predictWith(M.P, M.s, M.sigma, x.h, x.a, x.neu);
       if (pr.known) { const pu = 1 - R.phi((tot[0] - pr.total) / M.tsig), side = pu >= 0.58 ? 'U' : pu <= 0.42 ? 'A' : null;
@@ -111,11 +117,18 @@ export function barajlar({ iddaa, dbs, now, writeJson, readJson = () => null, NO
       if (sc) { const T = sc[0] + sc[1]; l.sc = sc; l.res = T === l.L ? 'V' : (T > l.L) === (l.side === 'U') ? 'W' : 'L'; } else if (t < now - 3 * 864e5) l.res = 'V'; }
     if (t < now - 60 * 864e5) delete log[id];
   }
+  // ogrenme kaydinin sonuclari (lig veritabanindaki skor), 90 gunden eskiler silinir
+  for (const [id, h] of Object.entries(HB)) { const t = Date.parse(h.t);
+    if (!h.sc && t < now - 2 * 36e5) { const db = dbs.get(h.lg); if (db) for (const list of Object.values(db.seasons || {})) { const y = list.find((y) => y[1] === h.h && y[2] === h.a && Math.abs(Date.parse(y[0]) - t) < 1.6 * 864e5); if (y) { h.sc = [y[3], y[4]]; break; } } }
+    if (t < now - 90 * 864e5 || (!h.sc && t < now - 4 * 864e5)) delete HB[id]; }
+  writeJson('b/hist.json', { v: 1, ev: HB });
+  const OB = learnB(HB, istDay(now)), og = { model: Object.fromEntries(Object.entries(OB.model).map(([k, m]) => [k, m.kabul ? m.w : 0])), aile: Object.fromEntries(Object.entries(OB.aile).filter(([, o]) => o.kabul).map(([k, o]) => [k, o.r])) };
   const done = Object.values(log).filter((l) => l.res === 'W' || l.res === 'L'), grp = (f) => { const L = done.filter(f); return { n: L.length, w: L.filter((l) => l.res === 'W').length, exp: r3(L.reduce((s, l) => s + l.p, 0)), pl: r3(L.reduce((s, l) => s + (l.res === 'W' ? l.odd - 1 : -1), 0)) }; };
   const sum = { all: grp(() => true), strong: grp((l) => l.p >= 0.65), U: grp((l) => l.side === 'U'), A: grp((l) => l.side === 'A') };
-  writeJson('b/oran.json', { v: 2, updated: NOW.toISOString(), g, ts, sum, recent: done.sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 15) });
+  writeJson('b/oran.json', { v: 2, updated: NOW.toISOString(), g, ts, sum, og, recent: done.sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 15) });
   writeJson('b/baraj.json', { v: 2, log });
-  console.log(`gunluk basket: baraj ${Object.keys(g).length} mac, karne ${JSON.stringify(sum.all)}`);
+  console.log(`gunluk basket: baraj ${Object.keys(g).length} mac, karne ${JSON.stringify(sum.all)}, ogrenme ${OB.n} mac`, OB.bulgular.join(' | '));
+  return OB;
 }
 
 export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index, per }) {
@@ -123,7 +136,7 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
   const G = readJson('b/gunluk.json', null), store = G && G.v === V ? G : { v: V, days: {} };
   const leagues = index.basket.filter((l) => !/^ncaaw/.test(l.id)), dbs = new Map();
   for (const l of leagues) { const db = readJson(`b/${l.id}.json`, null); if (db) dbs.set(l.id, db); }
-  const RV = 2, day = (store.days[today] ||= { d: today });
+  const RV = 3, day = (store.days[today] ||= { d: today });
   for (const k of Object.keys(TIERS)) if (day[k] && day[k].rv !== RV && day[k].legs.every((l) => Date.parse(l.t) > now + 20 * 6e4)) delete day[k];   // kural degisti, hicbir mac baslamadi: yeniden kur
   const early = new Date(now + 3 * 36e5).getUTCHours() < 7;
   const need = Object.keys(TIERS).some((k) => !day[k]) && !early;
@@ -138,7 +151,8 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
     if (Date.parse(l.t) <= now) continue; const e = byIo.get(l.io); if (!e) continue;
     const o = legsOf(e, { h: l.h, a: l.a, neu: 0 }, null, per?.st?.[l.lg]).find((x) => x.mk === l.mk)?.odd; if (o > 1) { l.close = o; l.closeAt = NOW.toISOString().slice(0, 16); }
   }
-  try { barajlar({ iddaa, dbs, now, writeJson, readJson, NOW }); } catch (e) { console.warn('gunluk basket: baraj', e.message); }
+  let OB = null; try { OB = barajlar({ iddaa, dbs, now, writeJson, readJson, NOW }); } catch (e) { console.warn('gunluk basket: baraj', e.message); }
+  store.ogren = OB;
   if (need) {
     // aday maclar: bugun (Turkiye saati) baslayip yarin sabah 10:00'a kadar
     const until = Date.parse(today + 'T07:00:00Z') + 864e5, games = [];
@@ -154,7 +168,9 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
       const ps = per?.st?.[g.lg]?.n >= 30 ? per.st[g.lg] : null;
       for (const l of legsOf(e, g, models.get(g.lg), ps)) {
         // model piyasadan cok farkliysa (or. sezon basi NCAA) bu genelde modelin hatasidir: etkisi sinirlanir
-        const p = l.q != null ? l.pm + 0.25 * Math.max(-0.08, Math.min(0.08, l.q - l.pm)) : l.pm;
+        // ihtimal: iddaa (marji temizlenmis) + ogrenme motorunun kabul ettigi aile sapmasi; model yalnizca ogrenme motoru
+        // gecmiste piyasadan iyi oldugunu gosterirse karisir (eskiden sabit %25 karisiyordu ve ev sahibine fazla ihtimal veriyordu)
+        const p = pOf(OB, l.mk, l.pm, l.q == null ? null : l.pm + Math.max(-0.08, Math.min(0.08, l.q - l.pm)));
         legs.push({ id: g.id, lg: g.lg, ln: g.ln, t: g.t, h: g.h, a: g.a, io: e.io, mk: l.mk, label: l.label, kind: l.kind, odd: l.odd, mbs: l.mbs, pm: r3(l.pm), q: r3(l.q), p: r3(p), edge: r3(l.q != null ? l.q - l.pm : null) });
       }
     }
@@ -162,7 +178,7 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
     for (const [k, T] of Object.entries(TIERS)) {
       if (day[k]) continue;
       // secim kurali: model varsa piyasadan belirgin dusuk olmamali (banko 8, digerleri 3 puan); ayni mactan tek secim
-      const ok = legs.filter((l) => (l.q == null || l.q >= l.pm - T.agree) && l.pm >= T.minP - 0.02);   // piyasa da inanmali
+      const ok = legs.filter((l) => (!modelOn(OB, l.mk) || l.q == null || l.q >= l.pm - T.agree) && l.pm >= T.minP - 0.02);   // piyasa da inanmali; model yalnizca kanitlanmissa veto eder
       const b = bestTier(ok, T);
       if (b) { day[k] = { rv: RV, built: NOW.toISOString(), tier: T.name, odds: r3(b.odds), p: r3(b.p), legs: b.legs.map((l) => ({ ...l, res: null })) }; console.log(`gunluk basket ${T.name}:`, b.legs.length, 'secim, oran', r3(b.odds), 'olasilik', r3(b.p)); }
     }

@@ -46,6 +46,9 @@
         <receiver
             android:name=".GoalWatch"
             android:exported="false" />
+        <receiver
+            android:name=".T2Watch"
+            android:exported="false" />
         <service
             android:name=".GoalService"
             android:exported="false"

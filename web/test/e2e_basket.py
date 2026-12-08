@@ -10,7 +10,7 @@ BCL = json.loads((HERE / "fixtures/veri_bcl.json").read_text()); BCL["updated"] 
 BCL["upcoming"] = [[(now + dt.timedelta(hours=8 + 2 * i)).strftime("%Y-%m-%dT%H:%M:00.000Z"), u[1], u[2], u[3]] for i, u in enumerate(BCL["upcoming"][:5])]
 ix = json.loads(IDX); ix["basket"] += [{"id": "bcl", "name": "FIBA Şampiyonlar Ligi (BCL)", "country": "Avrupa"}, {"id": "fec", "name": "FIBA Europe Cup", "country": "Avrupa"}]; IDX = json.dumps(ix)
 u0, u1 = EL["upcoming"][0], EL["upcoming"][1]
-ORAN = {"v": 2, "updated": now.isoformat(), "ts": {"euroleague": 15.5}, "g": {f"euroleague|{u0[0]}|{u0[1]}": {"tot": [140.5, 1.85, 1.85], "pu": 0.5}, f"euroleague|{u1[0]}|{u1[1]}": {"tot": [190.5, 1.8, 1.9], "pu": 0.49}}, "sum": {"all": {"n": 20, "w": 12, "exp": 12.4, "pl": 1.6}, "strong": {"n": 5, "w": 3, "exp": 3.4, "pl": 0.5}, "U": {"n": 10, "w": 6, "exp": 6.1, "pl": 0.8}, "A": {"n": 10, "w": 6, "exp": 6.3, "pl": 0.8}}, "recent": [{"h": "Real Madrid", "a": "Barcelona", "L": 165.5, "T": 172.1, "side": "U", "res": "W", "sc": [90, 85]}]}
+ORAN = {"v": 2, "updated": now.isoformat(), "ts": {"euroleague": 15.5}, "g": {f"euroleague|{u0[0]}|{u0[1]}": {"tot": [140.5, 1.85, 1.85], "pu": 0.5, "ms": [2.6, 1.45]}, f"euroleague|{u1[0]}|{u1[1]}": {"tot": [190.5, 1.8, 1.9], "pu": 0.49}}, "sum": {"all": {"n": 20, "w": 12, "exp": 12.4, "pl": 1.6}, "strong": {"n": 5, "w": 3, "exp": 3.4, "pl": 0.5}, "U": {"n": 10, "w": 6, "exp": 6.1, "pl": 0.8}, "A": {"n": 10, "w": 6, "exp": 6.3, "pl": 0.8}}, "recent": [{"h": "Real Madrid", "a": "Barcelona", "L": 165.5, "T": 172.1, "side": "U", "res": "W", "sc": [90, 85]}]}
 DATA = {"index.json": IDX, "b/euroleague.json": json.dumps(EL), "b/bcl.json": json.dumps(BCL), "b/oran.json": json.dumps(ORAN)}
 MOCK = "window.__d = %s; window.Native = { httpGet: (id, url, h) => setTimeout(() => { const k = Object.keys(window.__d).find((k) => url.endsWith('/veri/' + k) || url.endsWith('@veri/' + k)); k ? AAD.onHttp(id, 200, window.__d[k]) : AAD.onHttp(id, 404, 'Not Found'); }, 50) };" % json.dumps(DATA)
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8812", "--bind", "127.0.0.1"], cwd=WWW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1); errs = []
@@ -29,6 +29,9 @@ try:
         pg.locator("#b-body .card", has_text="baraj 140,5").first.screenshot(path="/tmp/bb_line.png")
         assert "iddaa bülteninde değil" in pg.inner_text("#b-body") and pg.locator("#b-body .itag:not(.no)").count() == 2
         pg.check("#b-iddaa"); pg.wait_for_timeout(250); assert pg.locator("#b-body .card .tiles").count() == 2, pg.locator("#b-body .card .tiles").count(); pg.uncheck("#b-iddaa"); pg.wait_for_timeout(250)
+        c0 = pg.locator("#b-body .card", has_text="baraj 140,5").first.inner_text(); print("iddaa favori karti:", c0.replace("\n", " | ")[:420])
+        assert "Favori · iddaa" in c0 and u0[2] in c0.split("Favori · iddaa")[1][:60] and "iddaa oranlarından" in c0 and "Model (ikinci görüş)" in c0, c0   # deplasman favori (1,45) secilir
+        c1 = pg.locator("#b-body .card", has_text="baraj 190,5").first.inner_text(); assert "Favori · model" in c1 and "yalnızca model" in c1
         pg.click('#b-tabs [data-t="line"]'); pg.wait_for_timeout(300); lt = pg.inner_text("#b-body"); print("baraj farki:", lt[:400].replace("\n", " | "))
         assert "Baraj farkı" in lt and "140,5" in lt and "190,5" in lt and "Hepsi (%58+)" in lt and "12/20" in lt
         pg.screenshot(path="/tmp/bb_baraj.png"); pg.click('#b-tabs [data-t="games"]')
