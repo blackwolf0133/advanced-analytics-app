@@ -558,7 +558,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       console.log('gunluk: teyit adaylari', JSON.stringify(DBG));
       let C = [...best.values()].sort((x, y) => y.p - x.p).slice(0, 16);
       for (let n = 0; n < 3; n++) { let pick = null;
-        for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) { const o = C[i].odd * C[j].odd, q = C[i].p * C[j].p; if (o >= 1.6 && o <= 3.2 && (!pick || q > pick.q)) pick = { q, o, legs: [C[i], C[j]] }; }
+        for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) { const o = C[i].odd * C[j].odd, q = C[i].p * C[j].p; if (o >= 1.5 && o <= 3.2 && (!pick || q > pick.q)) pick = { q, o, legs: [C[i], C[j]] }; }
         if (!pick) break; const ids = new Set(pick.legs.map((l) => l.id)); C = C.filter((x) => !ids.has(x.id));
         T2.push({ at: NOW.toISOString(), odds: r3(pick.o), p: r3(pick.q), legs: pick.legs }); console.log("gunluk: teyitli 2'li", JSON.stringify(pick.legs.map((l) => [l.h, l.label, l.odd, l.p]))); }
     }
