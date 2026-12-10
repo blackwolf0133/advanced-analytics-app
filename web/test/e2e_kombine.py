@@ -51,7 +51,7 @@ try:
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
         assert pg.locator("#ksec button").count() == 17
-        pg.wait_for_function("document.querySelector('#main').innerText.includes('Seriler')", timeout=15000)
+        pg.wait_for_function("document.querySelector('#main').innerText.includes('günlük seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Sistem: Teyitli 2'li" in oz and "Günün özeti" in oz and "Teyitli 2'li" in oz and "teyitli · oran sabit" in oz and "Değer radarı" in oz and "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_ozet_m.png")
         sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Banko 2\\'li #1')", timeout=15000)

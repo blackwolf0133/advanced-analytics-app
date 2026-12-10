@@ -88,6 +88,30 @@ function trial(G, today, title) {
     <p style="margin:8px 0 0">Tutan <b>${won}</b> · yatan <b>${lost}</b> · şu anki seri <b>${S.combo?.streak ?? 0}</b> gün · en uzun seri <b>${S.combo?.best ?? 0}</b></p>
     <p class="muted" style="margin:6px 0 0">Gerçekçi beklenti: kuponların ortalama tutma olasılığı %${Math.round(avgP * 100)}. 15 günde ortalama ${num(avgP * 15, 0)} tutar; 15'inin art arda tutma olasılığı yaklaşık ${oneIn(avgP ** 15)}.</p></div>`;
 }
+/**
+ * 15 gunluk seri karti (pipeline'daki store.seri[k]): 15 kutu, seri numarasi, ozet ve kapanmis seriler. cok: Teyitli 2'li gibi
+ * gunde birden cok kupon (kutuda tutan/kupon). Seri bitince ertesi gun yeni seri baslar.
+ */
+function seriCard(S, title, cok = false) {
+  if (!S?.gunler) return '';
+  const o = S.ozet || {}, cell = (g, i) => {
+    const t = g.d.slice(8, 10) + '.' + g.d.slice(5, 7), lab = cok && g.n ? `${g.w ?? 0}/${g.n}` : null;
+    if (g.r === 'W') return `<span class="w" title="${t}">${lab || '✓'}</span>`;
+    if (g.r === 'L') return `<span class="l" title="${t}">${lab || '✗'}</span>`;
+    if (g.r === 'K') return `<span class="k" title="${t}">${lab}</span>`;
+    if (g.r === 'V') return `<span class="v" title="${t} · iade">–</span>`;
+    if (g.r === '-') return `<span class="y" title="${t} · kupon yok">·</span>`;
+    return `<span class="${i + 1 === S.gun ? 'bug' : ''}" title="${t}">${cok && g.n ? `${g.w || 0}/${g.n}?` : i + 1}</span>`; };
+  const ozetSatir = cok
+    ? `Kupon <b>${o.tutan ?? 0}/${o.bitenKupon ?? 0}</b> tuttu (beklenen ${num(o.beklenen ?? 0, 1)}) · ${o.bitenKupon ? `100 TL/kupon → <b class="${o.ret / o.bitenKupon >= 1 ? 'hit' : 'miss'}">${Math.round((100 * o.ret) / o.bitenKupon).toLocaleString('tr-TR')} TL</b>` : 'sonuç bekleniyor'}<br>Hepsi tutan gün <b>${o.W ?? 0}</b> · karışık <b>${o.K ?? 0}</b> · hiç tutmayan <b>${o.L ?? 0}</b>${o.yok ? ` · kupon çıkmayan ${o.yok}` : ''} · şu anki seri <b>${o.seri ?? 0}</b> gün`
+    : `Tutan <b>${o.W ?? 0}</b> · yatan <b>${o.L ?? 0}</b>${o.V ? ` · iade ${o.V}` : ''}${o.yok ? ` · kupon çıkmayan ${o.yok}` : ''} · beklenen ${num(o.beklenen ?? 0, 1)} · şu anki seri <b>${o.seri ?? 0}</b> gün · en uzun <b>${o.enUzun ?? 0}</b>`;
+  const G = (S.gecmis || []).slice().reverse(), gl = (x) => `<div class="pa-k"><span>Seri ${x.no} · ${x.start.slice(8, 10)}.${x.start.slice(5, 7)}–${x.end.slice(8, 10)}.${x.end.slice(5, 7)}</span><span>${cok ? `<b>${x.tutan}/${x.bitenKupon}</b> kupon · 100 TL → ${x.bitenKupon ? Math.round((100 * x.ret) / x.bitenKupon) : 0} TL` : `<b>${x.W}/${x.W + x.L}</b> tuttu · en uzun seri ${x.enUzun}`}</span></div>`;
+  return `<div class="card"><h2>${title} <span class="tag">Seri ${S.no} · ${S.gun}. gün</span></h2>
+    <div class="streak">${S.gunler.map(cell).join('')}</div>
+    <p style="margin:8px 0 0">${ozetSatir}</p>
+    <p class="muted" style="margin:6px 0 0;font-size:12.5px">${S.start.slice(8, 10)}.${S.start.slice(5, 7)} – ${S.ozet?.end ? `${S.ozet.end.slice(8, 10)}.${S.ozet.end.slice(5, 7)}` : ''} · 15. gün bitince sonuçlar kesinleşir ve ertesi gün Seri ${S.no + 1} başlar.${cok ? ' Kutuda o günün tutan / toplam kupon sayısı yazar.' : ''}</p>
+    ${G.length ? `<p class="muted" style="margin:10px 0 4px"><b>Önceki seriler</b></p>${G.map(gl).join('')}` : ''}</div>`;
+}
 const TL = (v) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(Math.round(v)).toLocaleString('tr-TR')} TL`;
 function chart(series) {
   const all = series.flatMap((s) => s.pts.map((p) => p[1])); if (!all.length) return '';
@@ -144,7 +168,7 @@ function basketPart(today, yest) {
   const TI = [['combo', 'Basketbol banko', 'en az 1,35 · 15 günlük seri', 'bbanko'], ['orta', 'Basketbol orta', 'oran 2,00–3,50', 'bbanko'], ['surpriz', 'Basketbol sürpriz', 'oran 3,50–9,00', 'surpriz']];
   for (const [k, title, rule, cls] of TI) out.push(T[k] ? comboCard(T[k], title, cls) : `<div class="card"><h2>${title} <span class="tag">${rule}</span></h2><p class="muted" style="margin:0">Bugün için kurala uyan kupon yok ya da henüz kurulmadı. Seçimler yalnızca tutma olasılığı yeterince yüksek ve modelin karşı çıkmadığı maçlardan alınır; uygun seçenek yoksa zorla kupon kurulmaz.</p></div>`);
   const yy = TI.filter(([k]) => Y[k]); if (yy.length) { out.push(`<h3 style="margin:14px 4px 8px">Dünün basketbol kuponları</h3>`); for (const [k, title, , cls] of yy) out.push(comboCard(Y[k], 'Dün · ' + title.replace('Basketbol ', ''), cls)); }
-  out.push(trial(B, today, '15 günlük deneme · basketbol banko'));
+  out.push(B.seri?.combo ? seriCard(B.seri.combo, '15 günlük seri · basketbol banko') : trial(B, today, '15 günlük deneme · basketbol banko'));
   const st = TI.map(([k, title]) => [title, S[k]]).filter(([, x]) => x?.days);
   if (st.length) out.push(`<div class="card"><h2>Basketbol kupon karnesi</h2>${st.map(([t, x]) => `<div>${t.replace('Basketbol ', '')}: <b>${x.won}/${x.days}</b> tuttu <span class="muted">(beklenen ${num(x.exp, 1)})</span></div>`).join('')}</div>`);
   out.push(bOgrenCard(B));
@@ -223,7 +247,7 @@ function bankoPart(G, today, yest) {
     T?.combo ? comboCard(T.combo, 'Banko 2\'li #1') : `<div class="card"><h2>Günlük banko kuponları</h2><p class="muted">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`,
     T?.combo2 ? comboCard(T.combo2, 'Banko #2') : '', T?.combo3 ? comboCard(T.combo3, 'Banko #3') : '',
     T?.combo ? `<p class="muted" style="margin:-4px 6px 12px;font-size:12.5px">Üç banko kupon birbirinden farklı maçlardan kurulur; bir maç günün kuponlarından yalnızca birinde yer alır.</p>` : '',
-    trial(G, today, '15 günlük deneme · banko #1'),
+    G.seri?.combo ? seriCard(G.seri.combo, '15 günlük seri · banko #1') : trial(G, today, '15 günlük deneme · banko #1'),
     G.sum?.combo2?.days ? `<div class="card"><h2>Banko #2 ve #3 karnesi</h2><div class="pa-k"><span>Banko #2</span><span><b>${G.sum.combo2.won}/${G.sum.combo2.days}</b> tuttu (beklenen ${num(G.sum.combo2.exp, 1)})</span></div>${G.sum.combo3?.days ? `<div class="pa-k"><span>Banko #3</span><span><b>${G.sum.combo3.won}/${G.sum.combo3.days}</b> tuttu (beklenen ${num(G.sum.combo3.exp, 1)})</span></div>` : ''}</div>` : '',
     Y?.combo ? comboCard(Y.combo, `Dün · banko #1 · ${dm(yest)}`) : '', Y?.combo2 ? comboCard(Y.combo2, 'Dün · banko #2') : '', Y?.combo3 ? comboCard(Y.combo3, 'Dün · banko #3') : '',
     `<details class="card"><summary><b>Kombine nasıl kuruluyor?</b></summary><p class="muted" style="margin:8px 0 0">Kombine iddaa'nın gerçek oranlarıyla kurulur: her seçimin olasılığı oranlardan kâr payı temizlenerek bulunur, istatistik modeli açıkça karşı çıkıyorsa seçim alınmaz; toplam oranı 1,35–1,45 olan, MBS kuralına uyan ve tutma olasılığı en yüksek 2–3'lü seçilir. Sonuçlar biriktikçe oran olasılıkları gerçekleşen oranlara göre kendiliğinden düzeltilir. Son güncelleme ${hm(G.updated)}.</p></details>`].join('');
@@ -322,8 +346,8 @@ function ozetPart(G, today, yest) {
       ${Y.cmbA ? `<div class="pa-k"><span>${icon('target')} MS + Üst</span>${res(Y.cmbA)}</div>` : ''}${Y.cmbB ? `<div class="pa-k"><span>${icon('target')} MS + KG</span>${res(Y.cmbB)}</div>` : ''}${Y.cmbC ? `<div class="pa-k"><span>${icon('target')} Karışık</span>${res(Y.cmbC)}</div>` : ''}
       ${BY.orta ? `<div class="pa-k"><span>${icon('basketball')} Orta</span>${res(BY.orta)}</div>` : ''}${BY.surpriz ? `<div class="pa-k"><span>${icon('basketball')} Sürpriz</span>${res(BY.surpriz)}</div>` : ''}
       ${lists.length ? `<p class="muted" style="margin:8px 0 0">Listeler (tutan/7): ${lists.map(([k, n]) => `${n} <b>${Y[k].hits ?? '–'}</b>`).join(' · ')}</p>` : ''}</div>
-    <div class="card"><h2>Seriler</h2><div class="pa-k"><span>${icon('star')} Futbol banko</span><span><b>${sF?.won ?? 0}/${sF?.days ?? 0}</b> tuttu · seri <b>${sF?.streak ?? 0}</b> gün</span></div>
-      <div class="pa-k"><span>${icon('basketball')} Basketbol banko</span><span><b>${sB?.won ?? 0}/${sB?.days ?? 0}</b> tuttu · seri <b>${sB?.streak ?? 0}</b> gün</span></div></div>`;
+    <div class="card"><h2>15 günlük seriler</h2>${[[icon('star') + ' Futbol banko', G.seri?.combo, sF], [icon('basketball') + ' Basketbol banko', Bk?.seri?.combo, sB]].map(([ad, S, o]) => `<div class="pa-k"><span>${ad}</span><span>${S ? `Seri ${S.no} · ${S.gun}. gün · <b>${S.ozet?.W ?? 0}/${(S.ozet?.W ?? 0) + (S.ozet?.L ?? 0)}</b> tuttu · seri <b>${S.ozet?.seri ?? 0}</b> gün` : `<b>${o?.won ?? 0}/${o?.days ?? 0}</b> tuttu · seri <b>${o?.streak ?? 0}</b> gün`}</span></div>`).join('')}
+      ${G.seri?.t2 ? `<div class="pa-k"><span>${icon('check-circle')} Teyitli 2'li</span><span>Seri ${G.seri.t2.no} · ${G.seri.t2.gun}. gün · <b>${G.seri.t2.ozet?.tutan ?? 0}/${G.seri.t2.ozet?.bitenKupon ?? 0}</b> kupon tuttu</span></div>` : ''}</div>`;
 }
 
 /** MS + gol: iki birlesik kupon (MS + Ust, MS + KG / Ust + KG) ve dort liste. */
@@ -392,7 +416,8 @@ function teyitPart(G, today, yest) {
       <p class="muted" style="margin:6px 0 0">Dürüst not: düşmüş oranda oynamak ekstra kâr getirmez, çünkü haber fiyata yansımıştır. Amaç, günün en güncel bilgili ve en az maçlı kuponunu vermek: iddaa'nın kesintisi her ek maçta çarpıldığından 2'li, 4'lüye göre uzun vadede çok daha az kaybettirir.</p></div>
     ${T.length ? T.map((c, i) => card(c, i, false)).join('') : `<div class="card"><p class="muted" style="margin:0">Bugün henüz teyitli 2'li yok. İlk maçlara 2 saat kala, oranı sabit ya da düşen iki sağlam seçim bulununca burada belirir. ${stale(G)}</p></div>`}
     <div class="card"><h2>Karne</h2>${S?.n ? `<div class="pa-k"><span>Kupon</span><span><b>${S.won}/${S.n}</b> tuttu (beklenen ${num(S.exp, 1)})</span></div><div class="pa-k"><span>100 TL → </span><b class="${S.ret / S.n >= 1 ? 'hit' : 'miss'}">${Math.round((100 * S.ret) / S.n)} TL</b></div>` : '<p class="muted" style="margin:0">Sonuçlar birikiyor.</p>'}</div>
-    ${Y.map((c, i) => card(c, i, true)).join('')}`;
+    ${Y.map((c, i) => card(c, i, true)).join('')}
+    ${seriCard(G.seri?.t2, "15 günlük seri · Teyitli 2'li", true)}`;
 }
 /** Deger radari: iddaa orani, dunya piyasasinin marji temizlenmis adil oranindan yuksek olan secimler; karnesiyle. */
 function degerPart(G, today, yest) {

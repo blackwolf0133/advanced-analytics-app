@@ -13,7 +13,7 @@ import { loadDaily, downloadDaily } from './gunlukui.js';
 import { httpGet } from './net.js';
 import * as SN from './sanalui.js';
 
-const VERSION = '0.45.1';
+const VERSION = '0.46.0';
 const st = { view: 'roulette', db: null, lastPred: undefined, armed: null, cap: 'off' };
 const TITLES = { roulette: 'Rulet', football: 'Futbol', basket: 'Basketbol', kombine: 'Kombine', settings: 'Ayarlar' };
 

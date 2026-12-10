@@ -44,7 +44,11 @@ async function pool(items, n, fn) {
   return out;
 }
 const V = 2;                                        // dosya bicimi surumu: degisirse eski veri yok sayilir ve bastan toplanir
-const readJson = (f, d) => { try { const j = JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8')); return j && j.v === V ? j : d; } catch { return d; } };
+// Kendi surum numarasini tasiyan dosyalar (ogrenme motoru v8, oran izi arsivi v1) ve karar defteri (dizi) V'den bagimsiz okunur.
+// 11 Aralik'a kadar bunlar da "v === 2" sartina takiliyordu: ogrenme her turda bastan calisiyor, karar defterinin "iki gun ust uste"
+// kurali hic onceki gunu goremiyor, oran izi arsivi her turda yeniden indiriliyor ve gunluk hesapta hic kullanilmiyordu.
+const OWNV = new Set(['f/ogren.json', 'f/iz.json', 'f/ogren-defter.json']);
+const readJson = (f, d) => { try { const j = JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8')); return j && (j.v === V || OWNV.has(f)) ? j : d; } catch { return d; } };
 const writeJson = (f, v) => { const p = path.join(OUT, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(v)); };
 const trTitle = (s) => String(s || '').trim().toLocaleLowerCase('tr-TR').replace(/(^|[\s.\-/(])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('tr-TR'));
 

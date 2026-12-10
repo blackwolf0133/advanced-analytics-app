@@ -8,6 +8,7 @@
 import { IDDAA_BASKET, IDDAA_COMP, IDDAA_EVENT, MK_BASKET, parseIddaa, matchEvents, fair } from '../web/src/oran.js';
 import * as R from '../web/src/rating.js';
 import { summarize } from './ozet.mjs';
+import { seriGuncelle, bankoGun } from './seri.mjs';
 import { periodsOf } from './periyot.mjs';
 import { learnB, pOf, modelOn } from './ogrenb.mjs';
 
@@ -89,7 +90,7 @@ export function barajlar({ iddaa, dbs, now, writeJson, readJson = () => null, NO
   const games = []; for (const [id, db] of dbs) for (const [utc, h, a, neu] of db.upcoming || []) { const t = Date.parse(utc); if (t > now - 3 * 36e5 && t < now + 3 * 864e5) games.push({ id: `${id}|${utc}|${h}`, lg: id, t: utc, h, a, neu }); }
   const pairs = matchEvents(games, iddaa), g = {}, ts = {}, models = new Map();
   const B0 = readJson('b/baraj.json', null), log = B0 && B0.v === 2 ? B0.log : {};
-  const H0 = readJson('b/hist.json', null), HB = H0 && H0.v === 1 ? H0.ev : {};
+  const H0 = readJson('b/hist.json', null), HB = H0?.ev || {};   // dosya v: 2 (veri.mjs readJson yalnizca v === 2 olan dosyayi okur)
   const main = (o) => { let best = null; for (const [line, v] of Object.entries(o || {})) { const d = Math.abs(Math.log(v[0] / v[1])); if (!best || d < best[0]) best = [d, Number(line), v]; } return best && [best[1], ...best[2]]; };
   const modelOf = (lg) => { if (!models.has(lg)) models.set(lg, model(dbs.get(lg))); return models.get(lg); };
   for (const x of games) {
@@ -121,7 +122,7 @@ export function barajlar({ iddaa, dbs, now, writeJson, readJson = () => null, NO
   for (const [id, h] of Object.entries(HB)) { const t = Date.parse(h.t);
     if (!h.sc && t < now - 2 * 36e5) { const db = dbs.get(h.lg); if (db) for (const list of Object.values(db.seasons || {})) { const y = list.find((y) => y[1] === h.h && y[2] === h.a && Math.abs(Date.parse(y[0]) - t) < 1.6 * 864e5); if (y) { h.sc = [y[3], y[4]]; break; } } }
     if (t < now - 90 * 864e5 || (!h.sc && t < now - 4 * 864e5)) delete HB[id]; }
-  writeJson('b/hist.json', { v: 1, ev: HB });
+  writeJson('b/hist.json', { v: 2, ev: HB });
   const OB = learnB(HB, istDay(now)), og = { model: Object.fromEntries(Object.entries(OB.model).map(([k, m]) => [k, m.kabul ? m.w : 0])), aile: Object.fromEntries(Object.entries(OB.aile).filter(([, o]) => o.kabul).map(([k, o]) => [k, o.r])) };
   const done = Object.values(log).filter((l) => l.res === 'W' || l.res === 'L'), grp = (f) => { const L = done.filter(f); return { n: L.length, w: L.filter((l) => l.res === 'W').length, exp: r3(L.reduce((s, l) => s + l.p, 0)), pl: r3(L.reduce((s, l) => s + (l.res === 'W' ? l.odd - 1 : -1), 0)) }; };
   const sum = { all: grp(() => true), strong: grp((l) => l.p >= 0.65), U: grp((l) => l.side === 'U'), A: grp((l) => l.side === 'A') };
@@ -200,8 +201,8 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
   }
   // 45 gunden eski gunler silinmeden once aylik arsive yazilir (f/arsiv/basket-YYYY-AA.json); telefonda "Tarih" bolumunden acilir
   for (const d of Object.keys(store.days)) if (d < istDay(now - 45 * 864e5)) {
-    const f = `f/arsiv/basket-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 1, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
-    const X = readJson('f/arsiv/index.json', null) || { v: 1 }; X['basket'] = [...new Set([...(X['basket'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
+    const f = `f/arsiv/basket-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 2, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
+    const X = readJson('f/arsiv/index.json', null) || { v: 2 }; X['basket'] = [...new Set([...(X['basket'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
     delete store.days[d];
   }
   const ds = Object.keys(store.days).sort(), stat = (k) => { const done = ds.map((d) => store.days[d][k]).filter((c) => c && c.res && c.res !== 'V');
@@ -210,6 +211,7 @@ export async function gunlukBasket({ get, pool, readJson, writeJson, NOW, index,
     return { days: done.length, won: done.filter((c) => c.res === 'W').length, exp: r3(done.reduce((s, c) => s + c.p, 0)), streak, best }; };
   store.sum = Object.fromEntries(Object.keys(TIERS).map((k) => [k, stat(k)]));
   store.ozet = summarize(store.days, []);
+  { const ds2 = Object.keys(store.days).sort(); seriGuncelle(store, 'combo', today, bankoGun(store.days, today, 'combo'), ds2.find((d) => store.days[d].combo)); }   // 15 gunluk seri
   store.updated = NOW.toISOString();
   writeJson('b/gunluk.json', store);
 }

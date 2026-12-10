@@ -4,6 +4,7 @@
 import { IDDAA, IDDAA_COMP, IDDAA_EVENT, parseIddaa, matchEvents, fair, HF, hfHit, nameSim, CMB, cmbHit, cmbOdd, cmbMbKey, cmbLabel, scoreDist, scorePmf, setScoreParams, marketProbs as mp0 } from '../web/src/oran.js';
 import { isotonic, calib, footLegs } from '../web/src/kombine.js';
 import { summarize } from './ozet.mjs';
+import { seriGuncelle, bankoGun, t2Gun } from './seri.mjs';
 import { consensus } from './konsensus.mjs';
 import { learn, bandOf, famOf } from './ogren.mjs';
 import { izIndex, izVec, izNear, izFreq, izGroup, izBlend } from './iz.mjs';
@@ -617,8 +618,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   }
   // 45 gunden eski gunler silinmeden once aylik arsive yazilir (f/arsiv/futbol-YYYY-AA.json); telefonda "Tarih" bolumunden acilir
   for (const d of Object.keys(store.days)) if (d < istDay(new Date(now - 45 * 864e5).toISOString())) {
-    const f = `f/arsiv/futbol-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 1, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
-    const X = readJson('f/arsiv/index.json', null) || { v: 1 }; X['futbol'] = [...new Set([...(X['futbol'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
+    const f = `f/arsiv/futbol-${d.slice(0, 7)}.json`, A = readJson(f, null) || { v: 2, days: {} }; A.days[d] = store.days[d]; writeJson(f, A);
+    const X = readJson('f/arsiv/index.json', null) || { v: 2 }; X['futbol'] = [...new Set([...(X['futbol'] || []), d.slice(0, 7)])].sort(); writeJson('f/arsiv/index.json', X);
     delete store.days[d];
   }
   // 6) ozet: deneme (ilk kombineden bugune), seri
@@ -632,6 +633,10 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   { const C = ds.flatMap((d) => store.days[d].t2 || []).filter((c) => c.res && c.res !== 'V'), I = ds.flatMap((d) => store.days[d].deger?.items || []).filter((l) => l.res === 'W' || l.res === 'L');
     store.sum.t2 = { n: C.length, won: C.filter((c) => c.res === 'W').length, exp: r3(C.reduce((a, c) => a + c.p, 0)), ret: r3(C.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) };
     store.sum.deger = { n: I.length, won: I.filter((l) => l.res === 'W').length, exp: r3(I.reduce((a, l) => a + l.pa, 0)), ret: r3(I.reduce((a, l) => a + (l.res === 'W' ? l.odd : 0), 0)), ev: r3(I.reduce((a, l) => a + l.ev, 0) / Math.max(1, I.length)) }; }
+  // 15 gunluk seriler (banko ve Teyitli 2'li): seri bitince yenisi baslar, kapananlarin ozeti saklanir
+  { const ds2 = Object.keys(store.days).sort();
+    seriGuncelle(store, 'combo', today, bankoGun(store.days, today, 'combo'), ds2.find((d) => store.days[d].combo));
+    seriGuncelle(store, 't2', today, t2Gun(store.days, today), ds2.find((d) => store.days[d].t2?.length), true); }
   store.cal = Object.fromEntries(Object.entries(mcal).map(([k, o]) => [k, { n: o.n, on: !!o.knots, w: o.knots ? r3(o.n / (o.n + 3000)) : 0 }]));
   store.updated = NOW.toISOString();
   // DENETCI ROBOT (ECC "santa-method" + "canary-watch"): her turda kurulan her seyi bagimsiz kurallarla denetler ve sistemin
