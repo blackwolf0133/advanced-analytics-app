@@ -383,7 +383,7 @@ function sysBox(c) {
 function h4Part(G, today, yest) {
   const T = G.days[today] || {}, Y = G.days[yest] || {}, S = G.sum || {};
   const TIERS = [['h4orta', "4'lü orta", 'Her maçtan 1,50–2,20 oranlı, tutma ihtimali en yüksek seçim (maç sonucu, çifte şans, alt/üst, KG, ilk yarı, birleşik).'],
-    ['h4yuksek', "4'lü yüksek", 'Birleşik bahislerden 1,70–2,30 oranlı seçimler (MS ve Alt/Üst, MS ve KG, Alt/Üst ve KG); kupon ~10 oran. 7 Aralık\'a kadar 2,00–3,40 idi (kupon ~18 oran, 25 günde bir tutar); daha sık tutsun diye düşürüldü.'],
+    ['h4yuksek', "4'lü yüksek (KG)", '4\'lü KG\'nin bir üst basamağı: yine yalnızca KG Var ailesi (çoğunlukla 2,5 Üst ve KG Var, MS ve KG Var), seçim başı 1,60–2,40 oran, kupon ~8–20 oran. Aynı şartlar: gollü lig ve iki takım da son 12 maçında çoğunlukla gol atmış ve yemiş; 4\'lü KG\'deki maçlar kullanılmaz. Her seçimin altında gol profili yazar. 11 Aralık\'a kadar bütün birleşik bahislerden 1,70–2,30 idi (9 günde 0 tutan, kupon başı ~%4,5); hedef artık ~%6–9.'],
     ['h4kg', "4'lü KG (gollü)", 'Yalnızca KG Var ailesi (KG Var, 2,5 Üst ve KG Var, MS ve KG Var), seçim başı 1,45–2,60 oran. Maç şartları: gollü lig (son 150 günde KG %55+, maç başı 2,8+ gol) ve iki takım da son 12 maçının en az %70\'inde gol atmış, %60\'ında gol yemiş. Her seçimin altında takımların gol profili yazar. 8 Aralık\'a kadar MS & KG 2,20–3,60 oranlıydı (100 günde ~2 tutan piyango); artık kupon ~5–15 oran, hedef ~%10–15.']];
   const card = (c, title, info, past) => {
     if (!c) return `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`;
@@ -435,7 +435,7 @@ function degerPart(G, today, yest) {
 }
 
 /** Ogrenme motoru raporu (f/ogren.json): gecmis tahmin, secim ve sonuclardan ne ogrenildi, hangi ayarlar kullaniliyor. */
-const LNO = { combo: 'Günlük banko', combo2: 'Banko #2', combo3: 'Banko #3', guclu: 'Güçlü seçimler', cmbA: 'MS + Üst/Alt', cmbB: 'MS + KG', cmbC: 'Karışık', h4orta: "4'lü orta", h4yuksek: "4'lü yüksek", h4kg: "4'lü KG (gollü)", msu25: 'MS ve 2,5 Üst', msu35: 'MS ve 3,5 Üst', mskg: 'MS ve KG Var', ukg: '2,5 Üst ve KG Var', msa25: 'MS ve 2,5 Alt', msa35: 'MS ve 3,5 Alt', msx: 'MS 0 ve Alt', akg: '2,5 Alt ve KG Var', aky: '2,5 Alt ve KG Yok' };
+const LNO = { combo: 'Günlük banko', combo2: 'Banko #2', combo3: 'Banko #3', guclu: 'Güçlü seçimler', cmbA: 'MS + Üst/Alt', cmbB: 'MS + KG', cmbC: 'Karışık', h4orta: "4'lü orta", h4yuksek: "4'lü yüksek (KG)", h4kg: "4'lü KG (gollü)", msu25: 'MS ve 2,5 Üst', msu35: 'MS ve 3,5 Üst', mskg: 'MS ve KG Var', ukg: '2,5 Üst ve KG Var', msa25: 'MS ve 2,5 Alt', msa35: 'MS ve 3,5 Alt', msx: 'MS 0 ve Alt', akg: '2,5 Alt ve KG Var', aky: '2,5 Alt ve KG Yok' };
 function ogrenPart(O) {
   if (!O?.bulgular) return '';
   const pc = (x) => (x == null ? '–' : `%${(100 * x).toFixed(x < 0.1 ? 1 : 0)}`), tl = (x) => (x == null ? '–' : `${Math.round(100 * x)} TL`);
@@ -505,7 +505,7 @@ function ogrenPart(O) {
 
 /** Tarih: gecmiste kurulan kuponlar, guclu secimler, basketbol kuponlari ve listeler; sonuclariyla. Son 45 gun gunluk veriden,
  * daha eskisi aylik arsivden gelir. Mevcut bolumlerin kart tasarimlari aynen kullanilir (gecmis gorunumu). */
-const FC = [['combo', 'Günlük banko', 'banko'], ['combo2', 'Banko #2', 'banko'], ['combo3', 'Banko #3', 'banko'], ['cmbA', 'MS + Üst kuponu', 'cmb'], ['cmbB', 'MS + KG / Üst + KG kuponu', 'cmb'], ['cmbC', 'Karışık kupon (Üst + Alt + KG)', 'cmb'], ['h4orta', "4'lü orta", 'h4'], ['h4yuksek', "4'lü yüksek", 'h4'], ['h4kg', "4'lü KG (gollü)", 'h4']];
+const FC = [['combo', 'Günlük banko', 'banko'], ['combo2', 'Banko #2', 'banko'], ['combo3', 'Banko #3', 'banko'], ['cmbA', 'MS + Üst kuponu', 'cmb'], ['cmbB', 'MS + KG / Üst + KG kuponu', 'cmb'], ['cmbC', 'Karışık kupon (Üst + Alt + KG)', 'cmb'], ['h4orta', "4'lü orta", 'h4'], ['h4yuksek', "4'lü yüksek (KG)", 'h4'], ['h4kg', "4'lü KG (gollü)", 'h4']];
 const BC = [['combo', 'Basketbol banko', 'bbanko'], ['orta', 'Basketbol orta', 'bbanko'], ['surpriz', 'Basketbol sürpriz', 'surpriz']];
 const LGR = [['Gol listeleri', GOL.map(([k]) => k)], ['MS + Gol listeleri', CMBL.map(([k]) => k)], ['İY / MS listeleri', HFORD.map((v) => 'hf' + v)]];
 function tarihPart(G, B) {

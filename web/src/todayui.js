@@ -137,8 +137,7 @@ function scoreLines(m, p) {
   if (m.sk) {   // tek ilk yari ve tek mac skoru (iddaa skor oranlari + gol beklentisi); yuzde gosterilmez
     const h1 = m.sk.ht[0][0], f1 = m.sk.ft[0][0], hit = (pred, real) => (real ? (pred === real ? ' <b class="hit">✓</b>' : ` <b class="miss">✗ (${real})</b>`) : '');
     const htDone = fin || (live && m.r1 && /2nd|SECOND|HALFTIME|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
-    const alt = m.sk.ft.slice(1, 3).map((x) => x[0]).filter((x) => x !== f1), inAlt = fin && fr && alt.includes(fr);
-    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${alt.length ? `<div class="sline muted" style="font-size:12.5px"><span>Yakın ihtimaller${inAlt ? ' <b class="hit">✓</b>' : ''}</span><span>${alt.join(' · ')}</span></div>` : ''}${izLine(m)}${konLine(m)}`;
+    return `<div class="sline"><span>İY skor tahmini${hit(h1, htDone ? hr : null)}</span><b>${h1}</b></div><div class="sline"><span>Maç skoru tahmini${hit(f1, fin ? fr : null)}</span><b>${f1}</b></div>${izLine(m)}${konLine(m)}`;
   }
   const ft = T.ftScore(p), ht = T.htScore(p);   // iddaa disi mac (filtre kapaliyken): yalnizca model
   return `<div class="sline"><span>İY skor tahmini <span class="muted">· model</span></span><b>${ht[0]}-${ht[1]}</b>${mark(T.htScoreHit(m), m.r1)}</div><div class="sline"><span>Maç skoru tahmini <span class="muted">· model</span></span><b>${ft[0]}-${ft[1]}</b>${mark(T.scoreHit(m), fin ? m.r : null)}</div>`;

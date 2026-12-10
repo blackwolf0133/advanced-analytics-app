@@ -425,11 +425,18 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // Mac sarti: (1) gollu lig (son 150 gunde KG >= %55, mac basi >= 2,8 gol, 40+ mac) ve (2) iki takim da son 12 macinin en az
   // %70'inde gol atmis ve %60'inda gol yemis, profil KG ihtimali >= %55. 4 mac cikmazsa lig sarti kaldirilir (takim sarti kalir).
   // Eskiden MS & KG 2,20-3,60 (kupon ~30 oran, ~%2) idi: neredeyse piyango. Simdi kupon ~6-15 oran, hedef ~%10-15.
+  // lig: true gollu lig + takim sarti; false yalnizca takim sarti; 'gevsek' (3. basamak, 4 mac cikmazsa): profil KG >= %52 ve
+  // iki takimin gol ortalamasi lig ortalamasinin ustunde (gol puani >= 1)
   const kgOk = (m, lig) => { const pf = GPM.get(m.id); if (!pf?.ev || !pf?.dep || pf.ev.n < 6 || pf.dep.n < 6) return false;
+    if (lig === 'gevsek') return (pf.p.KGV ?? 0) >= 0.52 && (pf.gol ?? 0) >= 1 && pf.ev.att >= 0.6 && pf.dep.att >= 0.6;
     if (!(pf.ev.att >= 0.7 && pf.dep.att >= 0.7 && pf.ev.yed >= 0.6 && pf.dep.yed >= 0.6 && (pf.p.KGV ?? 0) >= 0.55)) return false;
     return !lig || !!golluLig(GPI, m.lg, now); };
-  const H4 = [['h4kg', { lo: 1.45, hi: 2.6, keys: ['CUKG2.5', 'C1KG', 'C2KG'], kg: true }], ['h4yuksek', { lo: 1.7, hi: 2.3, keys: 'cmb' }], ['h4orta', { lo: 1.5, hi: 2.2, keys: 'all' }]], H4K = H4.map((x) => x[0]);
-  if (day.h4v !== 3) { if (day.h4kg && !day.h4kg.legs.some(startedL)) delete day.h4kg; day.h4v = 3; }   // bir kerelik: 4'lu KG yeni kurala gore yeniden kurulur   // bir kerelik: eski kurala gore kurulmus, baslamamis kuponlar yeniden kurulur
+  // 4'lu yuksek (v4, 11 Aralik): 4'lu KG'nin bir ust basamagi. Ayni gol profili ve gollu lig sartlari; secim basi 1,60-2,40
+  // (cogunlukla "2,5 Ust ve KG Var" / "MS ve KG Var"), kupon ~8-20 oran, hedef ~%6-9. 4'lu KG'den sonra kurulur, onun maclarini almaz.
+  // Eskiden butun birlesik bahislerden 1,70-2,30 idi (9 gunde 0 tutan, kupon basi ~%4,5).
+  const H4 = [['h4kg', { lo: 1.45, hi: 2.6, keys: ['CUKG2.5', 'C1KG', 'C2KG'], kg: true }], ['h4yuksek', { lo: 1.6, hi: 2.4, keys: ['CUKG2.5', 'C1KG', 'C2KG'], kg: true }], ['h4orta', { lo: 1.5, hi: 2.2, keys: 'all' }]], H4K = H4.map((x) => x[0]);
+  if ((day.h4v || 0) < 3) { if (day.h4kg && !day.h4kg.legs.some(startedL)) delete day.h4kg; day.h4v = 3; }
+  if (day.h4v === 3) { if (day.h4yuksek && !day.h4yuksek.legs.some(startedL)) delete day.h4yuksek; day.h4v = 4; }   // bir kerelik: 4'lu yuksek KG kuralina gore yeniden kurulur   // bir kerelik: 4'lu KG yeni kurala gore yeniden kurulur   // bir kerelik: eski kurala gore kurulmus, baslamamis kuponlar yeniden kurulur
   // her mac butun kuponlar (banko, 3 oranli, 4'luler) arasinda yalnizca BIR kez kullanilir: kuponlar ayni maclarla dolmaz
   const usedH4 = new Map(); for (const ck of [...H4K, ...BK, ...Object.keys(CMB_COUPONS)]) for (const l of day[ck]?.legs || []) usedH4.set(l.id, (usedH4.get(l.id) || 0) + 1);
   for (const [ck, R] of H4) {
@@ -443,6 +450,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       return b ? { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, ...b, ...(R.kg ? gpOf(m, 'KGV') : {}), res: null } : null;
     }).filter(Boolean).sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd);
     let cands = build(true), kural = R.kg ? 'gollu-lig' : null; if (R.kg && cands.length < 4) { cands = build(false); kural = 'profil'; }
+    if (R.kg && cands.length < 4) { cands = build('gevsek'); kural = 'gevsek'; }
     const per = cands.slice(0, 4);
     if (per.length === 4) {
       day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), pool: cands.length, legs: per, ...(kural ? { kural } : {}) };
@@ -507,13 +515,13 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   if (!early) {
     const LATE = 0.05, started = (l) => Date.parse(l.t) <= now + 5 * 6e4;
     const pickFor = (m, l, ck, lim, inC) => {
-      if (ck === 'h4kg' && !kgOk(m, false)) return [];   // 4'lu KG yedegi de gol profili sartina uyar
-      const TR = { h4orta: [1.5, 2.2], h4yuksek: [1.7, 2.3], h4kg: [1.45, 2.6], combo: [1.12, 9], combo2: [1.12, 9], combo3: [1.12, 9] }[ck] || [1.01, 99];   // yedek, kuponun kendi oran kuralina da uyar
+      if ((ck === 'h4kg' || ck === 'h4yuksek') && !kgOk(m, day[ck]?.kural === 'gevsek' ? 'gevsek' : false)) return [];   // 4'lu KG / yuksek yedegi de gol profili sartina uyar
+      const TR = { h4orta: [1.5, 2.2], h4yuksek: [1.6, 2.4], h4kg: [1.45, 2.6], combo: [1.12, 9], combo2: [1.12, 9], combo3: [1.12, 9] }[ck] || [1.01, 99];   // yedek, kuponun kendi oran kuralina da uyar
       const pr = marketProbs(m.od, leagues[m.lg]?.f), io = iddaa.find((e) => e.io === m.io), ht = htLeague.get(m.lg), lo = Math.max(l.odd * 0.8, TR[0]), hi = Math.min(l.odd * 1.25, TR[1]), out = [];
-      const KEYS = ck === 'h4kg' ? ['CUKG2.5', 'C1KG', 'C2KG'] : CMB;
+      const KEYS = ck === 'h4kg' || ck === 'h4yuksek' ? ['CUKG2.5', 'C1KG', 'C2KG'] : CMB;
       const base = { id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, res: null };
       if (/^C/.test(l.mk)) { for (const k of KEYS) { const odd = cmbOdd(k, m.od); if (odd >= lo && odd <= hi && pr[k] != null) out.push({ ...base, mk: k, label: cmbLabel(k), odd, p: r3(P(k, pr[k])), mbs: io?.mb?.[cmbMbKey(k)] ?? 3 }); } }
-      else for (const x of marketLegs(m.od)) { if (x.odd < lo || x.odd > hi || (x.ht && !ht) || (ck === 'h4kg' && x.mk !== 'KGV')) continue; out.push({ ...base, mk: x.mk, label: x.label, odd: x.odd, p: r3(P(x.fam, izAdj(m.od, x.mk, x.pm))), mbs: io?.mb?.[x.mbKey] ?? 3, ...(x.ht ? { ht: true } : {}) }); }
+      else for (const x of marketLegs(m.od)) { if (x.odd < lo || x.odd > hi || (x.ht && !ht) || ((ck === 'h4kg' || ck === 'h4yuksek') && x.mk !== 'KGV')) continue; out.push({ ...base, mk: x.mk, label: x.label, odd: x.odd, p: r3(P(x.fam, izAdj(m.od, x.mk, x.pm))), mbs: io?.mb?.[x.mbKey] ?? 3, ...(x.ht ? { ht: true } : {}) }); }
       const pNow = l.close > 1 ? l.p * l.odd / l.close : l.p;   // cikan secimin oran yukseldikten sonraki guncel ihtimali
       return out.filter((x) => okStory(x.id, x.mk) && okLearn(x.lg, x.odd, x.mk) && x.mbs <= lim && x.p > pNow);
     };
