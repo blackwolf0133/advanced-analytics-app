@@ -72,10 +72,9 @@ try:
         pg.click('#k-sub [data-sub="aky"]'); pg.wait_for_timeout(150); assert "2,5 Alt ve KG Yok ·" in pg.inner_text("#main")
         pg.screenshot(path="/tmp/kombine_msgol.png", full_page=True); sec("msgol"); pg.click('#k-sub [data-sub="msu25"]'); pg.wait_for_timeout(100)
         assert "4,60" in pg.inner_text('#ksec [data-sec="msgol"]') and "3,30" in pg.inner_text('#ksec [data-sec="msgol"]')
-        sec("h4"); txt = pg.inner_text("#main"); print("H4:", txt[:600]); assert "Sistem 3/4 seçeneği" in txt and "Para dönme ihtimali" in txt, txt[:2000]
-        assert "4'lü orta" in txt and "4'lü KG (gollü)" in txt and "Ev son 12: 2,1 attı" in txt and "gollü profil" in txt and "MS 2 ve KG Yok" in txt and "357'de 1" in txt and "30 maç tarandı" in txt and "yalnızca tutan kuponları" in pg.content() and pg.locator(".kcard.h4").count() == 2
-        assert "Son dakika robotu" in txt and "%8 yükseldi" in txt and "Güncel kupon: oran" in txt and "Oran sabahtan beri %8 yükseldi" in txt, txt[:1500]
-        assert "12 · 303" in pg.inner_text('#ksec [data-sec="h4"]'); pg.locator(".kcard.h4", has_text="KG (gollü)").first.screenshot(path="/tmp/h4kg_card.png"); pg.screenshot(path="/tmp/kombine_h4.png", full_page=True)
+        # 12 Aralik: 4'luler yerine Teyitli 3'lu (gunun kuponu yoksa bilgi karti); gun ici kuponlar e2e_t3.py'de
+        sec("t3"); txt = pg.inner_text("#main"); print("T3:", txt[:300]); assert "Teyitli 3'lü ·" in txt and "Nasıl kurulur?" in txt and "Bugün henüz teyitli 3'lü yok" in txt, txt[:1000]
+        assert pg.locator('#ksec [data-sec="h4"]').count() == 0
         sec("teyit"); txt = pg.inner_text("#main"); print("TEYIT:", txt[:600])
         assert "Teyitli 2'li #1" in txt and "teyitli · oran düştü" in txt and "sabah 1,38, şimdi 1,30" in txt and "2/4" in txt and "98 TL" in txt and "MBS 1" in txt, txt[:1500]
         pg.screenshot(path="/tmp/kombine_teyit.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_teyit_m.png")

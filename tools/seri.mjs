@@ -9,7 +9,7 @@ const r3 = (x) => Math.round(x * 1000) / 1000;
 export const bankoGun = (days, today, ck = 'combo') => (d) => { const c = days[d]?.[ck]; if (!c) return { r: d < today ? '-' : null };
   return { r: c.res || null, p: c.p ?? null, odds: c.odds ?? null }; };
 /** Cok kuponlu gun (Teyitli 2'li): r: W hepsi tuttu, L hicbiri, K karisik, null bekliyor, '-' kupon yok; n, w, l, ret (1 birim/kupon) */
-export const t2Gun = (days, today) => (d) => { const C = days[d]?.t2 || []; if (!C.length) return { r: d < today ? '-' : null, n: 0 };
+export const t2Gun = (days, today, key = 't2') => (d) => { const C = days[d]?.[key] || []; if (!C.length) return { r: d < today ? '-' : null, n: 0 };
   const w = C.filter((c) => c.res === 'W').length, l = C.filter((c) => c.res === 'L').length, v = C.filter((c) => c.res === 'V').length, open = C.length - w - l - v;
   const ret = r3(C.reduce((a, c) => a + (c.res === 'W' ? c.odds : c.res === 'V' ? 1 : 0), 0)), p = r3(C.reduce((a, c) => a + c.p, 0));
   const r = open ? null : w + l === 0 ? 'V' : l === 0 ? 'W' : w === 0 ? 'L' : 'K';

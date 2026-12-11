@@ -91,7 +91,7 @@ public class T2Watch extends BroadcastReceiver {
         JSONArray list = new JSONObject(t).optJSONArray("list"); if (list == null) return;
         String seen = Store.read(c, KEY_SEEN); if (seen == null) seen = "";
         long now = System.currentTimeMillis();
-        StringBuilder body = new StringBuilder(); int n = 0; StringBuilder add = new StringBuilder();
+        StringBuilder body = new StringBuilder(); int n = 0; StringBuilder add = new StringBuilder(); java.util.LinkedHashSet<String> turler = new java.util.LinkedHashSet<>();
         for (int i = 0; i < list.length(); i++) {
             JSONObject k = list.getJSONObject(i); String id = k.optString("id");
             if (id.isEmpty() || seen.contains("|" + id + "|")) continue;
@@ -99,7 +99,8 @@ public class T2Watch extends BroadcastReceiver {
             add.append('|').append(id).append('|');
             if (t0 <= now) continue;
             n++; if (body.length() > 0) body.append("\n\n");
-            body.append(String.format(Locale.US, "Oran %.2f · ~%%%d", k.optDouble("odds"), Math.round(k.optDouble("p") * 100)));
+            String tur = k.optString("tur", "Teyitli 2'li"); turler.add(tur);
+            body.append(tur).append(String.format(Locale.US, " · oran %.2f · ~%%%d", k.optDouble("odds"), Math.round(k.optDouble("p") * 100)));
             JSONArray legs = k.optJSONArray("legs");
             for (int j = 0; legs != null && j < legs.length(); j++) { JSONObject l = legs.getJSONObject(j);
                 body.append("\n").append(hm(l.optString("t"))).append(" ").append(l.optString("h")).append("–").append(l.optString("a")).append(": ")
@@ -110,12 +111,13 @@ public class T2Watch extends BroadcastReceiver {
         Store.write(c, KEY_SEEN, all);
         if (n == 0) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CH, "Teyitli 2'li yayınlandı", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch = new NotificationChannel(CH, "Teyitli kupon yayınlandı", NotificationManager.IMPORTANCE_HIGH);
         ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
         ch.enableVibration(true); nm.createNotificationChannel(ch);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("view", "teyit");
         PendingIntent pi = PendingIntent.getActivity(c, 93, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String title = n == 1 ? "Teyitli 2'li yayınlandı ✓" : n + " yeni Teyitli 2'li yayınlandı ✓";
+        String ad = turler.size() == 1 ? turler.iterator().next() : "teyitli kupon";
+        String title = n == 1 ? ad + " yayınlandı ✓" : n + " yeni " + ad + " yayınlandı ✓";
         Notification nt = new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_ball).setContentTitle(title)
             .setContentText(body.toString().split("\n")[0]).setStyle(new Notification.BigTextStyle().bigText(body + "\nMaç saatine az kaldı; oynamadan önce güncel orana bakın. Eğlence içindir."))
             .setContentIntent(pi).setAutoCancel(true).setCategory(Notification.CATEGORY_RECOMMENDATION).build();

@@ -17,6 +17,7 @@ function legsNow() {
   const add = (l) => { if (!l?.id || l.res || /\|/.test(String(l.id))) return; const t = Date.parse(l.t); if (t > now - 3 * 36e5 && t < now + 2 * 864e5) out.push(l); };
   for (const T of Object.values(G.days)) {
     for (const k of KEYS) { const c = T?.[k]; for (const l of c?.legs || []) add(l); for (const l of c?.guncel?.legs || []) add(l); }
+    for (const c of [...(T?.t2 || []), ...(T?.t3 || [])]) for (const l of c.legs || []) add(l);   // teyitli 2'li / 3'lu maclari da
     for (const c of T?.t2 || []) for (const l of c.legs || []) add(l);
   }
   return out;
@@ -87,11 +88,11 @@ export function card() {
     <p class="muted" style="margin:6px 0 0">${hasNative() ? `Durum: <b>${esc(STATE[s] || s)}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}${W.length ? ` · takipte ${W.length} maç (ilki ${new Date(W[0].t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })})` : ' · bugün takip edilecek kupon maçı yok'}</p>
     <div class="row" style="gap:8px;margin-top:10px"><button id="gol-test" class="grow">Deneme: sesi ve şeridi göster</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12.5px">Banko, 3 oranlı, 4'lü kuponlar, güçlü seçimler ve teyitli 2'lideki maçlar izlenir. Uygulama açıkken ekranın altında şerit çıkar ve gol sesi çalar; kapalıyken telefon sesli bildirim gönderir (takım, skor, dakika, golü atan ve kupondaki seçimler). Maç saatlerinde “Canlı gol takibi” diye sessiz bir bildirim durur; oradan “Bugünlük kapat” diyebilirsin. Skorlar ESPN'den 30 saniyede bir okunur; gol bildirimi 30–90 saniye gecikebilir. VAR iptalleri de bildirilir.</p></div>
-  <div class="card" id="t2-card"><h2>✓ Teyitli 2'li bildirimi</h2>
-    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="t2-on" ${t2On() ? 'checked' : ''}> Teyitli 2'li yayınlanınca sesli bildir</label>
+  <div class="card" id="t2-card"><h2>✓ Teyitli kupon bildirimi (2'li ve 3'lü)</h2>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="t2-on" ${t2On() ? 'checked' : ''}> Teyitli 2'li ya da 3'lü yayınlanınca sesli bildir</label>
     <p class="muted" style="margin:6px 0 0">${t2Native() ? `Durum: <b>${esc(T2S[t2State()] || 'Açık')}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}</p>
     <div class="row" style="gap:8px;margin-top:10px"><button id="t2-test" class="grow">Şimdi kontrol et</button></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Teyitli 2'li, maç saatine 25–150 dakika kala oranlar teyit edilince kurulur; saati önceden belli değildir. Telefon 09:00–02:00 arası 15 dakikada bir çok küçük bir dosyaya (~1 KB) bakar, yeni kupon çıkınca maçlar, saatler ve oranlarla bildirim gönderir. Bildirime dokununca doğrudan Teyitli 2'li bölümü açılır. Pil tasarrufu modu bildirimi birkaç dakika geciktirebilir.</p></div>`;
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Teyitli 2'li ve 3'lü, maç saatine 25–150 dakika kala oranlar teyit edilince kurulur; saati önceden belli değildir. Telefon 09:00–02:00 arası 15 dakikada bir çok küçük bir dosyaya (~1 KB) bakar, yeni kupon çıkınca maçlar, saatler ve oranlarla bildirim gönderir. Bildirime dokununca doğrudan Teyitli 2'li bölümü açılır (3'lüler bir yanındaki bölümde). Pil tasarrufu modu bildirimi birkaç dakika geciktirebilir.</p></div>`;
 }
 export function bind(toast, re) {
   const on = document.getElementById('gol-on'); if (!on) return;

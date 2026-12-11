@@ -73,9 +73,9 @@ function couponCard(c, mode, ctx) {
     <button class="ksave" data-mode="${mode}" style="width:100%;margin-top:8px">Kuponu kaydet ve takip et</button></div>`;
 }
 const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
-  ['gol', 'football', 'Gol listeleri', 'KG · İY 0,5 · 1,5/2,5/3,5 Üst'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['h4', 'trending-up', "4'lü yüksek oran", 'orta · yüksek KG · KG (gollü)'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['sanal', 'ticket', 'Sanal oyun', 'sanal kasa · kupon · sistem'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
+  ['gol', 'football', 'Gol listeleri', 'KG · İY 0,5 · 1,5/2,5/3,5 Üst'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['t3', 'check-circle', "Teyitli 3'lü", 'maça yakın · 3 maç · genel / KG'], ['sanal', 'ticket', 'Sanal oyun', 'sanal kasa · kupon · sistem'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
   ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
-const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 'teyit', 'deger', 'iyms', 'karne', 'ogren', 'tarih']);
+const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 't3', 'teyit', 'deger', 'iyms', 'karne', 'ogren', 'tarih']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
   b.defter = defterBadge();
@@ -84,7 +84,7 @@ function secGrid(cur) {
   return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}">${icon(ic)}<b>${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
 }
 export function viewKombine(toast) {
-  let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol' }[sec] || 'ozet';
+  let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol', h4: 't3' }[sec] || 'ozet';
   const re = () => viewKombine(toast);
   const bindSec = () => { $('#ksec').onclick = (e) => { const b = e.target.closest('[data-sec]'); if (b) { write('kb_sec', b.dataset.sec); re(); window.scrollTo(0, 0); } }; };
   if (sec === 'para') { $('#main').innerHTML = secGrid('para') + '<div id="k-para"></div>'; bindSec(); viewPara(toast, $('#k-para')); return; }
