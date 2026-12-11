@@ -451,7 +451,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     }).filter(Boolean).sort((x, y) => y.p - x.p || y.p * y.odd - x.p * x.odd);
     let cands = build(true), kural = R.kg ? 'gollu-lig' : null; if (R.kg && cands.length < 4) { cands = build(false); kural = 'profil'; }
     if (R.kg && cands.length < 4) { cands = build('gevsek'); kural = 'gevsek'; }
-    const per = cands.slice(0, 4);
+    // ayni ligden en fazla 2 mac: ayni ligin ayni gunku maclari birlikte sasabilir (11 Aralik: 4'lu KG'nin 4 maci da Hollanda 2. ligi, 4'u de yatti)
+    const per = [], perLg = new Map(); for (const l of cands) { if ((perLg.get(l.lg) || 0) >= 2) continue; per.push(l); perLg.set(l.lg, (perLg.get(l.lg) || 0) + 1); if (per.length === 4) break; }
     if (per.length === 4) {
       day[ck] = { built: NOW.toISOString(), odds: r3(per.reduce((a, l) => a * l.odd, 1)), p: r3(per.reduce((a, l) => a * l.p, 1)), pool: cands.length, legs: per, ...(kural ? { kural } : {}) };
       for (const l of per) usedH4.set(l.id, (usedH4.get(l.id) || 0) + 1); if (day.eksik) delete day.eksik[ck];
@@ -663,6 +664,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       for (const L of byM.values()) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (L[i] && L[j] && !compatMk(L[i], L[j])) bad++;
       add('Çelişen seçim', bad ? 'uyari' : 'iyi', bad ? `${bad} çift` : 'yok', 'aynı maçta birlikte tutamayacak iki seçim'); }
     { let bad = 0; for (const k of CK) for (const l of day[k]?.legs || []) { const x = day.story?.[l.id]; if (x && pickHit(l.mk, ...x) === false) bad++; } add('Kupon-skor hikâyesi', bad ? 'uyari' : 'iyi', bad ? `${bad} seçim` : 'uyumlu'); }
+    { let bad = 0; for (const k of ['h4orta', 'h4yuksek', 'h4kg']) { const c = new Map(); for (const l of day[k]?.legs || []) c.set(l.lg, (c.get(l.lg) || 0) + 1); if (Math.max(0, ...c.values()) > 2) bad++; }
+      add("4'lü kupon lig dağılımı", bad ? 'uyari' : 'iyi', bad ? `${bad} kuponda aynı ligden 3+ maç` : 'dengeli', 'aynı ligin aynı günkü maçları birlikte şaşabilir'); }
     { const bad = allLegs.filter((l) => l.odd != null && (l.odd < 1.01 || l.odd > 200)).length; add('Oran mantığı', bad ? 'hata' : 'iyi', bad ? `${bad} şüpheli oran` : 'normal'); }
     { const late = allLegs.filter((l) => !l.res && !/^fdx\|/.test(String(l.id)) && now - Date.parse(l.t) > 4 * 36e5).length; add('Sonuç gecikmesi', late > 10 ? 'uyari' : 'iyi', late ? `${late} seçimin sonucu 4 saattir yok` : 'yok'); }
     if (!early && hr >= 14) { const n = (day.t2 || []).length, ok = T2DBG?.gecti || 0; add("Teyitli 2'li", n ? 'iyi' : ok >= 2 ? 'hata' : 'iyi', n ? `${n} kupon` : ok >= 2 ? `${ok} uygun aday var ama kupon kurulmadı` : 'uygun aday yok', T2DBG ? Object.entries(T2DBG).map(([k, v]) => `${k} ${v}`).join(' · ') : ''); }

@@ -47,6 +47,13 @@ try:
         pg.click('[data-t="eval"]'); print("karne:", pg.inner_text("#b-body .tiles").replace("\n", " ")[:300]); assert "Ev avantajı (veriden)" in pg.inner_text("#b-body"); pg.screenshot(path="/tmp/phone_bb_eval.png")
         pg.click('[data-t="table"]'); assert pg.locator("#b-body tbody tr").count() == 20
         pg.click('#nav [data-v="roulette"]'); pg.click('#nav [data-v="basket"]'); assert pg.input_value("#b-lg") == "euroleague" and pg.locator("#b-tabs").count() == 1
+        # model toplam sayida zayif (karne beklenenin %85'inin altinda): taraf onerilmez, Baraj farki sekmesinde uyari
+        pg.evaluate("() => { const o = JSON.parse(localStorage.getItem('aad.bb_oran')); o.sum = { all: { n: 225, w: 103, exp: 138.7, pl: -56.8 }, U: { n: 159, w: 65, exp: 98.1, pl: -52.7 }, A: { n: 66, w: 38, exp: 40.6, pl: -4 } }; localStorage.setItem('aad.bb_oran', JSON.stringify(o)); }")
+        pg.reload(); pg.wait_for_timeout(500); pg.click('#nav [data-v="basket"]'); pg.wait_for_timeout(500)
+        pg.select_option("#b-lg", "all"); pg.wait_for_selector("#b-tabs", timeout=20000); pg.click('#b-tabs [data-t="games"]'); pg.wait_for_timeout(300)
+        cz = pg.locator("#b-body .card", has_text="baraj 140,5").first.inner_text(); print("zayif model:", cz.replace("\n", " | ")[-330:])
+        assert "taraf önerilmiyor" in cz and "103 kez" in cz and "ÜST +" not in cz, cz
+        pg.click('#b-tabs [data-t="line"]'); pg.wait_for_timeout(300); lz = pg.inner_text("#b-body"); assert "model barajı yenemiyor" in lz and "Taraf (bilgi)" in lz, lz[:400]
         print("hatalar:", errs); b.close()
 finally:
     srv.terminate()

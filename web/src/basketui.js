@@ -84,7 +84,14 @@ function confNote(p, ev = st.ev) {
 function totalLine(p, key) {
   const O = B.loadLines(), x = key && O?.g?.[key]; if (!x?.tot) return { tile: '', text: '' };
   const [L, oA, oU] = x.tot, d = p.total - L, lg = key.split('|')[0], sd = O.ts?.[lg] || 18, pu = 1 - B.phi((L - p.total) / sd);
-  const side = Math.abs(d) < 1.5 ? null : d > 0 ? 'ÜST' : 'ALT', cls = side === 'ÜST' ? 'hit' : side === 'ALT' ? 'miss' : '';
+  // Modelin toplam tahmini barajla kiyaslaninca gecmiste beklenenden kotu cikti (12 Aralik: 225 macta 103 dogru, beklenen 139;
+  // ozellikle "ÜST" dedigi 159 macin 65'i tuttu). Karne en az 100 macta beklenenin %85'inin altindaysa model taraf ONERMEZ:
+  // baraj ve iddaa ihtimali gosterilir, model yalnizca bilgi olarak yazilir.
+  const S = O.sum?.all, zayif = S?.n >= 100 && S.w < 0.85 * S.exp;
+  const side0 = Math.abs(d) < 1.5 ? null : d > 0 ? 'ÜST' : 'ALT', side = zayif ? null : side0, cls = side === 'ÜST' ? 'hit' : side === 'ALT' ? 'miss' : '';
+  if (zayif) { const pi = x.pu != null ? x.pu : (1 / oU) / (1 / oA + 1 / oU);
+    return { tile: `<span class="tline">baraj ${num(L)} · iddaa Üst ${pct(pi, 0)}</span>`,
+      text: `<br>Toplam sayı: iddaa barajı <b>${num(L)}</b> (Alt ${num(oA, 2)} / Üst ${num(oU, 2)}), iddaa'ya göre Üst ihtimali ${pct(pi, 0)}. Model ${num(p.total)} bekliyor${side0 ? ` (${side0.toLowerCase()} tarafı)` : ''}, ama modelin toplam tahmini son ${S.n} maçta barajın doğru tarafını ${S.w} kez buldu (beklenen ${Math.round(S.exp)}); bu yüzden taraf önerilmiyor.` }; }
   const tile = `<span class="tline">baraj ${num(L)} · <b class="${cls}">${side ? `${side} ${d > 0 ? '+' : '−'}${num(Math.abs(d))}` : 'barajda'}</b></span>`;
   const mp = side === 'ALT' ? 1 - pu : pu, mk = x.pu != null ? (side === 'ALT' ? 1 - x.pu : x.pu) : null;
   const text = `<br>Toplam sayı: iddaa barajı <b>${num(L)}</b> (Alt ${num(oA, 2)} / Üst ${num(oU, 2)}). Model ${num(p.total)} bekliyor → ${side ? `<b class="${cls}">${side}</b> tarafı, model olasılığı ${pct(mp, 0)}${mk != null ? ` · iddaa ${pct(mk, 0)}` : ''}${Math.abs(mp - 0.5) < 0.06 ? ' (fark küçük, güçlü sinyal değil)' : ''}` : 'baraja çok yakın, belirgin taraf yok'}.`;
@@ -244,13 +251,14 @@ function allLines(ls) {
   }
   rows.sort((a, b) => b.pm - a.pm);
   const S = O?.sum, k = (o, t) => (o?.n ? `<div class="pa-k"><span>${t}</span><span><b>${o.w}/${o.n}</b> <span class="muted">(%${Math.round((o.w / o.n) * 100)}, beklenen ${num(o.exp, 1)}, kâr <b class="${o.pl > 0 ? 'hit' : o.pl < 0 ? 'miss' : ''}">${o.pl > 0 ? '+' : ''}${num(o.pl, 1)}</b> birim)</span></span></div>` : '');
-  $('#b-body').innerHTML = `<div class="card"><h2>Baraj farkı <span class="tag">toplam sayı</span></h2>
+  const zayif = S?.all?.n >= 100 && S.all.w < 0.85 * S.all.exp;
+  $('#b-body').innerHTML = `${zayif ? `<div class="card" style="border-color:var(--bad)"><h2 class="miss">Dikkat: model barajı yenemiyor</h2><p style="margin:0">Modelin toplam sayı tahmini son ${S.all.n} maçta barajın doğru tarafını ${S.all.w} kez buldu, beklenen ${Math.round(S.all.exp)} idi; "Üst" dediği maçların yalnızca %${Math.round((100 * S.U.w) / Math.max(1, S.U.n))}'i tuttu. Aşağıdaki "Taraf" sütunu yalnızca bilgi içindir, oynamak için kullanma; karne düzelirse uyarı kendiliğinden kalkar.</p></div>` : ''}<div class="card"><h2>Baraj farkı <span class="tag">toplam sayı</span></h2>
     <p class="muted" style="margin:0">Modelin beklediği toplam sayının iddaa barajından en çok ayrıldığı maçlar üstte. Basketbolda barajlar çok isabetlidir; model ile baraj ayrıştığında çoğu zaman haklı olan barajdır (sakatlık, dinlenme, tempo bilgisi). Aşağıdaki karne bunun gerçekte nasıl gittiğini ölçer.</p></div>
     <div class="card"><h2>Karne <span class="tag">son 60 gün</span></h2>${S?.all?.n ? k(S.all, 'Hepsi (%58+)') + k(S.strong, 'Güçlü (%65+)') + k(S.U, 'Üst tarafı') + k(S.A, 'Alt tarafı') : '<p class="muted" style="margin:0">Sonuçlar birikiyor; ilk maçlar bitince burada görünecek. Birkaç yüz maç olmadan karar verme.</p>'}
       ${O?.recent?.length ? `<details><summary class="muted">Son biten maçlar</summary>${O.recent.map((x) => `<div class="muted">${x.res === 'W' ? '<b class="hit">✓</b>' : '<b class="miss">✗</b>'} ${esc(x.a)} @ ${esc(x.h)}: baraj ${num(x.L)} ${x.side === 'U' ? 'Üst' : 'Alt'} (model ${num(x.T)}) → ${x.sc[0] + x.sc[1]}</div>`).join('')}</details>` : ''}</div>
     ${rows.length ? rows.slice(0, 40).map((r) => `<div class="card"><p class="lgtag">${esc(r.l.name)}</p><h2>${esc(r.away)} <span class="muted">@</span> ${esc(r.home)}</h2>
       <p class="muted" style="margin:-4px 0 8px">${trTime(r.utc)} (Türkiye saati)</p>
-      <div class="tiles"><div class="tile"><span>iddaa barajı</span><b>${num(r.L)}</b></div><div class="tile"><span>Model</span><b>${num(r.T)}</b></div><div class="tile ${r.pm >= 0.62 ? 'gold' : ''}"><span>Taraf</span><b class="${r.side === 'ÜST' ? 'hit' : 'miss'}">${r.side} ${pct(r.pm, 0)}</b></div></div>
+      <div class="tiles"><div class="tile"><span>iddaa barajı</span><b>${num(r.L)}</b></div><div class="tile"><span>Model</span><b>${num(r.T)}</b></div><div class="tile ${r.pm >= 0.62 && !zayif ? 'gold' : ''}"><span>Taraf${zayif ? ' (bilgi)' : ''}</span><b class="${r.side === 'ÜST' ? 'hit' : 'miss'}">${r.side} ${pct(r.pm, 0)}</b></div></div>
       <p class="muted" style="margin:6px 0 0">Fark ${r.T - r.L > 0 ? '+' : '−'}${num(Math.abs(r.T - r.L))} sayı · ${r.side} oranı ${num(r.odd, 2)}${r.mk != null ? ` · iddaa'ya göre ${pct(r.mk, 0)}` : ''}</p></div>`).join('')
       : `<div class="card"><p class="muted">${O ? 'Önümüzdeki 3 günde barajı bilinen maç yok (iddaa bülteninde olmayan ligler gösterilmez).' : 'Baraj verisi henüz inmedi; biraz sonra tekrar bak.'}</p></div>`}`;
 }
