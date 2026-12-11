@@ -1,7 +1,7 @@
 // Kombine sekmesinin "Gunluk" bolumu: veri hattinin iddaa oranlariyla her sabah dondurdugu banko kombine,
 // 6+ gol ve iki yarida KG listeleri; dunun sonuclari ve 15 gunluk deneme.
 import { liveTag } from './livekupon.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { esc, num } from './ui.js';
 import { icon } from './icons.js';
 import { cmbLabel } from './oran.js';
@@ -312,7 +312,7 @@ function hfPair(T) {
 function gucluCard(g, title, past) {
   if (!g) return '';
   const rows = g.legs.map((l, i) => `<div class="kleg"><div>${past || l.res ? mark(l.res) + ' ' : `${i + 1}. `}<b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}${liveTag(l)}<div class="klabel">${esc(l.label)}</div><div class="muted">${hm(l.t)} · ${esc(l.ln || l.lg)}${l.mbs ? ` · MBS ${l.mbs}` : ''}</div></div>
-    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">oran ${o2(l.odd)}</div></div></div>`).join('');
+    <div class="kpick"><b>${pct(l.p)}</b><div class="muted">oran ${o2(l.odd)}</div>${past || l.res || Date.parse(l.t) <= Date.now() ? '' : oynaBtn(l)}</div></div>`).join('');
   const exp = g.legs.reduce((a, l) => a + l.p, 0);
   return `<div class="card kcard guclu"><h2>${title} <span class="tag">${g.n ? `${g.hits}/${g.n} tuttu` : `beklenen ${num(exp, 1)} / ${g.legs.length}`}</span></h2>${past ? '' : '<p class="muted" style="margin:0 0 6px">Her maçtan tek seçim: maç sonucu, çifte şans, alt/üst, KG, ilk yarı ve birleşik bahisler arasından tutma ihtimali en yüksek olan (%70 ve üstü, iddaa oranı en az 1,20). Tek tek ya da 2\'li oynanır; çoğu tutar ama hepsi birden tutmaz.</p>'}${rows}</div>`;
 }
@@ -322,8 +322,8 @@ function gunOzet(T) {
   const t2 = (T.t2 || []).filter((c) => !c.res).slice(-1)[0], dg = (T.deger?.items || []).filter((l) => Date.parse(l.t) > now);
   if (!top.length && !t2 && !dg.length) return '';
   return `<div class="card"><h2>${icon('check-circle')} Günün özeti</h2><div class="ozg">
-    ${top.map((l, i) => `<div class="ozr"><div><b>${i + 1}.</b> ${esc(l.h)} – ${esc(l.a)} <span class="muted">· ${hm(l.t)}</span></div><div><b>${esc(l.label)}</b> <span class="muted">· oran ${o2(l.close > 1 ? l.close : l.odd)} · tutma ihtimali ${pct(l.p)}</span></div>${tyTag(l)}</div>`).join('')}
-    ${t2 ? `<div class="ozr"><b>${icon('check-circle')} Teyitli 2'li</b> <span class="muted">· oran ${o2(t2.odds)} · %${Math.round(100 * t2.p)}</span><div class="muted" style="font-size:12.5px">${t2.legs.map((l) => `${esc(l.h)} – ${esc(l.a)}: ${esc(l.label)}`).join(' · ')}</div></div>` : ''}
+    ${top.map((l, i) => `<div class="ozr"><div><b>${i + 1}.</b> ${esc(l.h)} – ${esc(l.a)} <span class="muted">· ${hm(l.t)}</span></div><div><b>${esc(l.label)}</b> <span class="muted">· oran ${o2(l.close > 1 ? l.close : l.odd)} · tutma ihtimali ${pct(l.p)}</span></div>${tyTag(l)}${oynaBtn({ ...l, odd: l.close > 1 ? l.close : l.odd })}</div>`).join('')}
+    ${t2 ? `<div class="ozr"><b>${icon('check-circle')} Teyitli 2'li</b> <span class="muted">· oran ${o2(t2.odds)} · %${Math.round(100 * t2.p)}</span><div class="muted" style="font-size:12.5px">${t2.legs.map((l) => `${esc(l.h)} – ${esc(l.a)}: ${esc(l.label)}`).join(' · ')}</div>${t2.legs.some((l) => Date.parse(l.t) <= now) ? '' : oynaAllBtn(t2.legs)}</div>` : ''}
     ${dg.length ? `<div class="ozr"><b>${icon('gem')} Değer radarı</b> <span class="muted">· ${dg.length} seçimde iddaa oranı dünya adil oranının üstünde</span></div>` : ''}
   </div><p class="muted" style="margin:6px 0 0;font-size:12.5px"><b>Ne zaman oynamalı?</b> Sabah çıkan seçimi hemen oynama; maça 1,5 saat kala her seçimin altında teyit yazısı çıkar. “Teyit yok · oran yükseldi” olanı çıkar: oranı %10+ yükselen seçimler maç saatindeki orana göre bile yarı yarıya az tuttu. Önce limitini koy, küçük tutarla ve az maçlı oyna.</p></div>`;
 }

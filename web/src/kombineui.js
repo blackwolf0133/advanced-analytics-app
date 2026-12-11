@@ -2,7 +2,7 @@
 import * as K from './kombine.js';
 import * as T from './today.js';
 import * as B from './basket.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, pct, num } from './ui.js';
 import { icon } from './icons.js';
 import { httpGet } from './net.js';

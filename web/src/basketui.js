@@ -1,6 +1,6 @@
 // Basketbol ekrani: butun ligler.
 import * as B from './basket.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, pct, num } from './ui.js';
 import { httpGet } from './net.js';
 import { fetchLive } from './bblive.js';

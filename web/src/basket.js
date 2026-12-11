@@ -1,7 +1,7 @@
 // Basketbol: butun ligler (NBA, WNBA, G League, NCAA, NBL, EuroLeague, EuroCup, Turkiye ligleri).
 // Veri uygulamanin kendi gunluk veri dalindan gelir (GitHub Actions her gun ESPN, EuroLeague ve TBF'den toplar).
 // Model rating.js'tedir: zaman agirlikli guc puani + veriden olculen ev avantaji. Hesaplar telefonda yapilir.
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import * as R from './rating.js';
 
 export const VERI = ['https://raw.githubusercontent.com/blackwolf0133/advanced-analytics-app/veri/', 'https://cdn.jsdelivr.net/gh/blackwolf0133/advanced-analytics-app@veri/'];

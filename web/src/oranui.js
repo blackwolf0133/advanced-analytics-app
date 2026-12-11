@@ -1,7 +1,7 @@
 // Futbol -> Oran hareketi: iddaa oranlarinin acilistan bu yana degisimi (dusen kirmizi, yukselen yesil), piyasa ve model
 // karsilastirmasi, degerli oran isareti ve mac bazinda analiz. Veri hatti saatte bir kaydeder; telefon "Simdi yenile" ile
 // iddaa'dan guncel oranlari dogrudan da ceker.
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, num } from './ui.js';
 import { icon } from './icons.js';
 import { httpGet } from './net.js';

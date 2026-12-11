@@ -1,7 +1,7 @@
 // Futbol ekrani.
 import * as F from './football.js';
 import * as S from './fbsources.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, pct, num } from './ui.js';
 import { httpGet } from './net.js';
 import { viewToday, stop as stopToday } from './todayui.js';

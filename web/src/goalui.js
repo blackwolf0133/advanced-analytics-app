@@ -1,7 +1,7 @@
 // Gol bildirimi: bugunku kuponlardaki (banko, 3 oranli, 4'luler, guclu secimler, teyitli 2'li) futbol maclari telefondaki
 // canli takip servisine verilir. Gol olunca uygulama aciksa ekranin altinda serit + gol sesi, kapaliysa sesli bildirim gelir.
 // Skor ESPN'den 30 sn'de bir okunur; ESPN'in gecikmesi kadar (genelde 30-90 sn) gec gelebilir.
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { esc } from './ui.js';
 import { loadDaily } from './gunlukui.js';
 import { footState } from './livekupon.js';

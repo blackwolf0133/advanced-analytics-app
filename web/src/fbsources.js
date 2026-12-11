@@ -3,7 +3,7 @@
 // fdn : football-data.co.uk ek ligler (tek dosyada butun sezonlar, oranlarla)
 // om  : open-matchday (GitHub, her gun guncellenen ucretsiz CSV; yalnizca bu sezon, oran yok)
 // milli: milli takimlar (martj42/international_results, CC0; uygulamanin kendi gunluk veri dalindan)
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { ukToUtc, currentSeason } from './football.js';
 
 const FD = 'https://www.football-data.co.uk/';

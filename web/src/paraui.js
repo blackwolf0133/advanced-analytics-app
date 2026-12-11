@@ -1,5 +1,5 @@
 // Kombine -> Para akisi: ABD'de yasal bahis sirketlerinde halkin bahis ve para yuzdeleri (Action Network konsensusu).
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, num } from './ui.js';
 import { icon } from './icons.js';
 import { httpGet } from './net.js';

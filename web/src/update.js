@@ -1,7 +1,7 @@
 // Uygulama ici guncelleme: GitHub'daki son surum numarasi (app/build.gradle) okunur. Yeni surum varsa telefon APK'yi
 // GitHub surumlerinden indirir, dogrular (ayni paket, daha yeni surum) ve Android'in kurulum onay ekranini acar.
 // Hicbir sey sessizce kurulmaz: Android her guncellemede "Guncelle" onayi ister.
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { esc } from './ui.js';
 import { httpGet } from './net.js';
 import { icon } from './icons.js';

@@ -1,6 +1,6 @@
 // Futbol "Bugun" ekrani: istenen ligler isaretlenir, maclar tek listede; 1X2, skor, ilk yari / ikinci yari tahmini; canli skor.
 import * as T from './today.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, pct, num } from './ui.js';
 import { icon } from './icons.js';
 import { httpGet } from './net.js';

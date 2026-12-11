@@ -126,6 +126,7 @@ try:
         sv = json.loads(pg.evaluate("localStorage.getItem('aad.kb_saved')")); assert len(sv) == 1 and len(sv[0]["legs"]) == 3
         ids = [l["id"] for l in sv[0]["legs"]]
         pg.evaluate("(ids) => { const g = JSON.parse(localStorage.getItem('aad.fg_gun')); for (const m of g.matches) if (ids.includes(m.id)) { m.st = 'post'; m.r = [3, 0]; } localStorage.setItem('aad.fg_gun', JSON.stringify(g)); }", ids)
+        pg.reload(); pg.wait_for_timeout(500); pg.click('#nav [data-v="kombine"]'); pg.wait_for_timeout(300)   # uygulama buyuk veriyi bellekte tutar: disaridan degisince yeniden yukle
         sec("mine"); pg.wait_for_selector(".ksaved")
         s = pg.inner_text(".ksaved"); print("kayitli:", s.replace("\n", " | ")); assert "✓" in s or "✗" in s
         assert "1 kupon" in pg.inner_text('#ksec [data-sec="mine"]')

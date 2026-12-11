@@ -50,7 +50,12 @@ try:
         pg.click("#sn-oyna"); pg.wait_for_timeout(300)
         S = pg.evaluate("JSON.parse(localStorage.getItem('aad.sanal'))"); k = S["kuponlar"][0]; print("KUPON KAYIT:", {x: k[x] for x in ("no", "sizes", "misli", "kolon", "tutar", "max")}, "kasa", S["kasa"])
         assert k["sizes"] == [2] and k["kolon"] == 3 and k["tutar"] == 60 and S["kasa"] == 940 and S["slip"] == []
-        t = pg.inner_text("#main"); assert "#1 · Sistem 2" in t and "sürüyor" in t
+        t = pg.inner_text("#main"); assert "#1 · Sistem 2" in t and "Sürüyor · 0/3" in t and "Kupon Tutarı" in t and "Maks. Kazanç" in t and "Maç Sonucu:" in t, t
+        # canli skor: 201 canli 1-0 (MS 1 su an tutuyor), 202 baslamadi
+        pg.evaluate("g => localStorage.setItem('aad.fg_gun', JSON.stringify(g))", {"matches": [{"id": "201", "lg": "eng.1", "st": "in", "r": [1, 0], "r1": [1, 0], "clock": "67'", "sn": "2nd Half"}]}); pg.reload(); pg.wait_for_timeout(400)   # uygulama buyuk veriyi bellekte tutar: disari yazinca yeniden yukle
+        pg.evaluate("() => { localStorage.setItem('aad.kb_sec', JSON.stringify('banko')); }"); sec(pg, "sanal")
+        t = pg.inner_text("#sn-kuponlar"); print("CANLI:", t.replace("\n", " | ")[:400]); assert "1 - 0" in t and "Canlı · şu an tutuyor" in t and "67'" in t, t
+        pg.locator(".snc").first.screenshot(path="/tmp/sanal_kupon.png")
         pg.screenshot(path="/tmp/sanal_oyun.png", full_page=True)
         # sonuc: 201 W, 202 L, 204 W (KGY 2.0) -> tutan kolon 201x204 = 1.5*2 = 3 x 20 misli = 60
         legs = k["legs"]; ids = [l["id"] for l in legs]; print("ids", ids)
@@ -59,19 +64,19 @@ try:
             l["res"] = {"201": "W", "202": "L", "203": "W"}[l["id"]]
         pg.evaluate("d => localStorage.setItem('aad.fg_daily', JSON.stringify(d))", D)
         # 204 KGY: gunluk veride KGV var (farkli pazar) -> skordan hesaplanir
-        pg.evaluate("g => localStorage.setItem('aad.fg_gun', JSON.stringify(g))", {"matches": [{"id": "204", "st": "post", "r": [2, 0], "r1": [1, 0]}]})
+        pg.evaluate("g => localStorage.setItem('aad.fg_gun', JSON.stringify(g))", {"matches": [{"id": "204", "st": "post", "r": [2, 0], "r1": [1, 0]}]}); pg.reload(); pg.wait_for_timeout(400)
         sec(pg, "sanal"); S = pg.evaluate("JSON.parse(localStorage.getItem('aad.sanal'))"); k = S["kuponlar"][0]
         marks = {l["id"]: l["res"] for l in k["legs"]}; print("SONUC:", marks, k.get("odeme"), S["kasa"])
         exp = {i: r for i, r in {"201": "W", "202": "L", "203": "W", "204": "W"}.items() if i in ids}
         assert marks == exp, marks
         W = [l for l in k["legs"] if l["res"] == "W"]; pay = round(sum(a["odd"] * c["odd"] for i, a in enumerate(W) for c in W[i + 1:]) * 20, 2)
         assert k["res"] == ("W" if pay else "L") and k["odeme"] == pay and S["kasa"] == round(940 + pay, 2)
-        t = pg.inner_text("#main"); assert ("kazandı" in t) if pay else ("kaybetti" in t)
+        t = pg.inner_text("#main"); assert ("Kazandı" in t) if pay else ("Kaybetti" in t)
         # tekrar acinca bir daha odenmez
         sec(pg, "banko"); sec(pg, "sanal"); assert pg.evaluate("JSON.parse(localStorage.getItem('aad.sanal')).kasa") == S["kasa"]
         pg.click("#sn-sifir"); pg.wait_for_timeout(100); assert "Emin misin" in pg.inner_text("#sn-sifir"); pg.click("#sn-sifir"); pg.wait_for_timeout(200)
         assert "Sanal kasanı oluştur" in pg.inner_text("#main")
-        pg.evaluate("localStorage.removeItem('aad.fg_gun')")  # sahte fg_gun (yalniz sonuc) futbol ekrani icin eksik
+        pg.evaluate("localStorage.removeItem('aad.fg_gun')"); pg.reload(); pg.wait_for_timeout(400)  # sahte fg_gun (yalniz sonuc) futbol ekrani icin eksik
         # diger ekranlar bozulmadi
         for v in ("football", "roulette", "settings"): pg.click(f'#nav [data-v="{v}"]'); pg.wait_for_timeout(200)
         b.close()

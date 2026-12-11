@@ -1,6 +1,6 @@
 // Futbol: veri ayristirma ve modeller. Her sey telefonda calisir.
 // Veri: football-data.co.uk (ucretsiz CSV; mac sonuclari ve bahis oranlari). Sakatlik, kadro ve xG bilgisi yoktur.
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 
 export const LEAGUES = { T1: 'Türkiye · Süper Lig', E0: 'İngiltere · Premier League', E1: 'İngiltere · Championship', E2: 'İngiltere · League One', E3: 'İngiltere · League Two',
   SP1: 'İspanya · La Liga', SP2: 'İspanya · La Liga 2', D1: 'Almanya · Bundesliga', D2: 'Almanya · 2. Bundesliga', I1: 'İtalya · Serie A', I2: 'İtalya · Serie B',

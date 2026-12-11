@@ -1,6 +1,6 @@
 // Kombine -> Oyun defterim: gercekten oynadigin kuponlar (tutar, oran), kar / zarar ve kendi koydugun haftalik limit.
 // Sanal kasa uygulamanin performansini gosterir; defter senin gercek durumunu. Veriler yalnizca telefonda (yedeklemeye dahil).
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { $, esc, num } from './ui.js';
 import { icon } from './icons.js';
 import { loadDaily, loadDailyB } from './gunlukui.js';

@@ -22,7 +22,8 @@ try:
         assert "15 günlük seri · Teyitli 2'li" in last and "Kutuda o günün tutan / toplam kupon" in last, last
         pg.locator(".card", has_text="15 günlük seri · Teyitli 2'li").first.screenshot(path="/tmp/seri_t2.png")
         sec(pg, "basket"); t = pg.locator(".card", has_text="15 günlük seri · basketbol banko").first.inner_text(); print("BASKET:", t.replace("\n", " | ")[:400]); assert "Seri 1" in t and "15. gün" in t
-        sec(pg, "ozet"); t = pg.inner_text("#main"); i = t.find("15 günlük seriler"); print("OZET:", t[i:i + 300].replace("\n", " | ")); assert i >= 0 and "Teyitli 2'li" in t[i:i + 300]
+        sec(pg, "ozet"); n1 = pg.locator(".ozr [data-oyna]").count(); n2 = pg.locator(".kcard.guclu [data-oyna]").count(); print("ozet oyna:", n1, "guclu oyna:", n2); assert n2 >= 1
+        t = pg.inner_text("#main"); i = t.find("15 günlük seriler"); print("OZET:", t[i:i + 300].replace("\n", " | ")); assert i >= 0 and "Teyitli 2'li" in t[i:i + 300]
         b.close()
 finally: srv.terminate()
 assert not errs, errs

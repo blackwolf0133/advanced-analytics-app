@@ -1,5 +1,5 @@
 // Futbol "Bugun": butun liglerin maclari ve tahminleri (gunluk veri hattindan), canli skorlar (dogrudan ESPN'den).
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { parseEvents } from './espn.js';
 
 export const VERI = ['https://raw.githubusercontent.com/blackwolf0133/advanced-analytics-app/veri/', 'https://cdn.jsdelivr.net/gh/blackwolf0133/advanced-analytics-app@veri/'];

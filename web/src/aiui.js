@@ -1,6 +1,6 @@
 // YZ ortak analiz: ayarlar, calistirma, sonuc karti.
 import { PROVIDERS, DEFAULT_ON, matchBrief, debate } from './aicore.js';
-import { read, write } from './store.js';
+import { read, write } from './veristore.js';
 import { httpPost } from './net.js';
 import { $, esc, pct, num } from './ui.js';
 import { icon } from './icons.js';
