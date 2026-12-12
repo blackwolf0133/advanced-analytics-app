@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        T2Watch.schedule(this);   // teyitli kupon kontrol zinciri koptuysa (uygulama kapatildi vb.) yeniden kurulur
         front = this;
         web.evaluateJavascript("window.AAD&&AAD.onResume()", null);
         openFrom(getIntent());
@@ -319,6 +320,22 @@ public class MainActivity extends Activity {
             if (!T2Watch.enabled(MainActivity.this)) return "kapali";
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return "izin";
             return "acik";
+        }
+
+        /** Pil optimizasyonu: "serbest" (uygulama muaf, arka plan kontrolu gecikmez) ya da "kisitli". */
+        @JavascriptInterface
+        public String batteryState() {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()) ? "serbest" : "kisitli";
+        }
+
+        /** Android'in "pil optimizasyonunu kapat" iznini sorar (teyitli kupon ve gol bildirimleri gecikmesin). */
+        @JavascriptInterface
+        public void askBattery() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { } }
+            });
         }
 
         /** Deneme: f/t2.json'a hemen bakar (yeni kupon yoksa bildirim cikmaz). */

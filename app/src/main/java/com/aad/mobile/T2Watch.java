@@ -32,34 +32,35 @@ import java.util.TimeZone;
  */
 public class T2Watch extends BroadcastReceiver {
     static final String KEY_ON = "t2_on", KEY_SEEN = "t2_seen", CH = "teyit2";
-    static final long STEP = 15 * 60000L;
+    static final long STEP = 10 * 60000L;
     private static final String[] BASES = {
         "https://raw.githubusercontent.com/blackwolf0133/advanced-analytics-app/veri/",
         "https://cdn.jsdelivr.net/gh/blackwolf0133/advanced-analytics-app@veri/"};
 
     static boolean enabled(Context c) { return !"false".equals(Store.read(c, KEY_ON).trim()); }
 
-    /** Bir sonraki kontrol: 15 dk sonra; gece 02:00-09:00 arasi kupon kurulmadigi icin 09:00'a atlar. */
+    /**
+     * Bir sonraki kontrol: 10 dakika sonra, gunun her saati (12 Aralik'a kadar 02:00-09:00 arasi kontrol yoktu; sabah 07:00'de
+     * kurulan, Avustralya / Japonya maclarindan olusan kupon bu yuzden zamaninda bildirilemedi).
+     */
     static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent pi = PendingIntent.getBroadcast(c, 92, new Intent(c, T2Watch.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         am.cancel(pi);
         if (!enabled(c)) return;
         long next = System.currentTimeMillis() + STEP;
-        Calendar k = Calendar.getInstance(TimeZone.getTimeZone("Europe/Istanbul")); k.setTimeInMillis(next);
-        int h = k.get(Calendar.HOUR_OF_DAY);
-        if (h >= 2 && h < 9) { k.set(Calendar.HOUR_OF_DAY, 9); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0); next = k.getTimeInMillis(); }
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
     }
 
     @Override
     public void onReceive(Context c, Intent intent) {
-        final PendingResult pr = goAsync();
         final Context app = c.getApplicationContext();
-        new Thread(() -> {
-            try { check(app); } catch (Exception ignored) { } finally { schedule(app); pr.finish(); }
-        }, "aad-t2").start();
+        schedule(app);   // zincir once kurulur: kontrol takilsa bile bir sonraki alarm kaybolmaz
+        // once kisa on plan hizmeti (pil tasarrufunda da internet var); baslatilamazsa eski yol (yalnizca telefon uyaniksa calisir)
+        try { app.startForegroundService(new Intent(app, T2Service.class)); return; } catch (Exception ignored) { }
+        final PendingResult pr = goAsync();
+        new Thread(() -> { try { check(app); } catch (Exception ignored) { } finally { pr.finish(); } }, "aad-t2").start();
     }
 
     private static String get(String path) {
@@ -97,10 +98,10 @@ public class T2Watch extends BroadcastReceiver {
             if (id.isEmpty() || seen.contains("|" + id + "|")) continue;
             long t0; try { t0 = java.time.Instant.parse(k.optString("t")).toEpochMilli(); } catch (Exception e) { t0 = 0; }
             add.append('|').append(id).append('|');
-            if (t0 <= now) continue;
+            if (t0 <= now + 3 * 60000L) continue;   // maca 3 dakikadan az kaldiysa ya da basladiysa bildirilmez
             n++; if (body.length() > 0) body.append("\n\n");
             String tur = k.optString("tur", "Teyitli 2'li"); turler.add(tur);
-            body.append(tur).append(String.format(Locale.US, " · oran %.2f · ~%%%d", k.optDouble("odds"), Math.round(k.optDouble("p") * 100)));
+            body.append(tur).append(String.format(Locale.US, " · oran %.2f · ~%%%d · ilk maç %d dk sonra", k.optDouble("odds"), Math.round(k.optDouble("p") * 100), (t0 - now) / 60000L));
             JSONArray legs = k.optJSONArray("legs");
             for (int j = 0; legs != null && j < legs.length(); j++) { JSONObject l = legs.getJSONObject(j);
                 body.append("\n").append(hm(l.optString("t"))).append(" ").append(l.optString("h")).append("–").append(l.optString("a")).append(": ")

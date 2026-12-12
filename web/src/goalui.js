@@ -78,6 +78,7 @@ export function setOpen(fn) { st.onOpen = fn; }
 const T2S = { acik: 'Açık · yeni kupon çıkınca bildirir', kapali: 'Kapalı', izin: 'Bildirim izni verilmemiş: Android ayarlarından Advanced Analytics bildirimlerine izin ver' };
 const t2Native = () => !!window.Native?.setT2;
 const t2State = () => { try { return Native.t2State(); } catch { return 'acik'; } };
+const batState = () => { try { return window.Native?.batteryState ? Native.batteryState() : ''; } catch { return ''; } };
 export const t2On = () => read('t2_on', true) !== false;
 const STATE = { on: 'Açık · şu an maç izleniyor', bekliyor: 'Açık · sıradaki kupon maçında kendiliğinden başlar', kapali: 'Kapalı', izin: 'Bildirim izni verilmemiş: Android ayarlarından Advanced Analytics bildirimlerine izin ver' };
 /** Ayarlar karti. */
@@ -91,14 +92,17 @@ export function card() {
   <div class="card" id="t2-card"><h2>✓ Teyitli kupon bildirimi (2'li ve 3'lü)</h2>
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="t2-on" ${t2On() ? 'checked' : ''}> Teyitli 2'li ya da 3'lü yayınlanınca sesli bildir</label>
     <p class="muted" style="margin:6px 0 0">${t2Native() ? `Durum: <b>${esc(T2S[t2State()] || 'Açık')}</b>` : 'Bu özellik yalnızca telefon uygulamasında çalışır.'}</p>
-    <div class="row" style="gap:8px;margin-top:10px"><button id="t2-test" class="grow">Şimdi kontrol et</button></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Teyitli 2'li ve 3'lü, maç saatine 25–150 dakika kala oranlar teyit edilince kurulur; saati önceden belli değildir. Telefon 09:00–02:00 arası 15 dakikada bir çok küçük bir dosyaya (~1 KB) bakar, yeni kupon çıkınca maçlar, saatler ve oranlarla bildirim gönderir. Bildirime dokununca doğrudan Teyitli 2'li bölümü açılır (3'lüler bir yanındaki bölümde). Pil tasarrufu modu bildirimi birkaç dakika geciktirebilir.</p></div>`;
+    ${batState() === 'kisitli' ? `<p style="margin:8px 0 0"><b class="miss">Pil kısıtlaması açık:</b> Android ekran kapalıyken arka plan kontrollerini geciktirebilir. Bildirimler zamanında gelsin diye uygulamayı pil optimizasyonundan çıkar.</p>` : batState() === 'serbest' ? '<p class="muted" style="margin:8px 0 0">Pil kısıtlaması kapalı ✓ (bildirimler gecikmez)</p>' : ''}
+    <div class="row" style="gap:8px;margin-top:10px"><button id="t2-test" class="grow">Şimdi kontrol et</button>${batState() === 'kisitli' ? '<button id="t2-bat" class="grow primary">Pil kısıtlamasını kaldır</button>' : ''}</div>
+    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Teyitli 2'li ve 3'lü, maç saatine 25–150 dakika kala oranlar teyit edilince kurulur; saati önceden belli değildir. Telefon günün her saati 10 dakikada bir çok küçük bir dosyaya (~1 KB) bakar (ekran kapalıyken de, birkaç saniyelik sessiz bir kontrolle), yeni kupon çıkınca maçlar, saatler ve oranlarla bildirim gönderir. Bildirime dokununca doğrudan Teyitli 2'li bölümü açılır (3'lüler bir yanındaki bölümde). Maça 3 dakikadan az kalmışsa bildirim gönderilmez.</p></div>`;
 }
 export function bind(toast, re) {
   const on = document.getElementById('gol-on'); if (!on) return;
   on.onchange = (e) => { write('goal_on', e.target.checked); sync(true); toast(e.target.checked ? 'Gol bildirimi açıldı.' : 'Gol bildirimi kapatıldı.'); setTimeout(re, 400); };
   const t2 = document.getElementById('t2-on');
   if (t2) t2.onchange = (e) => { write('t2_on', e.target.checked); if (t2Native()) try { Native.setT2(e.target.checked); } catch (x) { /* eski surum */ } toast(e.target.checked ? "Teyitli 2'li bildirimi açıldı." : "Teyitli 2'li bildirimi kapatıldı."); setTimeout(re, 400); };
+  const t2b = document.getElementById('t2-bat');
+  if (t2b) t2b.onclick = () => { try { Native.askBattery(); } catch (x) { /* eski surum */ } toast('Açılan pencerede "İzin ver" de; sonra bu ekrana dön.', 4000); setTimeout(re, 8000); };
   const t2t = document.getElementById('t2-test');
   if (t2t) t2t.onclick = () => { if (t2Native()) { try { Native.t2Check(); } catch (x) { /* eski surum */ } toast('Kontrol edildi: yeni Teyitli 2\'li varsa bildirim gelir.', 3500); } else toast('Yalnızca telefon uygulamasında.'); };
     document.getElementById('gol-test').onclick = () => {
