@@ -5,6 +5,14 @@ import json, os, subprocess, sys, time, pathlib
 from playwright.sync_api import sync_playwright
 HERE = pathlib.Path(__file__).parent; WWW = HERE.resolve().parents[1] / "app/src/main/assets/www"
 G = json.load(open(os.environ.get("T3_FIX", "/tmp/vd9/f/gunluk.json"))); G["fetched"] = int(time.time() * 1000)
+import datetime as _dt
+_td = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(hours=3)).strftime("%Y-%m-%d")
+_src = max(d for d, T in G["days"].items() if T.get("t3"))   # fikstur gunu bugune tasinir (test tarihten bagimsiz)
+if _src != _td: G["days"][_td] = G["days"].pop(_src)
+_now = _dt.datetime.now(_dt.timezone.utc)
+for _c in G["days"][_td]["t3"]:   # mac saatleri de ileri alinir: "sanal oyna" yalnizca baslamamis maclarda cikar
+    for _l in _c["legs"]: _l["res"] = None; _l["t"] = (_now + _dt.timedelta(minutes=90)).strftime("%Y-%m-%dT%H:%M:00.000Z")
+    _c["res"] = None
 MOCK = """
 window.Native = { dbRead: (k) => localStorage.getItem('aad.' + k) || '', dbWrite: (k, v) => localStorage.setItem('aad.' + k, v), httpGet: (id, url) => setTimeout(() => AAD.onHttp(id, 404, ''), 10) };
 localStorage.setItem('aad.fg_daily', JSON.stringify(%s)); localStorage.setItem('aad.kb_sec', JSON.stringify('h4'));

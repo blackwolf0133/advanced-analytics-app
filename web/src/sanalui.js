@@ -6,6 +6,7 @@ import { read, write } from './veristore.js';
 import { esc, num } from './ui.js';
 import { footState } from './livekupon.js';
 import { refreshLive } from './today.js';
+import { fetchLive as bbLive } from './bblive.js';
 import { httpGet } from './net.js';
 
 const KEY = 'sanal', MAXLEG = 16, MINKUPON = 50;
@@ -59,15 +60,19 @@ export function calc(legs, sizes, misli) {
  * sonuclandirmada bir kez kurulur (eskiden her secim icin 1,9 MB veri bastan okunuyordu: kupon arttikca uygulama kasiyordu).
  */
 function resIndex() {
-  const G = read('fg_daily', null), R = new Map();
-  if (G?.days) for (const T of Object.values(G.days)) for (const v of Object.values(T)) { const legs = v?.legs || v?.items || (Array.isArray(v) ? v.flatMap((c) => c?.legs || []) : []);
-    for (const y of legs) if (y?.res === 'W' || y?.res === 'L' || y?.res === 'V') R.set(`${y.id}|${y.mk}`, y.res); }
+  const R = new Map();
+  // futbol (fg_daily) ve basketbol (bb_daily) gunluk analizlerindeki secimlerin sonucu ve skoru; 13 Aralik'a kadar yalnizca
+  // futbola bakiliyordu, sanal basketbol kuponlari hic sonuclanmiyordu
+  for (const G of [read('fg_daily', null), read('bb_daily', null)]) if (G?.days) for (const T of Object.values(G.days)) for (const v of Object.values(T)) {
+    const legs = v?.legs || v?.items || (Array.isArray(v) ? v.flatMap((c) => c?.legs || []) : []);
+    for (const y of legs) if (y?.res === 'W' || y?.res === 'L' || y?.res === 'V') R.set(`${y.id}|${y.mk}`, { res: y.res, sc: y.sc || null });
+  }
   const g = read('fg_gun', null), M = new Map((g?.matches || []).map((m) => [String(m.id), m]));
   return { R, M };
 }
 /** Bir secimin sonucu: once gunluk analiz verisindeki ayni secimin sonucu, yoksa skordan hesap. W / L / V / null (bekliyor). */
 function legRes(l, I) {
-  const r = I.R.get(`${l.id}|${l.mk}`); if (r) return r;
+  const r = I.R.get(`${l.id}|${l.mk}`); if (r) { if (r.sc && !l.sc) l.sc = r.sc; return r.res; }
   const m = I.M.get(String(l.id));
   if (m?.st === 'post' && m.r) { const s = footState(l.mk, m.r, m.r1 || null, true, true); if (s === 'won') return 'W'; if (s === 'lost') return 'L'; }
   if (Date.now() - Date.parse(l.t) > 7 * 864e5) return 'V';   // 7 gunde sonuc yoksa iptal (oran 1)
@@ -93,6 +98,7 @@ const st = { sizes: null, misli: null, sifir: false };
 const legMark = (r) => (r === 'W' ? '<b class="hit">✓</b>' : r === 'L' ? '<b class="miss">✗</b>' : r === 'V' ? '<span class="muted">iptal</span>' : '<span class="muted">⏳</span>');
 const hm = (t) => new Date(t).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 
+const isBB = (l) => /\|/.test(String(l.id));   // basketbol secim kimligi 'lig|saat|ev sahibi'
 /** Pazar adi (iddaa kuponundaki gibi "Maç Sonucu:" satiri); secim yesil yazilir. */
 function pazar(mk) {
   if (/^[12X]$/.test(mk)) return 'Maç Sonucu'; if (/^(1X|X2|12)$/.test(mk)) return 'Çifte Şans'; if (/^[UA]\d/.test(mk)) return 'Alt/Üst';
@@ -101,13 +107,18 @@ function pazar(mk) {
 }
 /** Secimin durumu: kesin sonuc, canli skor (su an tutuyor mu) ya da baslama saati. */
 function legDurum(l, M) {
-  const m = M.get(String(l.id)), sc = m?.r ? `${m.r[0]} - ${m.r[1]}` : null, live = m?.st === 'in';
+  const m = isBB(l) ? null : M.get(String(l.id)), b = isBB(l) ? bbLiveMap.get(`${l.h}|${l.a}`) : null;
+  const sc = l.sc ? `${l.sc[0]} - ${l.sc[1]}` : m?.r ? `${m.r[0]} - ${m.r[1]}` : b && b.state !== 'pre' ? `${b.hs} - ${b.as}` : null;
   if (l.res === 'W') return { cls: 'w', ic: '✓', sc, t: 'Kazandı' };
   if (l.res === 'L') return { cls: 'l', ic: '✕', sc, t: 'Kaybetti' };
   if (l.res === 'V') return { cls: 'v', ic: '–', sc, t: 'İptal (oran 1)' };
-  if (live) { const fs = footState(l.mk, m.r, m.r1 || null, false, /2nd|SECOND|HALF|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
+  if (m?.st === 'in') { const fs = footState(l.mk, m.r, m.r1 || null, false, /2nd|SECOND|HALF|^(4[6-9]|[5-9]\d)/i.test(`${m.sn || ''} ${m.clock || ''}`));
     return { cls: fs === 'ok' || fs === 'won' ? 'cw' : fs === 'no' ? 'cl' : 'c', ic: (m.clock || '').replace(/'.*/, '') + "'", sc: sc || '0 - 0', t: fs === 'ok' || fs === 'won' ? 'Canlı · şu an tutuyor' : fs === 'no' ? 'Canlı · şu an tutmuyor' : 'Canlı' }; }
-  if (m?.st === 'post' && sc) return { cls: 'b', ic: '⏳', sc, t: 'Bitti · işleniyor' };
+  if (b?.state === 'in') return { cls: 'c', ic: '●', sc, t: `Canlı · ${b.clock}` };
+  if ((m?.st === 'post' || b?.state === 'post') && sc) return { cls: 'b', ic: '⏳', sc, t: 'Bitti · sonuç işleniyor' };
+  const t0 = Date.parse(l.t), now = Date.now();
+  // baslamis ama sonucu / canli verisi yok: baslama saati gostermek "baslamamis" gibi gorunuyordu
+  if (t0 <= now) return { cls: 'b', ic: '⏳', sc, t: now - t0 > (isBB(l) ? 3 : 2.3) * 36e5 ? 'Bitti · sonuç bekleniyor' : 'Oynanıyor' };
   return { cls: 'b', ic: '🕒', sc: null, t: hm(l.t) };
 }
 /** Oynanan sanal kupon: iddaa kupon gorunumu (oran / kupon tutari / maks. kazanc, mac satirlari, durum kutusu ve skor). */
@@ -118,21 +129,24 @@ function kuponCard(k) {
     <div class="snc-h"><b>#${k.no} · ${tip}</b>${durum}</div>
     <div class="snc-top"><div><span>Oran</span><b>${k.sizes?.length ? `${k.kolon} kolon` : o2(oran)}</b></div><div><span>Kupon Tutarı</span><b>${tl(k.tutar)}</b></div><div><span>Maks. Kazanç</span><b class="snc-max">${tl(k.max)}</b></div></div>
     <div class="snc-legs">${k.legs.map((l) => { const D = legDurum(l, M); return `<div class="snc-l">
-      <div class="snc-m"><div class="snc-t">⚽ ${esc(l.h)} - ${esc(l.a)}</div>
+      <div class="snc-m"><div class="snc-t">${isBB(l) ? '🏀' : '⚽'} ${esc(l.h)} - ${esc(l.a)}</div>
         <div class="snc-p"><span class="snc-mbs" title="MBS">${l.mbs ?? '–'}</span><div><div class="snc-pz">${pazar(l.mk)}:</div><div class="snc-sel">${esc(l.label)}</div></div><span class="snc-o">${o2(l.odd)}</span></div></div>
       <div class="snc-r"><span class="snc-ic ${D.cls}">${D.ic}</span>${D.sc ? `<b>${D.sc}</b>` : ''}<small>${esc(D.t)}</small></div></div>`; }).join('')}</div>
     <div class="snc-f">${new Date(k.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })} · ${k.kolon} kolon × ${k.misli} misli</div></div>`;
 }
 const liveMap = () => new Map((read('fg_gun', null)?.matches || []).map((m) => [String(m.id), m]));
 /** Suren kuponlarin maclari icin canli skor: Sanal oyun acikken dakikada bir ESPN'den yenilenir. */
-let liveTimer = null;
+let liveTimer = null, bbLiveMap = new Map();   // basketbol canli skorlari (ESPN / Euroleague), ev|deplasman adina gore
 function liveLoop(re) {
   if (liveTimer) return;
   const tick = async () => {
     if (!document.getElementById('sn-kuponlar')) { clearInterval(liveTimer); liveTimer = null; return; }
     const S = loadS(), now = Date.now(), legs = S.kuponlar.filter((k) => !k.res).flatMap((k) => k.legs.filter((l) => !l.res && Date.parse(l.t) <= now + 15 * 6e4 && Date.parse(l.t) >= now - 4 * 36e5));
-    const data = read('fg_gun', null); if (!legs.length || !data?.matches) return;
-    try { const r = await refreshLive(httpGet, data, new Set(legs.map((l) => l.lg).filter(Boolean))); if (r.changed && document.getElementById('sn-kuponlar')) re(); } catch { /* ag yok: sonraki dakika */ }
+    if (!legs.length) return; let ch = false;
+    const fl = legs.filter((l) => !isBB(l)), bl = legs.filter(isBB), data = read('fg_gun', null);
+    if (fl.length && data?.matches) try { const r = await refreshLive(httpGet, data, new Set(fl.map((l) => l.lg).filter(Boolean))); ch ||= r.changed; } catch { /* ag yok: sonraki dakika */ }
+    if (bl.length) try { const r = await bbLive(httpGet, { ncaa: bl.some((l) => /^ncaa/.test(l.lg)) }); bbLiveMap = new Map(r.list.map((g) => [`${g.h}|${g.a}`, g])); ch = true; } catch { /* ag yok */ }
+    if (ch && document.getElementById('sn-kuponlar')) re();
   };
   liveTimer = setInterval(tick, 60e3); setTimeout(tick, 1500);
 }

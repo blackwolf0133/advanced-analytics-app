@@ -154,7 +154,8 @@ function list(data, ms) {
   if (!ms.length) return `<div class="card"><p class="muted">Seçili liglerde bu gün maç yok. “Ligler” kutusundan lig ekleyin ya da başka bir gün seçin.</p></div>`;
   return ms.map((m) => {
     const p = m.pr, kp = konP(m), sp = kp || p?.p, pk = sp ? T.pick(sp) : -1, hv = T.htVerdict(m), mk = p ? T.pick(p.p) : -1;
-    return `<div class="card fm" data-id="${m.id}"><p class="lgtag">${esc(lgName(data, m.lg))}${m.n ? ' · tarafsız saha' : ''}${m.io ? ` <span class="itag">iddaa${m.mbs ? ' · MBS ' + m.mbs : ''}</span>` : ' <span class="itag no">iddaa\'da yok</span>'}</p>
+    // mac saati her durumda basta: baslamamis macta sagdaki kutuda da var; canli / biten macta kutuda skor oldugu icin saat burada gorunur
+    return `<div class="card fm" data-id="${m.id}"><p class="lgtag"><b class="ktime">${hm(m.t)}</b> · ${esc(lgName(data, m.lg))}${m.n ? ' · tarafsız saha' : ''}${m.io ? ` <span class="itag">iddaa${m.mbs ? ' · MBS ' + m.mbs : ''}</span>` : ' <span class="itag no">iddaa\'da yok</span>'}</p>
       <div class="fmrow"><div class="grow fmt"><b>${esc(m.h)}</b><b>${esc(m.a)}</b></div>${liveBox(m)}</div>
       ${p ? `${kp ? '<p class="muted" style="margin:8px 0 -4px;font-size:12px">Konsey kararı (iddaa · dünya piyasası · model)</p>' : ''}<div class="tiles" style="margin-top:8px">${sp.map((x, i) => `<div class="tile ${i === pk ? 'gold' : ''}"><span>${['1 (ev)', 'X (berabere)', '2 (deplasman)'][i]}</span><b>${pct(x, 0)}</b></div>`).join('')}</div>
       ${kp ? `<p class="muted" style="margin:6px 0 0;font-size:12.5px">İstatistik modeli: 1 ${pct(p.p[0], 0)} · X ${pct(p.p[1], 0)} · 2 ${pct(p.p[2], 0)}${mk !== pk ? ` <span class="miss">· model farklı düşünüyor (${['1', 'X', '2'][mk]}); geçmişte bu durumda iddaa daha sık haklı çıktı</span>` : ''}</p>` : ''}
