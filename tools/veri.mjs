@@ -150,15 +150,22 @@ async function espnLeague(l) {
   if (l.q) {
     const key = String(cur), cnt = new Map(); for (const g of seasons[key] || []) for (const t of [g[1], g[2]]) cnt.set(t, (cnt.get(t) || 0) + 1);
     const vals = [...cnt.values()].sort((a, b) => a - b), med = vals[Math.floor(vals.length / 2)] || 0, today0 = ymd(NOW);
-    const need = [...new Set(upcoming.filter((u) => u[0] <= addDays(NOW, 3).toISOString()).flatMap((u) => [u[1], u[2]]))]
-      .filter((t) => ids[t] && (cnt.get(t) || 0) < Math.max(3, 0.7 * med) && fill[t] !== today0).slice(0, 60);
+    // sonucu hala gelmeyen kupon ayaklarinin takimlari (b/gunluk.json, mac saatinden 2,5 saat sonra): 2 saatte bir yeniden denenir
+    const B = readJson('b/gunluk.json', null), pend = new Set();
+    for (const T of Object.values(B?.days || {})) for (const v of Object.values(T || {})) for (const g of (Array.isArray(v?.legs) ? v.legs : []))
+      if (g && !g.res && g.lg === l.id && Date.parse(g.t) < NOW.getTime() - 2.5 * 36e5 && Date.parse(g.t) > NOW.getTime() - 6 * 864e5) { pend.add(g.h); pend.add(g.a); }
+    const az = [...new Set(upcoming.filter((u) => u[0] <= addDays(NOW, 3).toISOString()).flatMap((u) => [u[1], u[2]]))]
+      .filter((t) => ids[t] && (cnt.get(t) || 0) < Math.max(3, 0.7 * med) && String(fill[t] || '').slice(0, 10) !== today0);
+    const need = [...new Set([...[...pend].filter((t) => ids[t] && !(NOW.getTime() - Date.parse(fill[t] || 0) < 2 * 36e5)), ...az])].slice(0, 60);
+    if (pend.size) console.log(`${l.id}: sonucu bekleyen ayak takimlari ${[...pend].map((t) => `${t}${ids[t] ? '' : ' (id yok)'}`).join(', ')}`);
     let added = 0;
-    const res = await pool(need, 6, async (t) => ({ t, j: await get(`https://site.api.espn.com/apis/site/v2/sports/basketball/${l.slug}/teams/${ids[t]}/schedule`) }));
-    for (const { t, j } of res) { fill[t] = today0; if (!j) continue;
+    const res = await pool(need, 6, async (t) => ({ t, j: await get(`https://site.api.espn.com/apis/site/v2/sports/basketball/${l.slug}/teams/${ids[t]}/schedule${cal0.season?.year ? `?season=${cal0.season.year}` : ''}`) }));   // sezon acikca: parametresiz istek gecen sezonu donebiliyor
+    for (const { t, j } of res) { fill[t] = NOW.toISOString(); if (!j) { if (pend.has(t)) console.log(`${l.id}: ${t} takvimi alinamadi`); continue; }
       const r = espnEvents(j, cur), k = (g) => g[0] + '|' + g[1] + '|' + g[2], have = new Set((seasons[key] || []).map(k)), nw = r.games.filter((g) => !have.has(k(g)));
-      seasons[key] = (seasons[key] || []).concat(nw); added += nw.length; }
+      seasons[key] = (seasons[key] || []).concat(nw); added += nw.length;
+      if (pend.has(t)) console.log(`${l.id}: ${t} takvimi ${(j.events || []).length} olay, ${r.games.length} bitmis mac (son ${r.games.map((g) => g[0]).sort().pop() || '-'}), ${nw.length} yeni`); }
     if (need.length) console.log(`${l.id}: takim takvimi tamamlayici ${need.length} takim, ${added} eksik mac eklendi`);
-    for (const t of Object.keys(fill)) if (fill[t] < ymd(addDays(NOW, -3))) delete fill[t];
+    for (const t of Object.keys(fill)) if (String(fill[t]).slice(0, 10) < ymd(addDays(NOW, -3))) delete fill[t];
   }
   // yalnizca son 3 sezon tutulur
   for (const y of Object.keys(seasons)) if (Number(y) < cur - Math.max(2, l.past)) { delete seasons[y]; delete done[y]; delete done[y + 'd']; }
