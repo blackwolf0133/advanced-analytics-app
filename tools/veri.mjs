@@ -96,13 +96,14 @@ const ESPN_LEAGUES = [
 ];
 const SB = (l, d) => `https://site.api.espn.com/apis/site/v2/sports/basketball/${l.slug}/scoreboard?dates=${d.replace(/-/g, '')}${l.q || ''}`;
 const seasonLabel = (s) => Number(String(s.startDate).slice(0, 4));          // sezon, basladigi yil (2026-27 -> 2026)
-function espnEvents(j, label) {
+function espnEvents(j, label, ids = null) {
   const games = [], upcoming = [];
   for (const e of j?.events || []) {
     const st = e.season?.type ?? e.seasonType?.type; if (st === 1 || st === 4) continue;      // hazirlik ve All-Star haric
     const c = e.competitions?.[0]; if (!c || c.competitors?.length !== 2) continue;
     const h = c.competitors.find((x) => x.homeAway === 'home'), a = c.competitors.find((x) => x.homeAway === 'away'); if (!h || !a) continue;
     const hn = h.team?.displayName, an = a.team?.displayName; if (!hn || !an || /TBD|To Be Determined/i.test(hn + an)) continue;
+    if (ids) { if (h.team?.id) ids[hn] = String(h.team.id); if (a.team?.id) ids[an] = String(a.team.id); }
     const neutral = c.neutralSite ? 1 : 0, t = e.status?.type || c.status?.type || {};
     const hs = Number(h.score?.value ?? h.score), as = Number(a.score?.value ?? a.score);
     if (t.completed && Number.isFinite(hs) && Number.isFinite(as) && hs + as > 0) games.push([String(e.date).slice(0, 10), hn, an, hs, as, label, neutral]);
@@ -129,20 +130,39 @@ async function espnLeague(l) {
     const isDone = new Set(done[y + 'd'] || []);
     for (const d of days) if (d <= ymd(addDays(NOW, AHEAD)) && !isDone.has(d)) want.push([Number(y), d]);
   }
+  const ids = { ...(prev?.ids || {}) };
   const got = await pool(want, 6, async ([y, d]) => ({ y, d, j: await get(SB(l, d)) }));
   for (const { y, d, j } of got) {
     if (!j) continue;
     // ayni mac (tarih + takimlar) yenisiyle degistirilir; baska gunlerin maclarina dokunulmaz
-    const r = espnEvents(j, y), key = String(y), k = (g) => g[0] + '|' + g[1] + '|' + g[2], fresh = new Set(r.games.map(k));
+    const r = espnEvents(j, y, ids), key = String(y), k = (g) => g[0] + '|' + g[1] + '|' + g[2], fresh = new Set(r.games.map(k));
     seasons[key] = (seasons[key] || []).filter((g) => !fresh.has(k(g))).concat(r.games);
     upcoming.push(...r.upcoming);
     const allDone = (j.events || []).every((e) => e.status?.type?.completed || e.status?.type?.state === 'post' || /postponed|canceled/i.test(e.status?.type?.name || ''));
     if (allDone && d < ymd(addDays(NOW, -1))) done[key + 'd'] = [...new Set([...(done[key + 'd'] || []), d])];
   }
   for (const y of Object.keys(calendars)) if (Number(y) < cur) done[y] = 'full';
+  // TAKIM TAKVIMI TAMAMLAYICI (NCAA): ESPN'in tarih tablosu (groups=50) bu sezon bazi takimlarin maclarini hic vermiyor (14 Aralik:
+  // 403 takimin ~90'i, ornegin Kansas State, Gonzaga, Austin Peay, 0 macla gorunuyordu). Sonuclar bulunamiyor, kuponlar
+  // sonuclanmiyor ve bu takimlarin guc puani eksik kaliyordu. Yaklasan maci olan ve bu sezon az maci gorunen takimlarin kendi
+  // takvimi (teams/{id}/schedule) okunup bitmis maclari eklenir; her takim gunde en fazla bir kez, turda en fazla 60 takim.
+  const fill = { ...(prev?.fill || {}) };
+  if (l.q) {
+    const key = String(cur), cnt = new Map(); for (const g of seasons[key] || []) for (const t of [g[1], g[2]]) cnt.set(t, (cnt.get(t) || 0) + 1);
+    const vals = [...cnt.values()].sort((a, b) => a - b), med = vals[Math.floor(vals.length / 2)] || 0, today0 = ymd(NOW);
+    const need = [...new Set(upcoming.filter((u) => u[0] <= addDays(NOW, 3).toISOString()).flatMap((u) => [u[1], u[2]]))]
+      .filter((t) => ids[t] && (cnt.get(t) || 0) < Math.max(3, 0.7 * med) && fill[t] !== today0).slice(0, 60);
+    let added = 0;
+    const res = await pool(need, 6, async (t) => ({ t, j: await get(`https://site.api.espn.com/apis/site/v2/sports/basketball/${l.slug}/teams/${ids[t]}/schedule`) }));
+    for (const { t, j } of res) { fill[t] = today0; if (!j) continue;
+      const r = espnEvents(j, cur), k = (g) => g[0] + '|' + g[1] + '|' + g[2], have = new Set((seasons[key] || []).map(k)), nw = r.games.filter((g) => !have.has(k(g)));
+      seasons[key] = (seasons[key] || []).concat(nw); added += nw.length; }
+    if (need.length) console.log(`${l.id}: takim takvimi tamamlayici ${need.length} takim, ${added} eksik mac eklendi`);
+    for (const t of Object.keys(fill)) if (fill[t] < ymd(addDays(NOW, -3))) delete fill[t];
+  }
   // yalnizca son 3 sezon tutulur
   for (const y of Object.keys(seasons)) if (Number(y) < cur - Math.max(2, l.past)) { delete seasons[y]; delete done[y]; delete done[y + 'd']; }
-  return finish(l, seasons, upcoming, { done });
+  return finish(l, seasons, upcoming, { done, ids, fill });
 }
 
 /* ---------------- EuroLeague / EuroCup ---------------- */

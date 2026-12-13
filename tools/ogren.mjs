@@ -18,6 +18,18 @@ const r3 = (x) => Math.round(x * 1000) / 1000;
 const zOf = (n, hit, exp) => (hit - exp) / Math.sqrt(Math.max(1e-9, exp * (1 - exp / Math.max(1, n))));
 export const BANDS = [[1.01, 1.25], [1.25, 1.5], [1.5, 1.8], [1.8, 2.2], [2.2, 3], [3, 5], [5, 10], [10, 1000]];
 export const bandOf = (o) => BANDS.findIndex(([a, b]) => o >= a && o < b);
+/** Pazar x oran araligi tablosu icin oran araliklari ve pazar gruplari (secim kodundan). */
+export const OA = [[1.01, 1.2, '1,01–1,19'], [1.2, 1.4, '1,20–1,39'], [1.4, 1.6, '1,40–1,59'], [1.6, 1.85, '1,60–1,84'], [1.85, 2.2, '1,85–2,19'], [2.2, 2.8, '2,20–2,79'], [2.8, 4, '2,80–3,99'], [4, 7, '4,00–6,99'], [7, 1000, '7,00+']];
+export const oaOf = (o) => OA.findIndex(([a, b]) => o >= a && o < b);
+export function grupOf(mk) {
+  if (!mk) return null; if (mk === 'KGV') return 'KG Var'; if (mk === 'KGY') return 'KG Yok'; if (/^[12X]$/.test(mk)) return mk === 'X' ? 'MS X' : 'MS 1 / 2';
+  if (/^(1X|X2|12)$/.test(mk)) return 'Çifte şans'; const m = /^([UA])(\d\.5)$/.exec(mk); if (m) return `${m[2].replace('.', ',')} ${m[1] === 'U' ? 'Üst' : 'Alt'}`;
+  const i = /^I([UA])(\d\.5)$/.exec(mk); if (i) return `İY ${i[2].replace('.', ',')} ${i[1] === 'U' ? 'Üst' : 'Alt'}`;
+  const c = /^C([120])([UA])(\d\.5)$/.exec(mk); if (c) return `MS ${c[1] === '0' ? 'X' : '1/2'} + ${c[3].replace('.', ',')} ${c[2] === 'U' ? 'Üst' : 'Alt'}`;
+  const k = /^C([120])(KG|KY)$/.exec(mk); if (k) return `MS ${k[1] === '0' ? 'X' : '1/2'} + KG ${k[2] === 'KG' ? 'Var' : 'Yok'}`;
+  const u = /^C([UA])(KG|KY)/.exec(mk); if (u) return `2,5 ${u[1] === 'U' ? 'Üst' : 'Alt'} + KG ${u[2] === 'KG' ? 'Var' : 'Yok'}`; if (/^HF/.test(mk)) return 'İY/MS'; if (mk === 'G6') return '6+ gol'; if (mk === 'KK2') return 'İki yarıda KG';
+  if (mk === 'IYKG') return 'İY KG Var'; return null;
+}
 const bandName = (i) => (i < 0 ? '?' : BANDS[i][1] >= 1000 ? `${BANDS[i][0].toFixed(2)}+` : `${BANDS[i][0].toFixed(2)}-${(BANDS[i][1] - 0.01).toFixed(2)}`);
 const DEF_SCORE = { net: 0.58, netHt: 0.58, win: 0.5, draw: 1 };
 /** Secim anahtarindan pazar ailesi (kapanis orani karnesi ve kacinma icin). */
@@ -31,9 +43,9 @@ const coupon = (v) => v && v.legs && v.odds > 1 && (v.res === 'W' || v.res === '
  * picks: uygulamanin yaptigi, sonuclanmis secimler [{ d, key, p, odd, w (1/0), lg, ln }]
  * fam: (od, f) -> [{ fam, p, hit(sc) }] pazar bacaklari (veri hattinin kalibrasyonla ayni aileleri)
  */
-export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
+export function learn({ rows, picks, legsOf, today, iz = null, days = {}, izRows = null }) {
   rows = [...rows].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 8, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
+  const cut = Math.floor(rows.length * 0.6), train = rows.slice(0, cut), test = rows.slice(cut), out = { v: 9, d: today, updated: new Date().toISOString(), n: { mac: rows.length, secim: picks.length, ogren: train.length, sinav: test.length }, bulgular: [] };
   const say = (s) => out.bulgular.push(s);
 
   // 1) skor modeli esikleri
@@ -215,6 +227,32 @@ export function learn({ rows, picks, legsOf, today, iz = null, days = {} }) {
       return [k, { n: o.tr.n + o.te.n, tutan: w, beklenen: r3(e), r: r3((w + 30) / (e + 30)), z: r3(zz({ w, e, v: o.tr.v + o.te.v })), kabul: Math.abs(z1) >= 2 && Math.sign(z2) === Math.sign(z1) && Math.abs(z2) >= 0.5 }]; }));
     const acc = Object.entries(out.sapma).filter(([, o]) => o.kabul);
     say(`Pazar sapması: ${Object.keys(out.sapma).length} özel pazar sınandı. ${acc.length ? `iddaa'nın sürekli yanıldığı ${acc.length} pazar düzeltiliyor: ${acc.map(([k, o]) => `${k} ${o.r > 1 ? '+' : '−'}%${Math.round(Math.abs(o.r - 1) * 100)} (${o.tutan}/${Math.round(o.beklenen)})`).join(', ')}.` : 'Kanıtlanmış sapma yok.'}`); }
+
+  // 19) PAZAR x ORAN ARALIGI: her pazar grubunda (KG Var, MS + Ust, MS + KG, 2,5 Ust, IY 0,5 Ust, IY/MS, 6+ gol, iki yarida KG...)
+  // iddaa oranini araliklara bolup gercek tutma, iddaa'nin (marji temizlenmis) bekledigi ve 100 TL'nin ne dondugu. Bir hucre eski
+  // %60'ta |z| >= 2 ve yeni %40'ta ayni yonde (|z| >= 0,5), en az 80 ornekle sapiyorsa KABUL: iddaa o aralikta o pazari surekli
+  // ucuz (r > 1, "guclu aralik") ya da pahali (r < 1, "zayif aralik") fiyatliyor demektir. Motor guclu araliktaki secimin
+  // ihtimalini r kadar artirir, zayif araliktaki secimi kuponlara almaz. Arsivdeki 56 bin macla (dunya kapanis oranlari) mac
+  // sonucu ve 2,5 Alt/Ust icin uzun donem karsilastirmasi da yapilir.
+  { const CUT = Date.parse(rows[cut]?.t || rows[rows.length - 1]?.t || 0), G = {}, cell = (g, b) => ((G[g] ||= {})[b] ||= { tr: { n: 0, w: 0, e: 0, v: 0 }, te: { n: 0, w: 0, e: 0, v: 0 }, ret: 0 });
+    for (const x of rows) { const tr = Date.parse(x.t) < CUT, seen = new Set(); for (const l of legsOf(x)) { const key = l.mk || l.fam; if (seen.has(key)) continue; seen.add(key); const g = grupOf(key), b = oaOf(l.odd || 0); if (!g || b < 0 || !(l.p > 0 && l.p < 1)) continue;
+      const c = cell(g, b), q = tr ? c.tr : c.te; q.n++; q.w += l.y; q.e += l.p; q.v += l.p * (1 - l.p); c.ret += l.y * l.odd; } }
+    const zz = (q) => (q.v ? (q.w - q.e) / Math.sqrt(q.v) : 0), tablo = {};
+    for (const [g, B] of Object.entries(G)) for (const [b, c] of Object.entries(B)) { const n = c.tr.n + c.te.n; if (n < 25) continue;
+      const w = c.tr.w + c.te.w, e = c.tr.e + c.te.e, v = c.tr.v + c.te.v, z1 = zz(c.tr), z2 = zz(c.te);
+      const kabul = n >= 80 && c.tr.n >= 40 && c.te.n >= 25 && Math.abs(z1) >= 2 && Math.sign(z2) === Math.sign(z1) && Math.abs(z2) >= 0.5;
+      (tablo[g] ||= []).push({ b: Number(b), ad: OA[b][2], n, tutan: w, isabet: r3(w / n), beklenen: r3(e / n), getiri: r3(c.ret / n), r: r3((w + 10) / (e + 10)), z: r3((w - e) / Math.sqrt(v || 1)), kabul }); }
+    for (const L of Object.values(tablo)) L.sort((a, b) => a.b - b.b);
+    // arsiv (56 bin mac): kapanis ihtimali araliklarinda ev / deplasman / 2,5 Ust gercek siklik
+    let arsiv = null;
+    if (izRows?.length) { const A = {}; for (const r of izRows) { const [, , , h1, a1, o1, fh, fa] = r; if (fh == null) continue;
+        for (const [g, p, y] of [['MS 1 (ev)', h1 / 1000, fh > fa], ['MS 2 (dep.)', a1 / 1000, fa > fh], ['2,5 Üst', o1 / 1000, fh + fa >= 3], ['2,5 Alt', 1 - o1 / 1000, fh + fa <= 2]]) {
+          if (!(p > 0.02 && p < 0.99)) continue; const b = oaOf(1 / p); if (b < 0) continue; const c = ((A[g] ||= {})[b] ||= { n: 0, w: 0, e: 0 }); c.n++; c.w += y ? 1 : 0; c.e += p; } }
+      arsiv = Object.fromEntries(Object.entries(A).map(([g, B]) => [g, Object.entries(B).filter(([, c]) => c.n >= 200).map(([b, c]) => ({ b: Number(b), ad: OA[b][2], n: c.n, isabet: r3(c.w / c.n), beklenen: r3(c.e / c.n) })).sort((a, b) => a.b - b.b)])); }
+    out.oranAralik = { tablo, arsiv, guclu: [], zayif: [] };
+    for (const [g, L] of Object.entries(tablo)) for (const c of L) if (c.kabul) (c.r > 1 ? out.oranAralik.guclu : out.oranAralik.zayif).push({ g, b: c.b, ad: c.ad, r: c.r, n: c.n, isabet: c.isabet, beklenen: c.beklenen });
+    const G1 = out.oranAralik.guclu, Z1 = out.oranAralik.zayif, top = Object.entries(tablo).flatMap(([g, L]) => L.filter((c) => c.n >= 60).map((c) => ({ g, ...c }))).sort((a, b) => b.getiri - a.getiri).slice(0, 3);
+    say(`Pazar × oran aralığı: ${Object.values(tablo).reduce((a, L) => a + L.length, 0)} hücre incelendi.${top.length ? ` En iyi getiri: ${top.map((c) => `${c.g} ${c.ad} (${c.n} bahis, %${Math.round(100 * c.isabet)} tuttu, iddaa %${Math.round(100 * c.beklenen)} bekledi)`).join('; ')}.` : ''} ${G1.length || Z1.length ? `Kanıtlanan: ${[...G1.map((c) => `${c.g} ${c.ad} güçlü (+%${Math.round(100 * (c.r - 1))})`), ...Z1.map((c) => `${c.g} ${c.ad} zayıf (−%${Math.round(100 * (1 - c.r))})`)].join(', ')}; motor bunları kullanıyor.` : 'Henüz hiçbir hücrede eski ve yeni dönemde tutarlı bir sapma yok; iddaa oran aralıklarını genel olarak doğru fiyatlıyor.'}`); }
 
   // 14) YUKSEK ISABET ARASTIRMASI: "ayni oranla verilen 100 bahisten 90'i tutar mi?" Dusuk oranlari ince bantlara bolup tum pazar
   // sonuclarinda gercek isabet ve 100 TL'nin ne dondugu olculur. %90 isabet ancak ~1,05 altinda gorulur; getiri yine 100'un altindadir.

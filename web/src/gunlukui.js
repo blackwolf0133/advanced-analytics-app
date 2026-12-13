@@ -63,7 +63,7 @@ const gpTag = (g) => (g == null ? '' : g >= 1.15 ? ' <span class="tag gpy">goll�
 function gpLine(l) {
   const g = l.gp; if (!g) return '';
   const T = (s, ad) => (s ? `${ad} son ${s[2]}: ${num(s[0], 1)} attı · ${num(s[1], 1)} yedi${s[3] != null ? ` · %${Math.round(100 * s[3])}` : ''}` : `${ad}: veri yok`);
-  return `<div class="gpl">${T(g.e, 'Ev')} │ ${T(g.d, 'Dep')} │ Lig ${num(g.l[0], 1)} gol${g.l[1] != null ? ` · %${Math.round(100 * g.l[1])}` : ''}${g.p != null ? ` │ profil %${Math.round(100 * g.p)}` : ''}${gpTag(g.g)}</div>`;
+  return `<div class="gpl">${T(g.e, 'Ev')} │ ${T(g.d, 'Dep')} │ Lig ${num(g.l[0], 1)} gol${g.l[1] != null ? ` · %${Math.round(100 * g.l[1])}` : ''}${g.p != null ? ` │ profil %${Math.round(100 * g.p)}` : ''}${g.y != null ? ` │ yarı modeli %${Math.round(100 * g.y)}${g.yl ? ` (1Y ${num(g.yl[0], 1)}–${num(g.yl[1], 1)}, 2Y ${num(g.yl[2], 1)}–${num(g.yl[3], 1)} gol beklentisi)` : ''}` : ''}${gpTag(g.g)}</div>`;
 }
 function listCard(L, title, info, cls, past) {
   const top = L.legs.slice(0, 7), more = L.legs.slice(7);
@@ -368,7 +368,8 @@ function msgolPart(G, today, yest) {
 
 /** 4'lu yuksek oranli kuponlar: orta (~10), yuksek (~50), MS & KG (~200+). Gercek tutma ihtimali "N'de 1" olarak yazilir. */
 const MKL = { G6: '6+ gol', KK2: 'İki yarıda KG', 'U1.5': '1,5 Üst', 'U2.5': '2,5 Üst', 'U3.5': '3,5 Üst', KGV: 'KG Var', IYKG: 'İY KG Var', IU05: 'İY 0,5 Üst', IU15: 'İY 1,5 Üst' };
-const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : /^HF/.test(k) ? `İY/MS ${k[2]}/${k[3]}` : k);
+const ouLab = (k) => { const m = /^(I?)([UA])(\d\.5)$/.exec(k); return m ? `${m[1] ? 'İY ' : ''}${m[3].replace('.', ',')} ${m[2] === 'U' ? 'Üst' : 'Alt'}` : null; };
+const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : /^HF/.test(k) ? `İY/MS ${k[2]}/${k[3]}` : ouLab(k) || ({ 1: 'MS 1', X: 'MS X', 2: 'MS 2', '1X': 'Çifte şans 1-X', X2: 'Çifte şans X-2', 12: 'Çifte şans 1-2', KGY: 'KG Yok' })[k] || k);
 /** Sistem 3/4: 4 maclik kupon 4 ayri 3'lu kupon olarak oynanir (100 TL = 4 x 25 TL); 3 mac tutarsa da para doner. */
 function sysBox(c) {
   const L = (c.legs || []).filter((l) => l.odd > 1 && l.p != null); if (L.length !== 4) return '';
@@ -495,6 +496,14 @@ function ogrenPart(O) {
   ${O.sapma ? (() => { const A = Object.entries(O.sapma).filter(([, o]) => o.kabul || Math.abs(o.z) >= 2).sort((a, b) => Math.abs(b[1].z) - Math.abs(a[1].z)).slice(0, 8); return A.length ? `<div class="card"><h2>Pazar sapması <span class="tag">iddaa nerede yanılıyor?</span></h2>
     <table class="ktab"><tr><th>Pazar</th><th>Tuttu / iddaa'nın beklentisi</th><th>Durum</th></tr>${A.map(([k, o]) => `<tr><td>${esc(labelOfMk(k))}</td><td>${o.tutan} / ${num(o.beklenen, 0)}</td><td class="${o.kabul ? 'hit' : 'muted'}">${o.kabul ? `düzeltiliyor ${o.r > 1 ? '+' : '−'}%${Math.round(Math.abs(o.r - 1) * 100)}` : 'izleniyor'}</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Bir pazarda iddaa'nın ihtimali sürekli fazla ya da eksik tutuyorsa (eski dönemde kanıtlanıp yeni dönemde de aynı yönde), motor o pazarın ihtimalini düzeltir ve listeler buna göre sıralanır. Karar defterindeki iki gün kuralına tabidir.</p></div>` : ''; })() : ''}
+  ${O.oranAralik?.tablo ? (() => { const T = O.oranAralik.tablo, ON = ['KG Var', '2,5 Üst', 'MS 1/2 + 2,5 Üst', 'MS 1/2 + KG Var', '2,5 Üst + KG Var', 'İY 0,5 Üst', '1,5 Üst', '3,5 Üst', 'İki yarıda KG', '6+ gol', 'MS 1 / 2', 'Çifte şans'];
+    const keys = [...ON.filter((g) => T[g]), ...Object.keys(T).filter((g) => !ON.includes(g)).sort()], K = new Map([...(O.oranAralik.guclu || []), ...(O.oranAralik.zayif || [])].map((c) => [`${c.g}|${c.b}`, c]));
+    const row = (g, c) => { const k = K.get(`${g}|${c.b}`); return `<tr><td>${c.ad}</td><td>${c.n}</td><td class="${c.isabet > c.beklenen + 0.02 ? 'hit' : c.isabet < c.beklenen - 0.02 ? 'miss' : ''}"><b>%${Math.round(100 * c.isabet)}</b> / %${Math.round(100 * c.beklenen)}</td><td>${Math.round(100 * c.getiri)} TL</td><td class="${k ? (k.r > 1 ? 'hit' : 'miss') : 'muted'}">${k ? (k.r > 1 ? 'güçlü' : 'kaçın') : '—'}</td></tr>`; };
+    return `<div class="card"><h2>Oran aralığı karnesi <span class="tag">pazar × oran</span></h2>
+    <p class="muted" style="margin:0 0 6px">Geçmişte biten maçlarda her pazarın her oran aralığında kaç bahis tuttu, iddaa'nın beklentisi neydi ve 100 TL ne döndü. Bir aralık eski ve yeni dönemde aynı yönde sapıyorsa motor onu öğrenir: <b>güçlü</b> aralıkta seçimin ihtimali artırılır, <b>kaçın</b> aralığı kuponlara alınmaz.</p>
+    ${keys.map((g, i) => `<details${i < 2 ? ' open' : ''}><summary><b>${esc(g)}</b> <span class="muted">${T[g].reduce((a, c) => a + c.n, 0)} bahis</span></summary><table class="ktab"><tr><th>Oran</th><th>Bahis</th><th>Tuttu / beklenen</th><th>100 TL →</th><th>Motor</th></tr>${T[g].map((c) => row(g, c)).join('')}</table></details>`).join('')}
+    ${O.oranAralik.arsiv && Object.keys(O.oranAralik.arsiv).length ? `<details><summary><b>Arşiv: 56 bin maç</b> <span class="muted">dünya kapanış oranları</span></summary><table class="ktab"><tr><th>Pazar</th><th>Oran</th><th>Maç</th><th>Tuttu / beklenen</th></tr>${Object.entries(O.oranAralik.arsiv).flatMap(([g, L]) => L.map((c) => `<tr><td>${esc(g)}</td><td>${c.ad}</td><td>${c.n}</td><td>%${Math.round(100 * c.isabet)} / %${Math.round(100 * c.beklenen)}</td></tr>`)).join('')}</table></details>` : ''}
+    <p class="muted" style="margin:8px 0 0">Okuma: tablo, iddaa'nın oranları her aralıkta genelde doğru fiyatladığını gösteriyor; 100 TL'nin dönüşü düşük oranlarda ~85–90 TL, yüksek oranlı birleşik bahislerde (MS + Üst 4,00+, MS + KG 4,00+) 45–75 TL'ye iniyor. Bu yüzden kuponlar düşük–orta oranlı, kanıtlı aralıklardan kurulur.</p></div>`; })() : ''}
   ${O.yuksek?.length ? `<div class="card"><h2>100'de 90 tutan oran var mı? <span class="tag">düşük oranlar</span></h2>
     <table class="ktab"><tr><th>iddaa oranı</th><th>Bahis</th><th>Tuttu</th><th>100 TL →</th></tr>${O.yuksek.map((r) => `<tr><td>${r.ad}</td><td>${r.n}</td><td class="${r.isabet >= 0.9 ? 'hit' : ''}"><b>%${Math.round(100 * r.isabet)}</b></td><td>${Math.round(100 * r.getiri)} TL</td></tr>`).join('')}</table>
     <p class="muted" style="margin:8px 0 0">Bütün pazarlarda (MS, çifte şans, alt/üst, KG, İY) gerçekleşen sonuçlar. %90 isabet ancak 1,05 altındaki oranlarda görülür ve bunlar bile 100 TL'yi geri getirmez; iddaa düşük oranlarda da kâr payı alır. 56 bin maçlık arşivde de “%90 tutar” denilen favoriler gerçekten ~%91 kazandı, ama adil oranları zaten ~1,08'di. Bu yüzden banko kuponlar 2–3 güçlü seçimle ~1,35'e kurulur.</p></div>` : ''}

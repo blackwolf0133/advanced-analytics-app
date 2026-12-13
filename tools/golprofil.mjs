@@ -58,8 +58,26 @@ export function profil(I, lg, home, away, t, G = null) {
     const ne = e?.m[k] || 0, nd = d?.m[k] || 0, ce = e?.c[k] || 0, cd = d?.c[k] || 0; p[k] = r3((K * b + ce + cd) / (K + ne + nd)); }
   // gollu mac puani: iki takimin atma/yeme ortalamasinin lig ortalamasina orani (1 = lig ortalamasi)
   const xg = e && d ? ((e.gf + d.ga) / 2 + (d.gf + e.ga) / 2) : null, gol = xg != null && base.tot ? r2(xg / base.tot) : null;
-  return { ev: e && { ...e, c: undefined, m: undefined, r: rateOf(e) }, dep: d && { ...d, c: undefined, m: undefined, r: rateOf(d) }, lig: { n: base.n, tot: base.tot, r: base.r, genel: !L0 }, p, gol };
+  const y = yari(I, lgL.length >= 30 ? lgL : before(I.rows, t, 4000), home, away, t);
+  return { ev: e && { ...e, c: undefined, m: undefined, r: rateOf(e) }, dep: d && { ...d, c: undefined, m: undefined, r: rateOf(d) }, lig: { n: base.n, tot: base.tot, r: base.r, genel: !L0 }, p, gol, y };
 }
+// YARI MODELI (iki yarida KG, 6+ gol, IY KG, 3,5 Ust icin): her takimin son 12 macindaki 1. ve 2. yari attigi / yedigi gol,
+// lig ortalamasina dogru buzulur (8 mac agirligi). Devre basina beklenen gol (ev 1Y, dep 1Y, ev 2Y, dep 2Y):
+//   lambda = lig_ev_yari * (takim_atak_yari / lig_yari) * (rakip_savunma_yari / lig_yari)   (Dixon-Coles tarzi carpimsal)
+// Iki yarida KG = (1 - e^-l1)(1 - e^-l2)(1 - e^-l3)(1 - e^-l4); 6+ gol ve 3,5 Ust toplam lambda ile Poisson kuyrugu.
+const KY = 8, pois = (l, k) => { let p = Math.exp(-l), s = p; for (let i = 1; i < k; i++) { p *= l / i; s += p; } return 1 - s; };   // P(X >= k)
+function yari(I, ligL, home, away, t) {
+  const LH = ligL.filter((g) => g.h1 != null); if (LH.length < 30) return null;
+  let h1 = 0, a1 = 0, h2 = 0, a2 = 0; for (const g of LH) { h1 += g.h1; a1 += g.a1; h2 += g.h - g.h1; a2 += g.a - g.a1; } const n = LH.length;
+  const L = { h1: h1 / n, a1: a1 / n, h2: h2 / n, a2: a2 / n }, Y1 = (L.h1 + L.a1) / 2, Y2 = (L.h2 + L.a2) / 2; if (!(Y1 > 0 && Y2 > 0)) return null;
+  const tm = (name) => { const G = before(I.team.get(name), t, N).filter((g) => g.h1 != null); let f1 = 0, c1 = 0, f2 = 0, c2 = 0;
+    for (const g of G) { const F1 = g.home ? g.h1 : g.a1, C1 = g.home ? g.a1 : g.h1, F = g.home ? g.h : g.a, C = g.home ? g.a : g.h; f1 += F1; c1 += C1; f2 += F - F1; c2 += C - C1; }
+    const sh = (x, b) => (KY * b + x) / (KY + G.length); return { n: G.length, f1: sh(f1, Y1), c1: sh(c1, Y1), f2: sh(f2, Y2), c2: sh(c2, Y2) }; };
+  const e = tm(home), d = tm(away); if (e.n < 4 || d.n < 4) return null;
+  const l1 = L.h1 * (e.f1 / Y1) * (d.c1 / Y1), l2 = L.a1 * (d.f1 / Y1) * (e.c1 / Y1), l3 = L.h2 * (e.f2 / Y2) * (d.c2 / Y2), l4 = L.a2 * (d.f2 / Y2) * (e.c2 / Y2), q = (l) => 1 - Math.exp(-l), T = l1 + l2 + l3 + l4;
+  return { KK2: r3(q(l1) * q(l2) * q(l3) * q(l4)), IYKG: r3(q(l1) * q(l2)), G6: r3(pois(T, 6)), 'U3.5': r3(pois(T, 4)), IU15: r3(pois(l1 + l2, 2)), l: [r2(l1), r2(l2), r2(l3), r2(l4)] };
+}
+export const YK = ['KK2', 'IYKG', 'G6', 'U3.5', 'IU15'];
 const rateOf = (s) => Object.fromEntries(Object.keys(GPK).filter((k) => s.m[k]).map((k) => [k, r3(s.c[k] / s.m[k])]));
 
 /** Gollu ligler: son 150 gunde en az 40 mac, KG >= %55 ve mac basi >= 2,8 gol. */
