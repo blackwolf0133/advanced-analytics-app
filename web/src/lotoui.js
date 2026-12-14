@@ -2,6 +2,7 @@
 import * as L from './loto.js';
 import { read, write } from './veristore.js';
 import { $, esc, num } from './ui.js';
+import { httpGet } from './net.js';
 const KEY = 'loto', today = () => new Date().toISOString().slice(0, 10);
 const load = () => ({ on: [], sayisal: [], super: [], sans: [], kolon: [], ...read(KEY, {}) });
 const save = (S) => write(KEY, S);
@@ -37,7 +38,7 @@ export function viewLoto() {
     <div class="warn" style="margin:0 0 8px">Çekilişler noter önünde ve rastgele. Geçmiş sıklık bir sonraki çekilişi <b>öngörmez</b>; bu bölüm istatistik ve eğlence içindir. Küçük tutar ve limit kullan.</div>
     <div style="display:flex;gap:6px" id="lo-tabs">${tabs}</div></div>
     <div class="card"><h2>${G.ad} çekiliş ekle</h2>
-    <p class="muted" style="margin:0 0 6px">${G.K} sayı${G.bonus ? ' + artı topu (en sona)' : ''}, 1–${G.N}${G.bonus ? ` (artı 1–${G.bonus.N})` : ''}. Boşluk, virgül veya tire ile ayır. Çekiliş: ${G.gun}.</p>
+    <p class="muted" style="margin:0 0 6px">${G.K} sayı${G.bonus ? ' + artı topu (en sona)' : ''}, 1–${G.N}${G.bonus ? ` (artı 1–${G.bonus.N})` : ''}. Boşluk, virgül veya tire ile ayır. Çekiliş: ${G.gun}.<br>Yeni çekilişler otomatik gelir (kaynak mynet.com, doğrulanarak). Kaynak sayfa yalnız son çekilişi verdiği için geçmiş zamanla birikir; eksik eski çekilişleri buradan elle ekleyebilirsin.</p>
     <input id="lo-date" type="date" value="${today()}" style="width:100%;margin-bottom:6px"><textarea id="lo-nums" rows="2" placeholder="Örn: ${Array.from({ length: G.K + (G.bonus ? 1 : 0) }, (_, i) => i * 3 + 2).join(' ')}" style="width:100%"></textarea>
     <button id="lo-add" style="width:100%;margin-top:6px">Kaydet</button><div id="lo-msg" class="muted" style="margin-top:6px"></div></div>
     ${an.yetersiz ? `<div class="card"><p class="muted" style="margin:0">Analiz için en az 3 çekiliş gerekir (şimdi ${an.n}). ${G.ad} için son ${L.WIN} çekilişi ekle.</p></div>` : sicak}
@@ -51,3 +52,12 @@ export function bindLoto(re) {
   if ($('#lo-save')) $('#lo-save').onclick = () => { const T = load(); T.kolon.push({ g, d: today(), n: kol.n, ...(kol.bonus != null ? { bonus: kol.bonus } : {}) }); save(T); $('#lo-save').textContent = 'Eklendi'; };
 }
 export const lotoBadge = () => { const S = load(); const n = Object.keys(L.GAMES).reduce((a, g) => a + (S[g] || []).length, 0); return n ? `${n} çekiliş kayıtlı` : '4 oyun · son 20 çekiliş'; };
+
+const VERI = ['https://raw.githubusercontent.com/blackwolf0133/advanced-analytics-app/veri/', 'https://cdn.jsdelivr.net/gh/blackwolf0133/advanced-analytics-app@veri/'];
+/** Otomatik cekilen sonuclari (f/loto.json) yerel kayitla birlestirir; elle girilenler silinmez, ayni tarihte yeni olan gecerlidir. */
+export async function syncLoto() {
+  let j = null; for (const b of VERI) { try { const o = JSON.parse(await httpGet(b + 'f/loto.json')); if (o?.g) { j = o; break; } } catch (e) { /* kaynak yok */ } }
+  if (!j) return 0; const S = load(); let n = 0;
+  for (const g of Object.keys(L.GAMES)) for (const d of j.g[g] || []) { const v = L.validate(g, [...d.n, ...(d.b != null ? [d.b] : [])].join(' '), d.d); if (!v.ok) continue; const had = (S[g] || []).some((x) => x.d === d.d && x.n.join() === v.draw.n.join()); if (!had) { S[g] = L.addDraw(S[g], v.draw); n++; } }
+  if (n) save(S); return n;
+}
