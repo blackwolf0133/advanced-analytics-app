@@ -12,6 +12,7 @@ import * as GOL from './goalui.js';
 import { viewSanal, bindSanal, settleAll, tl as snTl } from './sanalui.js';
 import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
+import { viewLoto, bindLoto, lotoBadge } from './lotoui.js';
 
 const st = { sport: read('kb_sport', 'f'), when: read('kb_when', 'today'), n: read('kb_n', 3), mine: read('kb_mine', false), busy: false, cache: {} };
 const trTime = (t) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
@@ -74,11 +75,11 @@ function couponCard(c, mode, ctx) {
 }
 const SECS = [['ozet', 'home', 'Bugün', 'özet ve canlı skor'], ['banko', 'star', 'Günlük banko', 'futbol kombine'], ['basket', 'basketball', 'Basketbol kuponları', 'banko · orta · sürpriz'],
   ['gol', 'football', 'Gol listeleri', 'KG · İY 0,5 · 1,5/2,5/3,5 Üst'], ['msgol', 'target', 'MS + Gol', 'MS & Üst/Alt · KG'], ['teyit', 'check-circle', "Teyitli 2'li", 'maça yakın · oran teyidi'], ['t3', 'check-circle', "Teyitli 3'lü", 'maça yakın · 3 maç · genel / KG'], ['sanal', 'ticket', 'Sanal oyun', 'sanal kasa · kupon · sistem'], ['deger', 'gem', 'Değer radarı', 'iddaa > dünya oranı'], ['iyms', 'repeat', 'İY / MS', '1/1 · 2/2 · 1/0 · 2/1 …'], ['defter', 'notebook', 'Oyun defterim', 'kâr / zarar · limit'],
-  ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
+  ['karne', 'chart', 'Karne ve kasa', 'sanal kasa · CLV'], ['para', 'banknote', 'Para akışı', 'büyük bahisler'], ['mine', 'bookmark', 'Kuponlarım', 'kaydettiklerin'], ['loto', 'target', 'Loto', '4 oyun · son 20 çekiliş'], ['ogren', 'cpu', 'Öğrenme motoru', 'ne öğrendi'], ['tarih', 'calendar', 'Tarih', 'geçmiş kuponlar'], ['model', 'flask', 'Model kuponları', 'deneysel']];
 const DAILY = new Set(['ozet', 'banko', 'basket', 'gol', 'msgol', 'h4', 't3', 'teyit', 'deger', 'iyms', 'karne', 'ogren', 'tarih']);
 function secGrid(cur) {
   const b = dailyBadges(), list = saved(), wait = list.filter((c) => c.legs.some((l) => l.hit == null)).length;
-  b.defter = defterBadge();
+  b.defter = defterBadge(); b.loto = lotoBadge();
   { const S = settleAll(); b.sanal = S.kasa0 == null ? 'sanal kasa · kupon · sistem' : `kasa ${snTl(S.kasa)}${S.slip.length ? ` · kuponda ${S.slip.length} maç` : ''}`; }
   b.mine = list.length ? `${list.length} kupon${wait ? ` · ${wait} sürüyor` : ''}` : 'henüz yok';
   return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}">${icon(ic)}<b>${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
@@ -101,11 +102,12 @@ export function viewKombine(toast) {
   let body = '';
   if (sec === 'sanal') body = viewSanal();
   else if (sec === 'defter') body = viewDefter();
+  else if (sec === 'loto') body = viewLoto();
   else if (DAILY.has(sec)) body = dailySection(sec, st.busy) + (sec === 'ozet' && loadDaily() ? defterMini() : '') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Yenile'}</button>`;
   else if (sec === 'mine') { resolveSaved(); body = (savedCard() || '<div class="card"><h2>Kuponlarım</h2><p class="muted" style="margin:0">Henüz kayıtlı kupon yok. “Model kuponları” bölümünde bir kuponu “Kaydet ve takip et” ile ekleyin; maçlar bittikçe ✓ / ✗ işaretlenir.</p></div>') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Sonuçları güncelle'}</button>`; }
   else body = modelHtml();
   $('#main').innerHTML = secGrid(sec) + body + `<div class="warn" style="margin-top:4px">Olasılıklar oranlardan ve istatistik modelinden hesaplanır; sakatlık, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur; eğlence içindir. Küçük tutarlarla ve kendine bir sınır koyarak oyna.</div>`;
-  bindSec(); if (DAILY.has(sec)) watchLive(screenLegs());
+  bindSec(); if (sec === 'loto') bindLoto(re); if (DAILY.has(sec)) watchLive(screenLegs());
   if ($('#k-dd')) $('#k-dd').onclick = () => update(true);
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);
