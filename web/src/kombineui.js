@@ -12,7 +12,7 @@ import * as GOL from './goalui.js';
 import { viewSanal, bindSanal, settleAll, tl as snTl } from './sanalui.js';
 import { viewDefter, bindDefter, defterMini, defterBadge } from './defterui.js';
 import { viewPara } from './paraui.js';
-import { viewLoto, bindLoto, syncLoto, lotoBadge } from './lotoui.js';
+import { viewLoto, bindLoto, lotoBadge } from './lotoui.js';
 
 const st = { sport: read('kb_sport', 'f'), when: read('kb_when', 'today'), n: read('kb_n', 3), mine: read('kb_mine', false), busy: false, cache: {} };
 const trTime = (t) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
@@ -107,7 +107,7 @@ export function viewKombine(toast) {
   else if (sec === 'mine') { resolveSaved(); body = (savedCard() || '<div class="card"><h2>Kuponlarım</h2><p class="muted" style="margin:0">Henüz kayıtlı kupon yok. “Model kuponları” bölümünde bir kuponu “Kaydet ve takip et” ile ekleyin; maçlar bittikçe ✓ / ✗ işaretlenir.</p></div>') + `<button id="k-up" style="width:100%;margin-bottom:12px" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Güncelleniyor…' : 'Sonuçları güncelle'}</button>`; }
   else body = modelHtml();
   $('#main').innerHTML = secGrid(sec) + body + `<div class="warn" style="margin-top:4px">Olasılıklar oranlardan ve istatistik modelinden hesaplanır; sakatlık, kadro ve motivasyon bilgisi yoktur. Kazanç garantisi yoktur; eğlence içindir. Küçük tutarlarla ve kendine bir sınır koyarak oyna.</div>`;
-  bindSec(); if (sec === 'loto') { bindLoto(re); syncLoto().then((n) => { if (n && read('kb_sec', 'ozet') === 'loto') { toast(`${n} yeni çekiliş otomatik eklendi.`); re(); } }).catch(() => {}); } if (DAILY.has(sec)) watchLive(screenLegs());
+  bindSec(); if (sec === 'loto') bindLoto(re); if (DAILY.has(sec)) watchLive(screenLegs());
   if ($('#k-dd')) $('#k-dd').onclick = () => update(true);
   if ($('#k-up')) $('#k-up').onclick = () => update(DAILY.has(sec));
   if (sec === 'model') bindModel(re, update, toast);

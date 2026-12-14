@@ -2,7 +2,6 @@
 import * as L from './loto.js';
 import { read, write } from './veristore.js';
 import { $, esc, num } from './ui.js';
-import { httpGet } from './net.js';
 const KEY = 'loto', today = () => new Date().toISOString().slice(0, 10);
 const load = () => ({ on: [], sayisal: [], super: [], sans: [], kolon: [], ...read(KEY, {}) });
 const save = (S) => write(KEY, S);
@@ -32,15 +31,15 @@ export function viewLoto() {
     <div class="lbrow">${kol.n.map((n) => ballH(n, 'pick')).join('')}${kol.bonus != null ? ballH(kol.bonus, 'plus') : ''}</div>
     <p class="muted" style="margin:8px 0">Son ${an.n} çekilişteki sıcak/soğuk dengesinden rastgele üretilir. <b>Kazanma şansını artırmaz</b>: her kolonun şansı aynıdır, rastgele bir kolon ortalama ${num(L.beklenenTutan(g), 2)} sayı tutturur.</p>
     <button id="lo-save" style="width:100%">Bu kolonu karneye ekle</button></div>`;
-  const list = draws.slice(0, 20).map((d) => `<tr><td>${d.d.slice(5)}</td><td>${d.n.map((n) => `<span class="lbs">${n}</span>`).join('')}${d.b != null ? `<span class="lbs plus">${d.b}</span>` : ''}</td></tr>`).join('');
+  const list = draws.slice(0, 20).map((d) => `<tr><td>${d.d.slice(8)}.${d.d.slice(5, 7)}.${d.d.slice(2, 4)}</td><td>${d.n.map((n) => `<span class="lbs">${n}</span>`).join('')}${d.b != null ? `<span class="lbs plus">${d.b}</span>` : ''}</td><td><button class="lo-del" data-d="${d.d}" style="padding:2px 8px">sil</button></td></tr>`).join('');
   const K = karne(S);
   return `<div class="card"><h2>Loto <span class="tag">4 oyun · son ${L.WIN} çekiliş</span></h2>
     <div class="warn" style="margin:0 0 8px">Çekilişler noter önünde ve rastgele. Geçmiş sıklık bir sonraki çekilişi <b>öngörmez</b>; bu bölüm istatistik ve eğlence içindir. Küçük tutar ve limit kullan.</div>
     <div style="display:flex;gap:6px" id="lo-tabs">${tabs}</div></div>
-    <div class="card"><h2>${G.ad} çekiliş ekle</h2>
-    <p class="muted" style="margin:0 0 6px">${G.K} sayı${G.bonus ? ' + artı topu (en sona)' : ''}, 1–${G.N}${G.bonus ? ` (artı 1–${G.bonus.N})` : ''}. Boşluk, virgül veya tire ile ayır. Çekiliş: ${G.gun}.<br>Yeni çekilişler otomatik gelir (kaynak mynet.com, doğrulanarak). Kaynak sayfa yalnız son çekilişi verdiği için geçmiş zamanla birikir; eksik eski çekilişleri buradan elle ekleyebilirsin.</p>
+    <div class="card"><h2>${G.ad} çekiliş ekle <span class="tag">${Math.min(draws.length, L.WIN)}/${L.WIN}</span></h2>
+    <p class="muted" style="margin:0 0 6px">${G.K} sayı${G.bonus ? ' + artı topu (en sona)' : ''}, 1–${G.N}${G.bonus ? ` (artı 1–${G.bonus.N})` : ''}. Boşluk, virgül veya tire ile ayır. Çekiliş: ${G.gun}.<br>Veri yalnızca senin girdiklerinden oluşur: çekilişi yaz, <b>Kaydet</b>'e bas, sıradakini ekle. Analiz son ${L.WIN} çekilişe bakar.</p>
     <input id="lo-date" type="date" value="${today()}" style="width:100%;margin-bottom:6px"><textarea id="lo-nums" rows="2" placeholder="Örn: ${Array.from({ length: G.K + (G.bonus ? 1 : 0) }, (_, i) => i * 3 + 2).join(' ')}" style="width:100%"></textarea>
-    <button id="lo-add" style="width:100%;margin-top:6px">Kaydet</button><div id="lo-msg" class="muted" style="margin-top:6px"></div></div>
+    <button id="lo-add" style="width:100%;margin-top:6px">Kaydet</button><div id="lo-msg" class="muted" style="margin-top:6px">${read('loto_last', null) ? `<span class="hit">Son kaydedilen: ${esc(read('loto_last', ''))}</span>` : ''}</div></div>
     ${an.yetersiz ? `<div class="card"><p class="muted" style="margin:0">Analiz için en az 3 çekiliş gerekir (şimdi ${an.n}). ${G.ad} için son ${L.WIN} çekilişi ekle.</p></div>` : sicak}
     ${list ? `<div class="card"><h2>Kayıtlı çekilişler</h2><table class="ktab">${list}</table></div>` : ''}
     ${K ? `<div class="card"><h2>Karne <span class="tag">kolonlarım</span></h2><table class="ktab"><tr><th>Oyun</th><th>Kolon</th><th>Sonuçlanan</th><th>Ort. tutan</th><th>Rastgele beklenen</th></tr>${K}</table><p class="muted" style="margin:6px 0 0">Ortalama beklenene yakınsa motorun rastgeleden farkı yok demektir.</p></div>` : ''}`;
@@ -48,16 +47,9 @@ export function viewLoto() {
 export function bindLoto(re) {
   const S0 = load(), g = read('loto_g', 'on'), draws = S0[g] || [], an = L.analyze(g, draws), kol = an.yetersiz ? null : L.kolon(g, an, draws.length ? Date.parse(draws[0].d) / 864e5 : 0);
   $('#lo-tabs').onclick = (e) => { const b = e.target.closest('[data-g]'); if (b) { write('loto_g', b.dataset.g); re(); } };
-  $('#lo-add').onclick = () => { const v = L.validate(g, $('#lo-nums').value, $('#lo-date').value); if (!v.ok) { $('#lo-msg').innerHTML = `<span class="miss">${esc(v.hata)}</span>`; return; } const T = load(); T[g] = L.addDraw(T[g], v.draw); save(T); re(); };
+  document.querySelectorAll('.lo-del').forEach((b) => { b.onclick = () => { if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'emin misin?'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'sil'; }, 3000); return; } const T = load(); T[g] = (T[g] || []).filter((x) => x.d !== b.dataset.d); save(T); re(); }; });
+  $('#lo-add').onclick = () => { const v = L.validate(g, $('#lo-nums').value, $('#lo-date').value); if (!v.ok) { $('#lo-msg').innerHTML = `<span class="miss">${esc(v.hata)}</span>`; return; } const T = load(); T[g] = L.addDraw(T[g], v.draw); save(T); write('loto_last', v.draw.d); re(); };
   if ($('#lo-save')) $('#lo-save').onclick = () => { const T = load(); T.kolon.push({ g, d: today(), n: kol.n, ...(kol.bonus != null ? { bonus: kol.bonus } : {}) }); save(T); $('#lo-save').textContent = 'Eklendi'; };
 }
 export const lotoBadge = () => { const S = load(); const n = Object.keys(L.GAMES).reduce((a, g) => a + (S[g] || []).length, 0); return n ? `${n} çekiliş kayıtlı` : '4 oyun · son 20 çekiliş'; };
 
-const VERI = ['https://raw.githubusercontent.com/blackwolf0133/advanced-analytics-app/veri/', 'https://cdn.jsdelivr.net/gh/blackwolf0133/advanced-analytics-app@veri/'];
-/** Otomatik cekilen sonuclari (f/loto.json) yerel kayitla birlestirir; elle girilenler silinmez, ayni tarihte yeni olan gecerlidir. */
-export async function syncLoto() {
-  let j = null; for (const b of VERI) { try { const o = JSON.parse(await httpGet(b + 'f/loto.json')); if (o?.g) { j = o; break; } } catch (e) { /* kaynak yok */ } }
-  if (!j) return 0; const S = load(); let n = 0;
-  for (const g of Object.keys(L.GAMES)) for (const d of j.g[g] || []) { const v = L.validate(g, [...d.n, ...(d.b != null ? [d.b] : [])].join(' '), d.d); if (!v.ok) continue; const had = (S[g] || []).some((x) => x.d === d.d && x.n.join() === v.draw.n.join()); if (!had) { S[g] = L.addDraw(S[g], v.draw); n++; } }
-  if (n) save(S); return n;
-}
