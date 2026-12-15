@@ -1,0 +1,46 @@
+name: Uygulama Notu APK
+# Ayri kucuk uygulama (uygulama-notu/ klasoru): secilen uygulama acilinca kullanicinin yazdigi notu ustte gosterir.
+# Surumler "on surum" olarak yayinlanir ve "en son surum" yapilmaz; boylece Advanced Analytics'in guncelleme baglantisi
+# (releases/latest/download/AdvancedAnalytics.apk) etkilenmez.
+on:
+  push:
+    branches: [main, uygulama-notu]
+    paths: [uygulama-notu/**, .github/workflows/uygulama-notu.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: uygulama-notu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: APK olustur
+        run: gradle --no-daemon assembleRelease
+      - name: Dosyayi adlandir
+        run: cp app/build/outputs/apk/release/app-release.apk ../UygulamaNotu.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UygulamaNotu-apk
+          path: UygulamaNotu.apk
+      - name: Surum olarak yayinla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: uygulama-notu-v1.${{ github.run_number }}
+          name: Uygulama Notu 1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          files: UygulamaNotu.apk
+          body: |
+            Uygulama Notu: seçtiğin uygulama açılınca yazdığın notu ekranın üstünde gösterir (✕ ile kapanır).
+            Telefonda UygulamaNotu.apk dosyasını indirip aç. Kurulum ve izin adımları: uygulama-notu/README.md

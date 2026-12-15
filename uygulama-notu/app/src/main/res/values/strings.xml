@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Uygulama Notu</string>
+    <string name="service_description">Seçtiğin bir uygulama açıldığında, ona yazdığın notu ekranın üstünde gösterir. Yalnızca hangi uygulamanın açıldığına bakar; ekrandaki yazıları okumaz, hiçbir şeyi bir yere göndermez.</string>
+</resources>

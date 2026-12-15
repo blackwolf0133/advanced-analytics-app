@@ -2,7 +2,7 @@ name: APK
 on:
   push:
     branches: [main]
-    paths-ignore: [tools/**, .github/workflows/veri.yml, .github/workflows/probe.yml]
+    paths-ignore: [tools/**, uygulama-notu/**, .github/workflows/veri.yml, .github/workflows/probe.yml, .github/workflows/uygulama-notu.yml]
   workflow_dispatch:
 permissions:
   contents: write

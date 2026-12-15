@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.aad.uygulamanotu'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.aad.uygulamanotu'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // Sabit imza: yeni surum eskisinin ustune kurulur, notlar silinmez. Yalnizca kisisel kurulum icindir (magazaya konmaz).
+    signingConfigs {
+        shared {
+            storeFile file('not.keystore')
+            storePassword 'uygulamanotu'
+            keyAlias 'not'
+            keyPassword 'uygulamanotu'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.shared }
+        release {
+            signingConfig signingConfigs.shared
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
