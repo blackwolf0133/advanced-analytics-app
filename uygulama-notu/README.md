@@ -12,6 +12,8 @@ Advanced Analytics’ten ayrı bir uygulamadır (ayrı simge, ayrı ayarlar); ay
    Android “bilinmeyen kaynak” izni isterse bu kurulum için izin ver.
 2. **Uygulama Notu**’nu aç ve 1. bölümdeki iki izni ver:
    - **Kullanım erişimi** → listede “Uygulama Notu” → izin ver (hangi uygulamanın açıldığını görmek için).
+     “Uygulamanın erişimi reddedildi” derse (Android 13+, mağaza dışından kurulan uygulamalar): **Kapat** → Uygulama Notu’ndaki
+     **Uygulama bilgisini aç** → sağ üstteki **⋮** → **Kısıtlı ayarlara izin ver** → tekrar dene.
    - **Diğer uygulamaların üzerinde göster** → aç (notun uygulamanın üstünde çıkması için).
    - Önerilir: **Pil kısıtlamasını kaldır**. Bazı telefonlar (ColorOS, MIUI, One UI) arka plandaki uygulamaları kapatır; o zaman not çıkmaz.
      Gerekirse telefonun ayarlarında Uygulama Notu için “Otomatik başlatma / Arka planda çalışmaya izin ver”i de aç.

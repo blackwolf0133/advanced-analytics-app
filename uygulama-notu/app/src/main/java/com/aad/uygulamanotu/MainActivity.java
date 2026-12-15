@@ -57,7 +57,8 @@ public class MainActivity extends Activity {
 
     private LinearLayout list;
     private TextView usageState, overlayState, notifState, batteryState;
-    private Button usageBtn, overlayBtn, notifBtn, batteryBtn;
+    private Button usageBtn, overlayBtn, notifBtn, batteryBtn, detailsBtn;
+    private TextView restrictHelp;
     private Switch onSwitch;
 
     private int dp(float v) {
@@ -89,6 +90,11 @@ public class MainActivity extends Activity {
         usageBtn = button("Kullanım erişimini aç", true);
         usageBtn.setOnClickListener(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
         perm.addView(usageBtn);
+        restrictHelp = text("“Uygulamanın erişimi reddedildi / Kısıtlı ayar” uyarısı çıkarsa (mağaza dışından kurulan uygulamalarda olur): uyarıyı kapat → aşağıdaki düğmeyle uygulama bilgisini aç → sağ üstteki ⋮ → “Kısıtlı ayarlara izin ver” → sonra yukarıdaki düğmeyle tekrar dene.", 13, false, 0xFF6B5B2E);
+        perm.addView(restrictHelp);
+        detailsBtn = button("Uygulama bilgisini aç", false);
+        detailsBtn.setOnClickListener(v -> open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true));
+        perm.addView(detailsBtn);
         overlayState = text("", 15, true, RED);
         overlayState.setPadding(0, dp(14), 0, dp(4));
         perm.addView(overlayState);
@@ -150,6 +156,9 @@ public class MainActivity extends Activity {
         boolean usage = WatchService.hasUsage(this), overlay = Settings.canDrawOverlays(this);
         state(usageState, usageBtn, usage, "✓ Kullanım erişimi açık", "✗ Kullanım erişimi kapalı", "Kullanım erişimi ayarları", "Kullanım erişimini aç");
         state(overlayState, overlayBtn, overlay, "✓ Üstte gösterme açık", "✗ Üstte gösterme kapalı", "Üstte gösterme ayarları", "Üstte gösterme iznini aç");
+        boolean help = !usage && Build.VERSION.SDK_INT >= 33;
+        restrictHelp.setVisibility(help ? View.VISIBLE : View.GONE);
+        detailsBtn.setVisibility(help ? View.VISIBLE : View.GONE);
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
         batteryState.setText(battery ? "✓ Pil kısıtlaması yok" : "• Pil kısıtlaması var (önerilir: kaldır)");
