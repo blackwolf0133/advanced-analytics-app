@@ -150,8 +150,8 @@ public class MainActivity extends Activity {
         boolean usage = WatchService.hasUsage(this), overlay = Settings.canDrawOverlays(this);
         state(usageState, usageBtn, usage, "✓ Kullanım erişimi açık", "✗ Kullanım erişimi kapalı", "Kullanım erişimi ayarları", "Kullanım erişimini aç");
         state(overlayState, overlayBtn, overlay, "✓ Üstte gösterme açık", "✗ Üstte gösterme kapalı", "Üstte gösterme ayarları", "Üstte gösterme iznini aç");
-        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-        boolean battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
         batteryState.setText(battery ? "✓ Pil kısıtlaması yok" : "• Pil kısıtlaması var (önerilir: kaldır)");
         batteryState.setTextColor(battery ? GREEN : 0xFF6B5B2E);
         batteryBtn.setVisibility(battery ? View.GONE : View.VISIBLE);
