@@ -10,11 +10,15 @@ Advanced Analytics’ten ayrı bir uygulamadır (ayrı simge, ayrı ayarlar); ay
 
 1. Deponun **Releases** bölümünde en yeni “Uygulama Notu 1.x” sürümünü aç, `UygulamaNotu.apk` dosyasını telefona indir ve aç.
    Android “bilinmeyen kaynak” izni isterse bu kurulum için izin ver.
-2. **Uygulama Notu**’nu aç → **Erişilebilirlik ayarlarını aç** → “Yüklü uygulamalar” (ya da “İndirilen uygulamalar”) →
-   **Uygulama Notu** → aç.
-   - Anahtar gri görünüyor ya da “Kısıtlanmış ayar” diyorsa (Android 13 ve üstünde mağaza dışından kurulan uygulamalarda olur):
-     Uygulama Notu’ndaki **Uygulama bilgisini aç** düğmesine bas → sağ üstteki **⋮** → **Kısıtlanmış ayarlara izin ver** → sonra 2. adımı tekrarla.
+2. **Uygulama Notu**’nu aç ve 1. bölümdeki iki izni ver:
+   - **Kullanım erişimi** → listede “Uygulama Notu” → izin ver (hangi uygulamanın açıldığını görmek için).
+   - **Diğer uygulamaların üzerinde göster** → aç (notun uygulamanın üstünde çıkması için).
+   - Önerilir: **Pil kısıtlamasını kaldır**. Bazı telefonlar (ColorOS, MIUI, One UI) arka plandaki uygulamaları kapatır; o zaman not çıkmaz.
+     Gerekirse telefonun ayarlarında Uygulama Notu için “Otomatik başlatma / Arka planda çalışmaya izin ver”i de aç.
 3. **+ Uygulama ve not ekle** → uygulamayı seç (arama kutusu var) → notunu yaz → **Dene** ile nasıl görüneceğine bak → **Kaydet**.
+
+Neden Erişilebilirlik izni yok? 1.0 sürümü onu kullanıyordu; Google Play Protect’in “gelişmiş sahtekârlık koruması”
+tarayıcıdan indirilen ve Erişilebilirlik isteyen uygulamaların kurulmasını engelliyor. 1.1 bu izni hiç istemez.
 
 ## Nasıl çalışır
 
@@ -25,15 +29,16 @@ Advanced Analytics’ten ayrı bir uygulamadır (ayrı simge, ayrı ayarlar); ay
 
 ## Gizlilik
 
-- Erişilebilirlik izni yalnızca **hangi uygulamanın öne geldiğini** öğrenmek için kullanılır. Ekrandaki yazılar okunmaz
-  (`canRetrieveWindowContent=false`), tuşlara bakılmaz.
+- Kullanım erişimi yalnızca **hangi uygulamanın öne geldiğini** öğrenmek için kullanılır. Ekrandaki yazılar okunmaz, tuşlara bakılmaz.
+- Ekran açıkken yaklaşık 0,6 saniyede bir bakılır; ekran kapalıyken izleme durur. Çalıştığını gösteren sessiz bir bildirim vardır.
 - Uygulamanın internet izni yoktur. Notlar yalnızca bu telefonda (uygulamanın kendi ayar dosyasında) durur.
 
 ## Geliştirme
 
 - Düz Java, yalnızca Android’in kendi kütüphaneleri (AndroidX yok). `minSdk 26`, `targetSdk 34`.
-- `NoteService`: erişilebilirlik servisi, `TYPE_WINDOW_STATE_CHANGED` olaylarından ön plandaki uygulamayı izler ve notu
-  `TYPE_ACCESSIBILITY_OVERLAY` penceresiyle gösterir (ayrıca “diğer uygulamaların üzerinde göster” izni gerekmez).
+- `WatchService`: ön plan servisi (`specialUse`), `UsageStatsManager` olaylarından ön plandaki uygulamayı izler ve notu
+  `TYPE_APPLICATION_OVERLAY` penceresiyle gösterir. `BootReceiver`: telefon açılınca / güncellemeden sonra yeniden başlatır.
+  Erişilebilirlik, SMS ve bildirim dinleme izinleri kullanılmaz (Play Protect bunları içeren elle kurulan uygulamaları engelliyor).
 - `NoteView`: not kartı (servis ve “Dene” aynı görünümü kullanır). `Store`: notlar (SharedPreferences, JSON).
 - APK, `uygulama-notu/` klasörü değişip `main` ya da `uygulama-notu` dalına gönderildiğinde “Uygulama Notu APK” iş akışıyla
   derlenir ve **ön sürüm** olarak yayınlanır. “En son sürüm” yapılmaz; Advanced Analytics’in kendi güncelleme bağlantısı etkilenmez.

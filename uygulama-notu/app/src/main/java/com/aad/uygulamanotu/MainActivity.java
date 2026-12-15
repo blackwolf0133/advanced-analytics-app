@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
@@ -55,10 +56,8 @@ public class MainActivity extends Activity {
     private static final String EXAMPLE = "Bu uygulamayı açmadan önce bir nefes al.\nŞu an gerçekten buna mı vakit ayırmak istiyorsun?";
 
     private LinearLayout list;
-    private TextView permState;
-    private Button permBtn;
-    private TextView restrictHelp;
-    private Button detailsBtn;
+    private TextView usageState, overlayState, notifState, batteryState;
+    private Button usageBtn, overlayBtn, notifBtn, batteryBtn;
     private Switch onSwitch;
 
     private int dp(float v) {
@@ -82,18 +81,36 @@ public class MainActivity extends Activity {
 
         // izin karti
         LinearLayout perm = card(col);
-        perm.addView(text("1. İzin", 17, true, 0xFF1F2A26));
-        permState = text("", 15, true, RED);
-        perm.addView(permState);
-        perm.addView(text("Hangi uygulamanın açıldığını görebilmesi için Erişilebilirlik ayarlarında “Uygulama Notu”nu açman gerekiyor. Uygulama ekrandaki yazıları okumaz, internete bağlanmaz; notların yalnızca bu telefonda durur.", 14, false, 0xFF4A5550));
-        permBtn = button("Erişilebilirlik ayarlarını aç", true);
-        permBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        perm.addView(permBtn);
-        restrictHelp = text("Ayar gri görünüyor ya da “Kısıtlanmış ayar” diyorsa (Android 13 ve üstü, mağaza dışından kurulan uygulamalar): aşağıdaki düğmeyle uygulama bilgisini aç → sağ üstteki ⋮ menüsü → “Kısıtlanmış ayarlara izin ver”. Sonra yukarıdaki düğmeyle tekrar dene.", 13, false, 0xFF6B5B2E);
-        perm.addView(restrictHelp);
-        detailsBtn = button("Uygulama bilgisini aç", false);
-        detailsBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
-        perm.addView(detailsBtn);
+        perm.addView(text("1. İzinler", 17, true, 0xFF1F2A26));
+        perm.addView(text("Uygulama ekrandaki yazıları okumaz, internete bağlanmaz; notların yalnızca bu telefonda durur.", 13, false, 0xFF4A5550));
+        usageState = text("", 15, true, RED);
+        perm.addView(usageState);
+        perm.addView(text("Kullanım erişimi: hangi uygulamanın açıldığını görmek için. Listede “Uygulama Notu”nu bulup izin ver.", 13, false, 0xFF4A5550));
+        usageBtn = button("Kullanım erişimini aç", true);
+        usageBtn.setOnClickListener(v -> open(Settings.ACTION_USAGE_ACCESS_SETTINGS, false));
+        perm.addView(usageBtn);
+        overlayState = text("", 15, true, RED);
+        overlayState.setPadding(0, dp(14), 0, dp(4));
+        perm.addView(overlayState);
+        perm.addView(text("Diğer uygulamaların üzerinde göster: notun uygulamanın üstünde çıkması için.", 13, false, 0xFF4A5550));
+        overlayBtn = button("Üstte gösterme iznini aç", true);
+        overlayBtn.setOnClickListener(v -> open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true));
+        perm.addView(overlayBtn);
+        batteryState = text("", 15, true, 0xFF6B5B2E);
+        batteryState.setPadding(0, dp(14), 0, dp(4));
+        perm.addView(batteryState);
+        perm.addView(text("Önerilir: telefon pili korumak için arka plandaki uygulamaları kapatabilir; o zaman not çıkmaz. Pil kısıtlamasını kaldırınca sürekli çalışır.", 13, false, 0xFF4A5550));
+        batteryBtn = button("Pil kısıtlamasını kaldır", false);
+        batteryBtn.setOnClickListener(v -> askBattery());
+        perm.addView(batteryBtn);
+        notifState = text("", 15, true, 0xFF6B5B2E);
+        notifState.setPadding(0, dp(14), 0, dp(4));
+        perm.addView(notifState);
+        notifBtn = button("Bildirim iznini ver", false);
+        notifBtn.setOnClickListener(v -> {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+        });
+        perm.addView(notifBtn);
 
         // acik / kapali
         LinearLayout on = card(col);
@@ -102,7 +119,10 @@ public class MainActivity extends Activity {
         onSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         onSwitch.setTypeface(Typeface.DEFAULT_BOLD);
         onSwitch.setChecked(Store.isOn(this));
-        onSwitch.setOnCheckedChangeListener((x, checked) -> Store.setOn(this, checked));
+        onSwitch.setOnCheckedChangeListener((x, checked) -> {
+            Store.setOn(this, checked);
+            WatchService.sync(this);
+        });
         on.addView(onSwitch);
         on.addView(text("Kapalıyken hiçbir not çıkmaz; notların silinmez.", 13, false, 0xFF4A5550));
 
@@ -123,16 +143,22 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refresh();
+        WatchService.sync(this);
     }
 
     private void refresh() {
-        boolean ok = serviceOn();
-        permState.setText(ok ? "✓ Açık: notlar çıkacak" : "✗ Kapalı: notların çıkması için izni aç");
-        permState.setTextColor(ok ? GREEN : RED);
-        permBtn.setText(ok ? "Erişilebilirlik ayarları" : "Erişilebilirlik ayarlarını aç");
-        boolean help = !ok && Build.VERSION.SDK_INT >= 33;
-        restrictHelp.setVisibility(help ? View.VISIBLE : View.GONE);
-        detailsBtn.setVisibility(help ? View.VISIBLE : View.GONE);
+        boolean usage = WatchService.hasUsage(this), overlay = Settings.canDrawOverlays(this);
+        state(usageState, usageBtn, usage, "✓ Kullanım erişimi açık", "✗ Kullanım erişimi kapalı", "Kullanım erişimi ayarları", "Kullanım erişimini aç");
+        state(overlayState, overlayBtn, overlay, "✓ Üstte gösterme açık", "✗ Üstte gösterme kapalı", "Üstte gösterme ayarları", "Üstte gösterme iznini aç");
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        batteryState.setText(battery ? "✓ Pil kısıtlaması yok" : "• Pil kısıtlaması var (önerilir: kaldır)");
+        batteryState.setTextColor(battery ? GREEN : 0xFF6B5B2E);
+        batteryBtn.setVisibility(battery ? View.GONE : View.VISIBLE);
+        boolean notif = Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        notifState.setText("• İstersen bildirim izni ver: çalıştığını gösteren sessiz bir bildirim görünür (vermesen de çalışır).");
+        notifState.setVisibility(notif ? View.GONE : View.VISIBLE);
+        notifBtn.setVisibility(notif ? View.GONE : View.VISIBLE);
         onSwitch.setChecked(Store.isOn(this));
 
         list.removeAllViews();
@@ -165,7 +191,7 @@ public class MainActivity extends Activity {
             Button del = button("Sil", false);
             del.setOnClickListener(v -> new AlertDialog.Builder(this)
                     .setMessage(r.label + " için not silinsin mi?")
-                    .setPositiveButton("Sil", (d, w) -> { Store.remove(this, r.pkg); refresh(); })
+                    .setPositiveButton("Sil", (d, w) -> { Store.remove(this, r.pkg); WatchService.sync(this); refresh(); })
                     .setNegativeButton("Vazgeç", null).show());
             row.addView(del, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
             row.setOnClickListener(v -> editNote(r.pkg, r.label, r.text));
@@ -173,15 +199,44 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean serviceOn() {
-        String flat = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (flat == null) return false;
-        ComponentName me = new ComponentName(this, NoteService.class);
-        for (String s : flat.split(":")) {
-            ComponentName c = ComponentName.unflattenFromString(s);
-            if (me.equals(c)) return true;
+    private boolean ready() {
+        return WatchService.hasUsage(this) && Settings.canDrawOverlays(this);
+    }
+
+    private void state(TextView t, Button b, boolean ok, String yes, String no, String btnYes, String btnNo) {
+        t.setText(ok ? yes : no);
+        t.setTextColor(ok ? GREEN : RED);
+        b.setText(ok ? btnYes : btnNo);
+    }
+
+    /** Ayar ekranini acar; uygulamaya ozel acilamazsa genel ekran. */
+    private void open(String action, boolean withPackage) {
+        Intent i = new Intent(action);
+        if (withPackage) i.setData(Uri.parse("package:" + getPackageName()));
+        try {
+            startActivity(i);
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(action));
+            } catch (RuntimeException e2) {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            }
         }
-        return false;
+    }
+
+    @SuppressWarnings("BatteryLife")
+    private void askBattery() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            open(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, false);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        refresh();
     }
 
     // ---------------------------------------------------------------- uygulama secimi
@@ -327,8 +382,9 @@ public class MainActivity extends Activity {
             }
             Store.put(this, new Store.Rule(pkg, label, t));
             dlg.dismiss();
+            WatchService.sync(this);
             refresh();
-            Toast.makeText(this, serviceOn() ? "Kaydedildi. " + label + " açılınca bu not çıkacak." : "Kaydedildi. Notun çıkması için 1. adımdaki izni aç.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, ready() ? "Kaydedildi. " + label + " açılınca bu not çıkacak." : "Kaydedildi. Notun çıkması için 1. adımdaki iki izni aç.", Toast.LENGTH_LONG).show();
         });
         dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
             String t = et.getText().toString().trim();
