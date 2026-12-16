@@ -86,7 +86,7 @@ export function izGroup(k) {
   if (/^C[0-2](U|A)\d\.5$|^C[0-2]K[GY]$|^C[UA]K[GY]\d\.5$/.test(k)) return 'birlesik';
   if (/^I[AU]\d\.5$|^IU05$|^IU15$|^IYKG$/.test(k)) return 'ilkyari';
   if (/^KG[VY]$/.test(k)) return 'kg';
-  if (/^[AU]\d\.5$|^G6$|^KK2$/.test(k)) return 'gol';
+  if (/^[AU]\d\.5$|^G6$|^KK2$|^KK(EH|HE|HH)$/.test(k)) return 'gol';
   if (/^(1|2|X|1X|X2|12)$/.test(k)) return 'sonuc';
   return null;   // yardimci alanlar (or. IU05m, U35d: piyasa/model paylari) bahis degildir
 }

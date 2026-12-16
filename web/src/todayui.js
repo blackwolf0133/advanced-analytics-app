@@ -44,7 +44,7 @@ export function viewToday(toast, host) {
   const order = { time: (a, b) => (a.t < b.t ? -1 : 1), league: (a, b) => (data.leagues[a.lg]?.pri ?? 99) - (data.leagues[b.lg]?.pri ?? 99) || lgName(data, a.lg).localeCompare(lgName(data, b.lg), 'tr') || (a.t < b.t ? -1 : 1),
     conf: (a, b) => conf(b) - conf(a) };
   shown.sort(order[st.sort] || order.time);
-  const fin = shown.filter((m) => T.verdict(m) === 'win' || T.verdict(m) === 'lose'), wins = fin.filter((m) => T.verdict(m) === 'win').length, scs = fin.filter(T.scoreHit).length;
+  const vd = (m) => T.verdict(m, konP(m)), fin = shown.filter((m) => vd(m) === 'win' || vd(m) === 'lose'), wins = fin.filter((m) => vd(m) === 'win').length, scs = fin.filter(T.scoreHit).length;
   const kt = data.karne?.test || {}, kl = data.karne?.live || {}, ka = kt['*'], kv = kl['*'];
   $('#fg-body').innerHTML = `
   <div class="seg" id="fg-day">${DAYS.map(([o, l]) => `<button data-d="${o}" class="${st.day === o ? 'primary' : ''}">${l}</button>`).join('')}</div>
@@ -104,7 +104,7 @@ function chooser(data, counts, sel) {
       `<label class="chk"><input type="checkbox" data-l="${esc(l)}" ${sel.has(l) ? 'checked' : ''}> <span class="grow">${esc(lgName(data, l))}</span> <span class="muted">${counts.get(l)} maç</span></label>`).join('')}`).join('')}</div>`;
 }
 function liveBox(m) {
-  const v = T.verdict(m);
+  const v = T.verdict(m, konP(m));
   if (/POSTP|CANCEL|ABANDON/i.test(m.sn || '')) return `<div class="lb">Ertelendi</div>`;
   if (m.st === 'pre' || !m.r) return `<div class="lb"><b>${hm(m.t)}</b></div>`;
   const ht = /HALFTIME|HALF_TIME/i.test(m.sn || ''), score = `<b class="lsc">${m.r[0]} - ${m.r[1]}</b>`;

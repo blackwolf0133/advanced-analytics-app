@@ -58,7 +58,7 @@ try:
         txt = pg.inner_text("#main"); print(txt[:900])
         assert "15 günlük deneme" in txt and "Dün · banko #1" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt and "Banko #2" in txt and "Banko #3" in txt and "farklı maçlardan" in txt
         pg.screenshot(path="/tmp/kombine_banko.png", full_page=True)
-        sec("gol"); assert pg.locator("#k-sub button").count() == 9 and pg.locator("#k-sub button.primary").inner_text() == "KG Var"; pg.click('#k-sub [data-sub="g6"]'); pg.wait_for_timeout(200); txt = pg.inner_text("#main"); assert pg.locator(".kcard.gol6").count() == 2 and "2 / 7 tuttu" in txt and "Neden 7 maçta" in txt
+        sec("gol"); assert pg.locator("#k-sub button").count() == 12 and pg.locator("#k-sub button.primary").inner_text() == "KG Var"; pg.click('#k-sub [data-sub="g6"]'); pg.wait_for_timeout(200); txt = pg.inner_text("#main"); assert pg.locator(".kcard.gol6").count() == 2 and "2 / 7 tuttu" in txt and "Neden 7 maçta" in txt
         pg.click('#k-sub [data-sub="kk2"]'); pg.wait_for_timeout(150); assert pg.locator(".kcard.kk2").count() == 2
         pg.click('#k-sub [data-sub="iykg"]'); pg.wait_for_timeout(150); assert "İlk yarı KG Var" in pg.inner_text("#main")
         pg.click('#k-sub [data-sub="iu15"]'); pg.wait_for_timeout(150); assert "İlk yarı 1,5 Üst ·" in pg.inner_text("#main")

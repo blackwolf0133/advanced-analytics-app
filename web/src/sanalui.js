@@ -103,7 +103,7 @@ const isBB = (l) => /\|/.test(String(l.id));   // basketbol secim kimligi 'lig|s
 function pazar(mk) {
   if (/^[12X]$/.test(mk)) return 'Maç Sonucu'; if (/^(1X|X2|12)$/.test(mk)) return 'Çifte Şans'; if (/^[UA]\d/.test(mk)) return 'Alt/Üst';
   if (/^KG/.test(mk)) return 'Karşılıklı Gol'; if (/^HF/.test(mk)) return 'İlk Yarı / Maç Sonucu'; if (/^C/.test(mk)) return 'Birleşik Bahis';
-  if (/^(I|IY)/.test(mk)) return 'İlk Yarı'; if (/^(G6|KK2)$/.test(mk)) return 'Gol'; if (/^H[12]/.test(mk)) return 'Handikap'; return 'Bahis';
+  if (/^(I|IY)/.test(mk)) return 'İlk Yarı'; if (/^(G6|KK2|KKEH|KKHE|KKHH)$/.test(mk)) return 'Gol'; if (/^H[12]/.test(mk)) return 'Handikap'; return 'Bahis';
 }
 /** Secimin durumu: kesin sonuc, canli skor (su an tutuyor mu) ya da baslama saati. */
 function legDurum(l, M) {

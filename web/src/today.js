@@ -15,9 +15,10 @@ export const dayOffset = (n, now = Date.now()) => new Date(now + 3 * 3600e3 + n 
 
 /** Tahminin sonucu: 'win' | 'lose' | null (bitmemis). Canli macta anlik durum 'live-ok' | 'live-no'. */
 export const pick = (p) => p.indexOf(Math.max(...p));
-export function verdict(m) {
+/** Karar rengi: `sp` ekranda gosterilen (sari kutulu) tahmin dagilimidir; verilmezse modelin kendi dagilimi. Renk HER ZAMAN gosterilen tahmine gore. */
+export function verdict(m, sp = null) {
   if (!m.pr || !m.r) return null;
-  const y = m.r[0] > m.r[1] ? 0 : m.r[0] === m.r[1] ? 1 : 2, ok = pick(m.pr.p) === y;
+  const y = m.r[0] > m.r[1] ? 0 : m.r[0] === m.r[1] ? 1 : 2, ok = pick(sp || m.pr.p) === y;
   if (m.st === 'post') return ok ? 'win' : 'lose';
   if (m.st === 'in') return ok ? 'live-ok' : 'live-no';
   return null;

@@ -178,6 +178,9 @@ function basketPart(today, yest) {
 }
 const LISTS = { g6: ['6+ gol listesi', 'gol6', 'Maçta 6 ya da daha fazla gol. İki yol birleştirilir: iddaa\'nın “Toplam Gol 6+” oranı ve alt/üst + 1X2 çizgilerinden hesaplanan gol beklentisi. Sıradan bir maçta %6.'],
   kk2: ['İki yarıda karşılıklı gol', 'kk2', 'İlk yarıda da ikinci yarıda da iki takım gol atar. İddaa\'nın “1. ve 2. Yarıda KG” oranı ile çizgilerden hesaplanan değer birleştirilir. Sıradan bir maçta %5.'],
+  kkeh: ['İY KG Var · 2Y KG Yok', 'kk2', 'İlk yarıda iki takım da gol atar, ikinci yarıda en az biri gol atamaz (iddaa “1. ve 2. Yarıda KG”: Evet / Hayır). Oran ve gol beklentisinin yarılara bölünmüş hâli birleştirilir. Sıradan bir maçta ~%14. Yeni liste: karnesi birikiyor.'],
+  kkhe: ['İY KG Yok · 2Y KG Var', 'kk2', 'İlk yarıda en az biri gol atamaz, ikinci yarıda iki takım da gol atar (Hayır / Evet). Yarıların bağımsız olduğu varsayılır. Sıradan bir maçta ~%22. Yeni liste: karnesi birikiyor.'],
+  kkhh: ['İY KG Yok · 2Y KG Yok', 'kk2', 'İki yarıda da karşılıklı gol olmaz (Hayır / Hayır): düşük skorlu, kapalı maçlar. Sıradan bir maçta ~%30. Yeni liste: karnesi birikiyor, ilk günlerde sonuçlara temkinli bak.'],
   u15: ['1,5 Üst listesi (2+ gol)', 'u35', 'En sık tutan gol listesi: maçta en az 2 gol. Listedeki maçlarda ihtimal genelde %75–85, oranı düşüktür (1,15–1,35). Not: iddaa\'nın 1,5 Üst fiyatı gerçekte ~%8 fazla iyimser çıktı; öğrenme motoru bunu sınayıp düzeltir.'],
   u25: ['2,5 Üst listesi (3+ gol)', 'u35', 'Maçta en az 3 gol. Listedeki maçlarda ihtimal genelde %60–75.'],
   u35: ['3,5 Üst listesi (4+ gol)', 'u35', 'Daha gerçekçi gol listesi: maçta en az 4 gol. Listedeki maçlarda ihtimal genelde %45–60.'],
@@ -201,9 +204,9 @@ LISTS.msx = ['MS X ve Alt', 'cmb', 'Beraberlik ve az gol. Dikkat: “MS X ve 2,5
 LISTS.akg = ['2,5 Alt ve KG Var', 'cmb', 'Dikkat: bu seçenek yalnızca 1-1 ile tutar (en fazla 2 gol ve iki takım da gol atar). Olasılıklar düşüktür (%10–14), oranlar yüksektir; dengeli, az gollü maçlar seçilir.'];
 LISTS.aky = ['2,5 Alt ve KG Yok', 'cmb', 'En fazla 2 gol ve bir takım gol atamaz: 0-0, 1-0, 0-1, 2-0, 0-2. Az gollü, tek taraflı ya da kilitli maçlarda en sık tutan seçenek.'];
 export const CMBL = [['msu25', 'MS & 2,5 Üst'], ['msu35', 'MS & 3,5 Üst'], ['msa25', 'MS & 2,5 Alt'], ['msa35', 'MS & 3,5 Alt'], ['msx', 'MS X & Alt'], ['mskg', 'MS & KG Var'], ['ukg', '2,5 Üst & KG Var'], ['akg', '2,5 Alt & KG Var'], ['aky', '2,5 Alt & KG Yok']];
-export const GOL = [['kgv', 'KG Var'], ['iu05', 'İY 0,5 Üst'], ['u15', '1,5 Üst'], ['u25', '2,5 Üst'], ['u35', '3,5 Üst'], ['iu15', 'İY 1,5 Üst'], ['iykg', 'İY KG'], ['g6', '6+ gol · sürpriz'], ['kk2', '2 yarı KG · sürpriz']];
+export const GOL = [['kgv', 'KG Var'], ['iu05', 'İY 0,5 Üst'], ['u15', '1,5 Üst'], ['u25', '2,5 Üst'], ['u35', '3,5 Üst'], ['iu15', 'İY 1,5 Üst'], ['iykg', 'İY KG'], ['g6', '6+ gol · sürpriz'], ['kk2', '2 yarı KG · sürpriz'], ['kkeh', 'İY Var · 2Y Yok'], ['kkhe', 'İY Yok · 2Y Var'], ['kkhh', 'İY Yok · 2Y Yok']];
 export const HFORD = ['11', '22', '10', '20', '12', '21', '01', '00', '02'];
-const LN = { g6: '6+ gol', kk2: '2 yarı KG', u15: '1,5 Üst', u25: '2,5 Üst', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
+const LN = { g6: '6+ gol', kk2: '2 yarı KG', kkeh: 'İY Var/2Y Yok', kkhe: 'İY Yok/2Y Var', kkhh: 'İY Yok/2Y Yok', u15: '1,5 Üst', u25: '2,5 Üst', u35: '3,5 Üst', kgv: 'KG Var', iykg: 'İY KG', iu05: 'İY 0,5Ü', iu15: 'İY 1,5Ü', msu25: 'MS+2,5Ü', msu35: 'MS+3,5Ü', mskg: 'MS+KG', ukg: '2,5Ü+KG', msa25: 'MS+2,5A', msa35: 'MS+3,5A', msx: 'X+Alt', akg: '2,5A+KG', aky: '2,5A+KGY', ...Object.fromEntries(HFORD.map((k) => ['hf' + k, 'İY/MS ' + hfName(k)])) };
 const RESEARCH = `<details class="card"><summary><b>Neden 7 maçta 1-2 tutuyor?</b> <span class="muted">(araştırma)</span></summary>
     <p class="muted" style="margin:8px 0 0">22 Avrupa liginin 2021-2026 arasındaki 41.373 maçında (football-data.co.uk, Pinnacle kapanış oranları) test ettim. Oranlardan hesaplanan olasılık gerçekle çok iyi uyuştu: bahisçinin en yüksek gördüğü %1'lik maçlarda bile 6+ gol %28,5, iki yarıda KG %13,5 oranında çıktı. Lig, güç farkı ve gol ortalaması gibi ek bilgiler eklemek tahmini iyileştirmedi; yani bu pazarlarda piyasayı geçmek çok zor. Bu yüzden 7 maçlık listede ortalama 1–2 maç tutması normal; liste “en olası maçlar”dır, kombine değildir. Daha sık tutan seçenek isterseniz 3,5 Üst ve KG Var listelerine bakın.</p>
     <p class="muted" style="margin:6px 0 0">${icon('trending-down')} işareti: 2,5 Üst oranı ilk görüldüğü andan bu yana belirgin düştü, yani piyasaya gol yönünde para geliyor (profesyonellerin takip ettiği “düşen oran” sinyali).</p></details>`;
@@ -233,11 +236,11 @@ export function dailyBadges() {
 function listPart(G, k, today, yest) {
   const [title, cls, info] = LISTS[k], T = G.days[today], Y = G.days[yest], S = G.sum?.[k];
   const parts = [`<h3 style="margin:4px 4px 8px">${title} · ${dm(today)}</h3>`];
-  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">${T?.eksik?.[k] ? `Bugün iddaa'da bu bahsi açık ve henüz başlamamış yalnızca <b>${T.eksik[k][0]}</b> maç var; liste en az 7 maçla kurulur. Veri hattı her turda (yaklaşık saatte bir) yeniden dener; maç detayları geldikçe sayı artabilir.` : `Bugün için henüz hazır değil. ${stale(G)}`}</p>${info ? `<p class="muted" style="margin:6px 0 0;font-size:12.5px">${info}</p>` : ''}</div>`);
+  parts.push(T?.[k] ? listCard(T[k], title, info, cls, false) : `<div class="card"><h2>${title}</h2><p class="muted" style="margin:0">${T?.eksik?.[k] ? `Bugün iddaa'da bu bahsi açık ve henüz başlamamış bu liste için ölçütü geçen yalnızca <b>${T.eksik[k][0]}</b> maç var; ${['g6', 'kk2', 'kkeh', 'kkhe', 'kkhh'].includes(k) ? 'bu düşük ihtimalli pazarlarda liste kısa ve seçici tutulur (en az 3 maç); zorla doldurulmaz' : k === 'iykg' ? 'liste en az 4 sağlam maçla kurulur' : 'liste en az 7 maçla kurulur'}. Veri hattı her turda (yaklaşık saatte bir) yeniden dener; maç detayları geldikçe sayı artabilir.` : `Bugün için henüz hazır değil. ${stale(G)}`}</p>${info ? `<p class="muted" style="margin:6px 0 0;font-size:12.5px">${info}</p>` : ''}</div>`);
   if (Y?.[k]) parts.push(listCard(Y[k], `Dün · ${title}`, '', cls, true));
   const ds = Object.keys(G.days).sort().filter((d) => d < today && G.days[d][k]).slice(-10).reverse();
   if (ds.length) parts.push(`<div class="card"><h2>Son günler <span class="tag">${S ? `${S.hits ?? 0} maç tuttu · beklenen ${num(S.exp ?? 0, 1)}` : ''}</span></h2><table class="ktab"><tr><th>Gün</th><th>Tutan</th><th>Beklenen</th></tr>
-    ${ds.map((d) => { const L = G.days[d][k], e = L.legs.slice(0, 7).reduce((a, l) => a + l.p, 0); return `<tr><td>${d.slice(8)}.${d.slice(5, 7)}</td><td><b>${L.hits ?? 0}</b>/7</td><td class="muted">${num(e, 1)}</td></tr>`; }).join('')}</table></div>`);
+    ${ds.map((d) => { const L = G.days[d][k], e = L.legs.reduce((a, l) => a + l.p, 0); return `<tr><td>${d.slice(8)}.${d.slice(5, 7)}</td><td><b>${L.hits ?? 0}</b>/${L.legs.length}</td><td class="muted">${num(e, 1)}</td></tr>`; }).join('')}</table></div>`);
   if (k === 'g6' || k === 'kk2') parts.push(RESEARCH);
   return parts.join('');
 }
@@ -367,7 +370,7 @@ function msgolPart(G, today, yest) {
 }
 
 /** 4'lu yuksek oranli kuponlar: orta (~10), yuksek (~50), MS & KG (~200+). Gercek tutma ihtimali "N'de 1" olarak yazilir. */
-const MKL = { G6: '6+ gol', KK2: 'İki yarıda KG', 'U1.5': '1,5 Üst', 'U2.5': '2,5 Üst', 'U3.5': '3,5 Üst', KGV: 'KG Var', IYKG: 'İY KG Var', IU05: 'İY 0,5 Üst', IU15: 'İY 1,5 Üst' };
+const MKL = { G6: '6+ gol', KK2: 'İki yarıda KG', KKEH: 'İY KG Var · 2Y KG Yok', KKHE: 'İY KG Yok · 2Y KG Var', KKHH: 'İY KG Yok · 2Y KG Yok', 'U1.5': '1,5 Üst', 'U2.5': '2,5 Üst', 'U3.5': '3,5 Üst', KGV: 'KG Var', IYKG: 'İY KG Var', IU05: 'İY 0,5 Üst', IU15: 'İY 1,5 Üst' };
 const ouLab = (k) => { const m = /^(I?)([UA])(\d\.5)$/.exec(k); return m ? `${m[1] ? 'İY ' : ''}${m[3].replace('.', ',')} ${m[2] === 'U' ? 'Üst' : 'Alt'}` : null; };
 const labelOfMk = (k) => MKL[k] || (/^C/.test(k) ? cmbLabel(k) : /^HF/.test(k) ? `İY/MS ${k[2]}/${k[3]}` : ouLab(k) || ({ 1: 'MS 1', X: 'MS X', 2: 'MS 2', '1X': 'Çifte şans 1-X', X2: 'Çifte şans X-2', 12: 'Çifte şans 1-2', KGY: 'KG Yok' })[k] || k);
 /** Sistem 3/4: 4 maclik kupon 4 ayri 3'lu kupon olarak oynanir (100 TL = 4 x 25 TL); 3 mac tutarsa da para doner. */

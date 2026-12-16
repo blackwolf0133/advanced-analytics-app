@@ -96,12 +96,13 @@ export function marketProbs(od, f = 0.443) {
     P.lt = lt; const G = pois(lt); P.G6d = 1 - G.slice(0, 6).reduce((a, b) => a + b, 0); P.U35d = 1 - G.slice(0, 4).reduce((a, b) => a + b, 0);
     if (od.ms) {
       const [lh, la] = splitLambda(lt, P['1'], P['2']); P.xg = [lh, la];
-      P.KK2d = sc(lh * f) * sc(la * f) * sc(lh * (1 - f)) * sc(la * (1 - f)); P.KGVd = sc(lh) * sc(la);
+      const a1 = sc(lh * f) * sc(la * f), a2 = sc(lh * (1 - f)) * sc(la * (1 - f));   // 1. yarida KG, 2. yarida KG (yarilar bagimsiz)
+      P.KK2d = a1 * a2; P.KKEHd = a1 * (1 - a2); P.KKHEd = (1 - a1) * a2; P.KKHHd = (1 - a1) * (1 - a2); P.KGVd = sc(lh) * sc(la);
     }
   }
   // dogrudan pazarlar
   if (od.tg) { const g = fair(od.tg); P.G6m = g[3]; P.tg = g; }
-  if (od.kk2) P.KK2m = fair(od.kk2)[0];
+  if (od.kk2) { P.KK2m = fair(od.kk2)[0]; if (od.kk2.length === 4 && od.kk2.every((x) => x > 1)) { const g = fair(od.kk2); P.KKEHm = g[1]; P.KKHEm = g[2]; P.KKHHm = g[3]; } }
   else {
     const lh = lambdaOf(od.hou), la = lambdaOf(od.aou), lh1 = lambdaOf(od.hiou), la1 = lambdaOf(od.aiou);
     const p1 = od.iykg ? fair(od.iykg)[0] : lh1 != null && la1 != null ? sc(lh1) * sc(la1) : null;
@@ -110,7 +111,7 @@ export function marketProbs(od, f = 0.443) {
     if (p1 != null && p2 != null) P.KK2m = p1 * p2;
   }
   const mix = (a, b) => (a != null && b != null ? expit((logit(a) + logit(b)) / 2) : a ?? b ?? null);
-  P.G6 = mix(P.G6m, P.G6d); P.KK2 = mix(P.KK2m, P.KK2d);
+  P.G6 = mix(P.G6m, P.G6d); P.KK2 = mix(P.KK2m, P.KK2d); for (const k of ['KKEH', 'KKHE', 'KKHH']) P[k] = mix(P[k + 'm'], P[k + 'd']);
   // ilk yari: KG var, 0,5 ust, 1,5 ust (dogrudan pazar + gol beklentisinin ilk yari payindan)
   if (od.iykg) P.IYKGm = fair(od.iykg)[0];
   if (od.iou?.['0.5']) P.IU05m = fair(od.iou['0.5'])[1];

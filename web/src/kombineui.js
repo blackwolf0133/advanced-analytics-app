@@ -85,7 +85,7 @@ function secGrid(cur) {
   return `<div id="ksec" class="ksec">${SECS.map(([k, ic, name, sub]) => `<button data-sec="${k}" class="${cur === k ? 'primary' : ''}">${icon(ic)}<b>${name}</b><small>${esc(b[k] || sub)}</small></button>`).join('')}</div>`;
 }
 export function viewKombine(toast) {
-  let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol', h4: 't3' }[sec] || 'ozet';
+  let sec = read('kb_sec', 'ozet'); if (!SECS.some((x) => x[0] === sec)) sec = { g6: 'gol', kk2: 'gol', kkeh: 'gol', kkhe: 'gol', kkhh: 'gol', u35: 'gol', kgv: 'gol', iykg: 'gol', iyu: 'gol', h4: 't3' }[sec] || 'ozet';
   const re = () => viewKombine(toast);
   const bindSec = () => { $('#ksec').onclick = (e) => { const b = e.target.closest('[data-sec]'); if (b) { write('kb_sec', b.dataset.sec); re(); window.scrollTo(0, 0); } }; };
   if (sec === 'para') { $('#main').innerHTML = secGrid('para') + '<div id="k-para"></div>'; bindSec(); viewPara(toast, $('#k-para')); return; }

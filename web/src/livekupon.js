@@ -19,6 +19,9 @@ export function footState(mk, sc, ht, fin, firstHalfOver) {
   if (!sc) return null; const [h, a] = sc, T = h + a; let m;
   mk = { G6: 'U5.5', IU05: 'IU0.5', IU15: 'IU1.5' }[mk] || mk;
   const end = (ok) => (fin ? (ok ? 'won' : 'lost') : ok ? 'ok' : 'no');
+  if (mk === 'KKEH' || mk === 'KKHE' || mk === 'KKHH') {   // IY KG ve 2Y KG kombinasyonlari
+    if (!firstHalfOver || !ht) return fin ? 'lost' : 'no'; const iy = ht[0] > 0 && ht[1] > 0, y2 = h - ht[0] > 0 && a - ht[1] > 0, want = { KKEH: [true, false], KKHE: [false, true], KKHH: [false, false] }[mk];
+    if (iy !== want[0]) return 'lost'; if (want[1]) return y2 ? 'won' : fin ? 'lost' : 'no'; return y2 ? 'lost' : fin ? 'won' : 'ok'; }
   if (mk === 'KK2') { if (!firstHalfOver || !ht) return fin ? 'lost' : 'no'; if (!(ht[0] > 0 && ht[1] > 0)) return 'lost'; return h - ht[0] > 0 && a - ht[1] > 0 ? 'won' : fin ? 'lost' : 'no'; }
   if ((m = mk.match(/^HF(\d)(\d)$/))) { const r = (x, y) => (x > y ? '1' : x === y ? '0' : '2');
     if (!firstHalfOver) return r(h, a) === m[1] ? 'ok' : 'no';
