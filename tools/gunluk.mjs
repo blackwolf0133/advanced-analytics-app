@@ -664,14 +664,25 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const HS = [], push = (tur, ad, legs, hedef) => { if (!legs.length) return; legs.forEach((l) => used.add(l.id)); const o = legs.reduce((a, l) => a * l.odd, 1), q = legs.reduce((a, l) => a * l.p, 1);
       HS.push({ tur, ad, at: NOW.toISOString(), hedef, odds: r3(o), p: r3(q), adil: r3(1 / q), legs: legs.sort((x, y) => Date.parse(x.t) - Date.parse(y.t)) }); };
     const lgOk = (legs, l) => legs.filter((x) => x.lg === l.lg).length < (legs.length >= 6 ? 3 : 2);
-    // 1) MS + Gol 4'lu: birlesik pazarlar (MS & Ust/Alt/KG), en yuksek ihtimalli dort ayri mac, ayak >= %50
-    { const pick = []; for (const l of bestOf(cand.filter((x) => x.c && !/^C[UA]/.test(x.mk) && x.p >= 0.5 && x.odd <= 2.6), (l) => l.p)) { if (pick.length < 4 && lgOk(pick, l)) pick.push(l); } if (pick.length === 4) push('ms4', "MS + Gol 4'lü", pick, 0); }
+    // 4'luler UC GUNDEN secilir: once her gunun en iyi secimi (varsa), dorduncu en iyi kalan; ayri mac, ayni ligden en fazla 2
+    const gunOf = (l) => istDay(l.t), pick4 = (list) => { const pick = []; for (const g of [today, istDay(new Date(now + 864e5).toISOString()), d2]) { const l = list.find((x) => gunOf(x) === g && !pick.some((y) => y.id === x.id) && lgOk(pick, x)); if (l) pick.push(l); }
+      for (const l of list) { if (pick.length >= 4) break; if (!pick.some((y) => y.id === l.id) && lgOk(pick, l)) pick.push(l); } return pick; };
+    // 1) MS + Gol 4'lu: birlesik pazarlar (MS & Ust/Alt/KG), ayak >= %50
+    { const pick = pick4(bestOf(cand.filter((x) => x.c && !/^C[UA]/.test(x.mk) && x.p >= 0.5 && x.odd <= 2.6), (l) => l.p)); if (pick.length === 4) push('ms4', "MS + Gol 4'lü", pick, 0); }
     // 2) Guvenli 4'lu: ana pazarlar, ayak >= %68
-    { const pick = []; for (const l of bestOf(cand.filter((x) => !x.c && x.p >= 0.68 && x.odd >= 1.15), (l) => l.p)) { if (pick.length < 4 && lgOk(pick, l)) pick.push(l); } if (pick.length === 4) push('g4', "Güvenli 4'lü", pick, 0); }
+    { const pick = pick4(bestOf(cand.filter((x) => !x.c && x.p >= 0.68 && x.odd >= 1.15), (l) => l.p)); if (pick.length === 4) push('g4', "Güvenli 4'lü", pick, 0); }
     // 3) yuksek oranli kuponlar: ayak >= %60; hedef orana varana kadar ihtimal x oran'i en yuksek (en degerli) ayaklar eklenir
-    for (const [tur, hedef] of [['y80', 80], ['y90', 90], ['y300', 300]]) { const pick = []; let o = 1;
-      for (const l of bestOf(cand.filter((x) => x.p >= 0.6 && x.odd >= 1.25 && x.odd <= 2.2), (l) => l.p * l.odd * (l.c ? 0.97 : 1))) { if (o >= hedef) break; if (!lgOk(pick, l)) continue; pick.push(l); o *= l.odd; }
-      if (o >= hedef) { for (;;) { let w = -1; pick.forEach((l, i) => { if (o / l.odd >= hedef && (w < 0 || l.p < pick[w].p)) w = i; }); if (w < 0 || pick.length <= 3) break; o /= pick[w].odd; pick.splice(w, 1); } push(tur, `${hedef} oran`, pick, hedef); } }
+    const hi = (turlar, filt, sc) => { for (const [tur, hedef] of turlar) { const pick = []; let o = 1;
+      for (const l of bestOf(cand.filter(filt), sc)) { if (o >= hedef) break; if (!lgOk(pick, l)) continue; pick.push(l); o *= l.odd; }
+      if (o >= hedef) { for (;;) { let w = -1; pick.forEach((l, i) => { if (o / l.odd >= hedef && (w < 0 || l.p < pick[w].p)) w = i; }); if (w < 0 || pick.length <= 3) break; o /= pick[w].odd; pick.splice(w, 1); } push(tur, `${hedef} oran`, pick, hedef); } } };
+    hi([['y60', 60], ['y100', 100], ['y300', 300]], (x) => x.p >= 0.6 && x.odd >= 1.25 && x.odd <= 2.2, (l) => l.p * l.odd * (l.c ? 0.97 : 1));
+    // MS + Gol (MS&Ust/Alt, MS&KG, Ust/Alt&KG) yuksek oranli: ayak >= %50, ayak orani 1,4-3
+    hi([['m60', 60], ['m100', 100], ['m300', 300]], (x) => x.c && x.p >= 0.5 && x.odd >= 1.4 && x.odd <= 3, (l) => l.p * l.odd);
+    { const GS = {}; for (const k of ['g6', 'kk2', 'kkeh', 'kkhh']) { const mk = k.toUpperCase(), S = SPECIAL[mk], L = pool3.filter((m) => !(S.ht && !htLeague.get(m.lg)) && S.odd(m.od) > 1).map((m) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[mk] == null) return null;
+          return oaAdj({ id: m.id, io: m.io, mk, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, p: r3(P(mk, pr[mk])), odd: S.odd(m.od), ...(S.mb ? { mbs: iddaa.find((e) => e.io === m.io)?.mb?.[S.mb] ?? null } : {}), ...gpOf(m, mk), res: null }); }).filter(Boolean)
+          .filter((l) => !GOLLU_LIST.has(S.key) || !(l.gp?.g != null && l.gp.g < 0.85)).filter((l) => !(k === 'g6' || k === 'kk2') || !(l.gp?.y != null && l.gp.l?.[1] != null && l.gp.y < 0.9 * l.gp.l[1])).sort((x, y) => y.p - x.p);
+        const top = []; for (const l of L) if (top.length < 6 && top.filter((x) => x.lg === l.lg).length < 2) top.push(l); if (top.length >= 4) GS[k] = { built: NOW.toISOString(), legs: top.sort((x, y) => y.p - x.p) }; }
+      if (Object.keys(GS).length) { day.gs = GS; console.log('gunluk: 3 gunluk gol listeleri', Object.entries(GS).map(([k, v]) => `${k}:${v.legs.length}`).join(' ')); } }
     if (HS.length) { day.hs = HS; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
     else console.log('gunluk: hafta sonu kuponu kurulamadi', cand.length);
   }
@@ -724,6 +735,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     for (const c of [...(d.t2 || []), ...(d.t3 || []), ...(d.hs || [])]) { for (const l of c.legs) settle(l, (...sc) => hitOf(l.mk, ...sc), needHt(l.mk));
       const rs = c.legs.map((l) => l.res); c.res = rs.includes('L') ? 'L' : rs.every((r) => r === 'W' || r === 'V') ? (rs.every((r) => r === 'V') ? 'V' : 'W') : null; }
     for (const l of d.deger?.items || []) settle(l, (...sc) => hitOf(l.mk, ...sc), false);
+    for (const [k, v] of Object.entries(d.gs || {})) { const S = SPECIAL[k.toUpperCase()]; if (!S) continue; for (const l of v.legs) settle(l, S.hit, S.ht); v.hits = v.legs.filter((l) => l.res === 'W').length; v.done = v.legs.every((l) => l.res); v.exp = r3(v.legs.reduce((a, l) => a + l.p, 0)); }
     for (const [k, S] of Object.entries(SPECIAL)) { const key = S.key; if (!d[key]) continue; for (const l of d[key].legs) settle(l, S.hit, S.ht);
       const top = d[key].legs.slice(0, 7); d[key].hits = top.filter((l) => l.res === 'W').length; d[key].done = top.every((l) => l.res); d[key].exp = r3(top.reduce((s, l) => s + l.p, 0)); }
   }
@@ -746,7 +758,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     { const C3 = ds.flatMap((d) => store.days[d].t3 || []).filter((c) => c.res && c.res !== 'V'), sm = (L) => ({ n: L.length, won: L.filter((c) => c.res === 'W').length, exp: r3(L.reduce((a, c) => a + c.p, 0)), ret: r3(L.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) });
       store.sum.t3 = { ...sm(C3), genel: sm(C3.filter((c) => c.tur === 'genel')), kg: sm(C3.filter((c) => c.tur === 'kg')) }; }
     { const CH = ds.flatMap((d) => store.days[d].hs || []).filter((c) => c.res && c.res !== 'V'), hsm = (L) => ({ n: L.length, won: L.filter((c) => c.res === 'W').length, exp: r3(L.reduce((a, c) => a + c.p, 0)), ret: r3(L.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) }), per = {};
-      for (const t of ['ms4', 'g4', 'y80', 'y90', 'y300']) per[t] = hsm(CH.filter((c) => c.tur === t)); store.sum.hs = { ...hsm(CH), ...per };
+      for (const t of ['ms4', 'g4', 'y60', 'y100', 'y300', 'm60', 'm100', 'm300']) per[t] = hsm(CH.filter((c) => c.tur === t)); store.sum.hs = { ...hsm(CH), ...per };
+      store.sum.gs = Object.fromEntries(['g6', 'kk2', 'kkeh', 'kkhh'].map((k) => { const L = ds.map((d) => store.days[d].gs?.[k]).filter((x) => x?.done); return [k, { days: L.length, hits: L.reduce((a, x) => a + x.hits, 0), exp: r3(L.reduce((a, x) => a + x.exp, 0)) }]; }));
       store.sum.hsAyak = (() => { const L = ds.flatMap((d) => (store.days[d].hs || []).flatMap((c) => c.legs)).filter((l) => l.res === 'W' || l.res === 'L'); return { n: L.length, won: L.filter((l) => l.res === 'W').length, exp: r3(L.reduce((a, l) => a + l.p, 0)) }; })(); }
     store.sum.deger = { n: I.length, won: I.filter((l) => l.res === 'W').length, exp: r3(I.reduce((a, l) => a + l.pa, 0)), ret: r3(I.reduce((a, l) => a + (l.res === 'W' ? l.odd : 0), 0)), ev: r3(I.reduce((a, l) => a + l.ev, 0) / Math.max(1, I.length)) }; }
   // 15 gunluk seriler (banko ve Teyitli 2'li): seri bitince yenisi baslar, kapananlarin ozeti saklanir
