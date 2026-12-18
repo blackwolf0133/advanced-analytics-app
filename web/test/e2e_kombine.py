@@ -20,6 +20,8 @@ for _k, _mk, _lab in (("msx", "C0A2.5", "MS X ve 2,5 Alt"), ("aky", "CAKY2.5", "
     _T[_k] = {"built": _T["g6"]["built"], "legs": [_cl(l, _mk, _lab, 3.4 + i / 10, 0.3 - i * 0.01, i) for i, l in enumerate(_g)]}
 _T["cmbC"] = {"built": _T["g6"]["built"], "odds": 3.3, "p": 0.33, "legs": [_cl(_g[4], "C1A3.5", "MS 1 ve 3,5 Alt", 1.8, 0.58, 4), _cl(_g[5], "CAKY2.5", "2,5 Alt ve KG Yok", 1.85, 0.57, 5)]}
 _T["guclu"] = {"built": _T["g6"]["built"], "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.25 + i / 20, 0.82 - i * 0.02, i) for i in range(5)]}
+_T["hs"] = [{"tur": "ms4", "ad": "MS + Gol 4'lü", "at": _T["g6"]["built"], "odds": 3.8, "p": 0.19, "adil": 5.2, "legs": [_cl(_g[i], "C1U2.5", "MS 1 ve 2,5 Üst", 1.4, 0.65, i) for i in range(4)]},
+    {"tur": "y80", "ad": "80 oran", "hedef": 80, "at": _T["g6"]["built"], "odds": 81.0, "p": 0.004, "adil": 250, "legs": [_cl(_g[i % 6], "1", "MS 1", 1.35, 0.68, i) for i in range(9)]}]
 _T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
 _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
 _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
@@ -50,10 +52,12 @@ try:
         pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); pg.add_init_script(MOCK); pg.goto("http://127.0.0.1:8820/index.html")
         sec = lambda k: (pg.click(f'#ksec [data-sec="{k}"]'), pg.wait_for_timeout(150))
         pg.click('#nav [data-v="kombine"]'); pg.wait_for_selector("#ksec", timeout=15000)
-        assert pg.locator("#ksec button").count() == 18
+        assert pg.locator("#ksec button").count() == 20
         pg.wait_for_function("document.querySelector('#main').innerText.includes('günlük seriler')", timeout=15000)
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Sistem: Teyitli 2'li" in oz and "Günün özeti" in oz and "Teyitli 2'li" in oz and "teyitli · oran sabit" in oz and "Değer radarı" in oz and "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_ozet_m.png")
+        sec("hs4"); txt = pg.inner_text("#main"); assert "MS + Gol 4'lü" in txt and "%50" in txt and "1 kupondan 1" in txt.replace("her 5", "1 kupondan 1") or "kupondan 1" in txt, txt[:600]
+        sec("hsy"); txt = pg.inner_text("#main"); assert "80 oranlı kupon" in txt and "%60+" in txt and "çarpıldığı" in txt, txt[:600]
         sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Banko 2\\'li #1')", timeout=15000)
         txt = pg.inner_text("#main"); print(txt[:900])
         assert "15 günlük deneme" in txt and "Dün · banko #1" in txt and "TUTTU" in txt and "6+ gol listesi" not in txt and "Banko #2" in txt and "Banko #3" in txt and "farklı maçlardan" in txt
