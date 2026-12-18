@@ -652,7 +652,8 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // 4e2) HAFTA SONU / 3 GUNLUK KARISIK KUPONLAR (v0.52): bugun + sonraki iki gunun maclari. Her ayak ayri ayri guven esigini gecer;
   // kuponun TOPLAM ihtimali ayaklarin carpimidir (80-300 oranli kuponda ~%0,5-2) ve oldugu gibi gosterilir. Sabah bir kez kurulur;
   // hicbir maci baslamadiysa ve 6 saatten eskiyse yeniden kurulur (oranlar degisir). Maclar kuponlar arasinda tekrar etmez.
-  if (!early && !(day.hs?.some((c) => c.legs.some((l) => Date.parse(l.t) <= now)) || (day.hs && now - Date.parse(day.hs[0]?.at) < 6 * 36e5))) {
+  const HSV = 3;   // kural surumu: degisince (ilk maci baslamamissa) kuponlar hemen yeniden kurulur
+  if (!early && (day.hsV !== HSV && !day.hs?.some((c) => c.legs.some((l) => Date.parse(l.t) <= now)) || !(day.hs?.some((c) => c.legs.some((l) => Date.parse(l.t) <= now)) || (day.hs && now - Date.parse(day.hs[0]?.at) < 6 * 36e5)))) {
     const d2 = istDay(new Date(now + 2 * 864e5).toISOString()), pool3 = matches.filter((m) => m.od && m.st === 'pre' && istDay(m.t) >= today && istDay(m.t) <= d2 && Date.parse(m.t) > now + 40 * 6e4 && !leagues[m.lg]?.nat && !wild(m) && m.io);
     const cand = [];
     for (const m of pool3) { const L = [];
@@ -715,7 +716,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
           GK[k] = { n: a[2], tuttu: r3(a[0] / Math.max(1, a[2])), bekl: r3(a[1] / Math.max(1, a[2])), n2: b[2], tuttu2: r3(b[0] / Math.max(1, b[2])) }; } } catch (e) { console.warn('gs geri', e.message); }
       day.gsKal = GK; console.log('gunluk: 3 gunluk gol geriye donuk', JSON.stringify(GK));
       if (Object.keys(GS).length) { day.gs = GS; console.log('gunluk: 3 gunluk gol listeleri', Object.entries(GS).map(([k, v]) => `${k}:${v.legs.length}`).join(' ')); } }
-    if (HS.length) { day.hs = HS; day.hsKal = KR; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
+    if (HS.length) { day.hs = HS; day.hsKal = KR; day.hsV = HSV; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
     else console.log('gunluk: hafta sonu kuponu kurulamadi', cand.length);
   }
   // 4f) DEGER RADARI: iddaa orani, dunya piyasasinin (Pinnacle ya da piyasa ortalamasi, marji temizlenmis) adil oranindan yuksekse
