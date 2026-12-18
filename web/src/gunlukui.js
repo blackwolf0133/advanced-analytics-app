@@ -446,19 +446,29 @@ function hsPart(G, today, yest, key) {
         : `<p class="muted" style="margin:6px 0 0">${mg ? 'MS & Üst/Alt, MS & KG ve Üst/Alt & KG seçimlerinden, her biri tek başına <b>%50+</b>; ' : 'Her seçim tek başına <b>%60+</b>; '}Ama seçimler çarpıldığı için <b>kuponun tamamı</b> çok daha düşük ihtimalli: 15 seçimlik bir kupon %0,5 civarıdır. "Güven %60" seçim için geçerlidir, kupon için değil. Küçük pay, eğlence.</p>`}
       <p class="muted" style="margin:6px 0 0">Sabah kurulur; ilk maç başlamadıysa ve 6 saatten eskiyse oranlarla yenilenir. Garanti yoktur.</p></div>
     ${T.length ? T.map((c) => card(c, false)).join('') : `<div class="card"><p class="muted" style="margin:0">Bugün için henüz kurulmadı (bülten bekleniyor). ${stale(G)}</p></div>`}
+    ${geriKart(G.days[today]?.hsKal, four ? ['g4', 'ms4'] : mg ? ['m'] : ['y'])}
     <div class="card"><h2>Karne</h2>${S?.n ? (four ? kr(S.ms4, "MS + Gol 4'lü") + kr(S.g4, "Güvenli 4'lü") : mg ? kr(S.m60, '~60 oran') + kr(S.m100, '~100 oran') + kr(S.m300, '~300 oran') : kr(S.y60, '~60 oran') + kr(S.y100, '~100 oran') + kr(S.y300, '~300 oran')) : '<p class="muted" style="margin:0">Sonuçlar birikiyor (kuponlar üç güne yayıldığı için ilk sonuç hafta sonundan sonra).</p>'}
       ${A?.n ? `<p class="muted" style="margin:8px 0 0">Tek tek seçimler: <b>${A.won}/${A.n}</b> tuttu (beklenen ${num(A.exp, 1)})</p>` : ''}</div>
     ${Y.map((c) => card(c, true)).join('')}`;
 }
+/** Geriye donuk test karti: kuralin gecmis maclarda sectigi ayaklar gercekte ne kadar tuttu, motor ne bekledi. */
+const GKAD = { g4: "Güvenli 4'lü ayakları", ms4: "MS + Gol 4'lü ayakları", y: 'Yüksek oranlı kupon ayakları', m: 'MS + Gol yüksek oranlı ayakları' };
+function geriKart(K, keys) {
+  const R = keys.map((k) => [k, K?.[k]]).filter(([, o]) => o?.n); if (!R.length) return '';
+  return `<div class="card"><h2>Geriye dönük test <span class="tag">geçmiş maçlar</span></h2><p class="muted" style="margin:0 0 6px">Aynı kural son haftaların bitmiş maçlarına (o günkü iddaa oranıyla) uygulandı: seçtiği maçlar gerçekte ne kadar tuttu?</p>
+    ${R.map(([k, o]) => `<div class="pa-k"><span>${GKAD[k]}</span><span><b>%${Math.round(o.tuttu * 100)}</b> tuttu · motor %${Math.round(o.bekl * 100)} bekledi · ${o.n} maç</span></div>
+      <p class="muted" style="margin:0 0 6px;font-size:12.5px">${o.kabul ? `Beklenenden anlamlı az tuttu → bu kuralın ihtimalleri %${Math.round((1 - o.r) * 100)} düşürüldü, eşik düzeltilmiş ihtimale uygulanır.` : Math.abs(o.tuttu - o.bekl) <= 0.02 ? 'Tahminler gerçekle uyumlu (fark 2 puan içinde).' : `Fark ${Math.round(Math.abs(o.tuttu - o.bekl) * 100)} puan, ama istatistiksel olarak kanıtlanmadı (şans payı içinde); izleniyor.`}</p>`).join('')}</div>`;
+}
 /** 3 gunluk gol listeleri: 6+ gol ve iki yarida KG icin bugun + 2 gunun en iyi 6 maci (genis havuzdan secildigi icin tek gunden iyi). */
 function hsgPart(G, today) {
-  const T = G.days[today]?.gs || {}, S = G.sum?.gs || {}, N = { g6: '6+ gol', kk2: 'İki yarıda da KG', kkeh: 'İY KG Var · 2Y KG Yok', kkhh: 'İY KG Yok · 2Y KG Yok' };
+  const T = G.days[today]?.gs || {}, S = G.sum?.gs || {}, GK = G.days[today]?.gsKal || {}, N = { g6: '6+ gol', kk2: 'İki yarıda da KG', kkeh: 'İY KG Var · 2Y KG Yok', kkhh: 'İY KG Yok · 2Y KG Yok' };
   const one = (k) => { const v = T[k]; if (!v) return ''; const r = S[k];
     return `<div class="card"><h2>${N[k]} <span class="tag">en iyi ${v.legs.length}</span></h2>${v.legs.map((l) => `<div class="kleg"><div>${mark(l.res)} <b>${esc(l.h)} – ${esc(l.a)}</b>${scs(l)}<div class="muted">${dmk(l.t)} ${hm(l.t)} · ${esc(l.ln || l.lg)}</div></div><div class="kpick"><b>%${Math.round(l.p * 100)}</b><div class="muted">oran ${o2(l.odd)}</div></div></div>`).join('')}
+      ${GK[k]?.n ? `<p class="muted" style="margin:6px 0 0">Geriye dönük: geçmişte 3 günün en iyi 6'sı <b>%${Math.round(GK[k].tuttu * 100)}</b> tuttu (motor %${Math.round(GK[k].bekl * 100)} bekledi, ${GK[k].n} maç); 7–30. sıradakiler %${Math.round(GK[k].tuttu2 * 100)}.</p>` : ''}
       <p class="muted" style="margin:6px 0 0">${r?.days ? `Karne: <b>${r.hits}</b> tuttu (beklenen ${num(r.exp, 1)}) · ${r.days} gün` : 'Karne birikiyor.'}</p></div>`; };
   return `<h3 style="margin:4px 4px 8px">6+ gol ve KG · 3 gün</h3>
     <div class="card"><h2>Neden 3 gün?</h2><p class="muted" style="margin:0">Bu pazarlar nadirdir (tek maçta %6–25). Bir günün 40 maçı yerine üç günün ~250 maçından en iyi altısını seçmek, listeyi gerçekten güçlendirir: gol ritmi yüksek, iki yarıda da gol atan takımlar öne çıkar. Yine de bir maçın tutma ihtimali en iyi ihtimalle %20–40; 6 maçtan 1–2'si tutması beklenen sonuçtur, hepsi tutmaz.</p></div>
-    ${['g6', 'kk2', 'kkeh', 'kkhh'].map(one).join('') || `<div class="card"><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`}`;
+    ${['g6', 'kk2', 'kkhh'].map(one).join('') || `<div class="card"><p class="muted" style="margin:0">Bugün için henüz kurulmadı. ${stale(G)}</p></div>`}`;
 }
 function t3Part(G, today, yest) {
   const T = G.days[today]?.t3 || [], Y = G.days[yest]?.t3 || [], S = G.sum?.t3, TN = { genel: "Teyitli 3'lü", kg: "Teyitli 3'lü KG" };

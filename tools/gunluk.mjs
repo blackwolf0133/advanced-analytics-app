@@ -660,6 +660,26 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       for (const k of CMB) { const l = cmbLeg(m, k); if (l) L.push({ mk: k, label: l.label, odd: l.odd, p: oaP(k, l.odd, l.p), c: 1 }); }
       for (const l of L) { if (!(l.odd >= 1.1) || !okLearn(m.lg, l.odd, l.mk)) continue; const mb = mbsOf(m, l.mk); if (mb > 3) continue;
         cand.push({ id: m.id, io: m.io, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, mk: l.mk, label: l.label, odd: l.odd, p: r3(l.p), mbs: mb, c: l.c, res: null }); } }
+    // GERIYE DONUK KALIBRASYON (v0.52.2): her kupon kuralinin ayak secimi gecmis maclarda (iddaa orani + gercek sonuc) aynen tekrarlanir.
+    // Secilen ayaklar beklenenden surekli az tuttuysa (zaman sirasina gore ilk %60 ve son %40'ta ayni yonde, toplam |z| >= 2) o kuralin
+    // ihtimalleri gercek/beklenen orani kadar dusurulur (en fazla %12). Esikler (%60, %68 ...) DUZELTILMIS ihtimale uygulanir.
+    const RL = { g4: { f: (x) => !x.c && x.p >= 0.68 && x.odd >= 1.15, sc: (l) => l.p }, ms4: { f: (x) => x.c && !/^C[UA]/.test(x.mk) && x.p >= 0.5 && x.odd <= 2.6, sc: (l) => l.p },
+      y: { f: (x) => x.p >= 0.6 && x.odd >= 1.25 && x.odd <= 2.2, sc: (l) => l.p * l.odd * (l.c ? 0.97 : 1) }, m: { f: (x) => x.c && x.p >= 0.5 && x.odd >= 1.4 && x.odd <= 3, sc: (l) => l.p * l.odd } };
+    const KR = {}; try {
+      const H = []; for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (!sc || !h.od?.ms || leagues[h.lg]?.nat || Date.parse(h.t) >= now) continue; const m = { id, t: h.t, lg: h.lg, od: h.od };
+        const L = []; for (const x of marketLegs(h.od)) { if (x.ht && sc[2] == null) continue; const p = curP(m, x.mk); if (p != null) L.push({ mk: x.mk, odd: x.odd, p, c: 0, y: x.hit(...sc) ? 1 : 0 }); }
+        for (const k of CMB) { const l = cmbLeg(m, k); if (l) L.push({ mk: k, odd: l.odd, p: oaP(k, l.odd, l.p), c: 1, y: cmbHit(k, sc[0], sc[1]) ? 1 : 0 }); }
+        H.push({ t: Date.parse(h.t), L }); }
+      H.sort((a, b) => a.t - b.t); const cut = Math.floor(H.length * 0.6);
+      for (const [tur, R] of Object.entries(RL)) { const S = [[0, 0, 0], [0, 0, 0]];
+        H.forEach((x, i) => { const C = x.L.filter(R.f); if (!C.length) return; const l = C.reduce((a, b) => (R.sc(b) > R.sc(a) ? b : a)); const o = S[i < cut ? 0 : 1]; o[0] += l.y; o[1] += l.p; o[2] += l.p * (1 - l.p); });
+        const [a, b] = S, w = a[0] + b[0], e = a[1] + b[1], z = (w - e) / Math.sqrt(Math.max(1e-9, a[2] + b[2])), ra = a[1] ? a[0] / a[1] : 1, rb = b[1] ? b[0] / b[1] : 1;
+        const nM = H.filter((x) => x.L.some(R.f)).length, kabul = z <= -2 && ra < 1 && rb < 1;
+        KR[tur] = { n: nM, tuttu: r3(w / Math.max(1, nM)), bekl: r3(e / Math.max(1, nM)), z: r3(z), r: kabul ? r3(Math.max(0.88, w / e)) : 1, kabul }; }
+      console.log('gunluk: hafta sonu geriye donuk kalibrasyon', JSON.stringify(KR));
+    } catch (e) { console.warn('hs kalibrasyon', e.message); }
+    const kr = (tur) => KR[/^y/.test(tur) ? 'y' : /^m\d/.test(tur) ? 'm' : tur]?.r ?? 1;
+    const candR = (tur) => cand.map((l) => ({ ...l, p: r3(Math.min(0.97, l.p * kr(tur))) }));
     const used = new Set(), bestOf = (arr, sc) => { const by = new Map(); for (const l of arr) { if (used.has(l.id)) continue; const b = by.get(l.id); if (!b || sc(l) > sc(b)) by.set(l.id, l); } return [...by.values()].sort((x, y) => sc(y) - sc(x)); };
     const HS = [], push = (tur, ad, legs, hedef) => { if (!legs.length) return; legs.forEach((l) => used.add(l.id)); const o = legs.reduce((a, l) => a * l.odd, 1), q = legs.reduce((a, l) => a * l.p, 1);
       HS.push({ tur, ad, at: NOW.toISOString(), hedef, odds: r3(o), p: r3(q), adil: r3(1 / q), legs: legs.sort((x, y) => Date.parse(x.t) - Date.parse(y.t)) }); };
@@ -668,22 +688,34 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const gunOf = (l) => istDay(l.t), pick4 = (list) => { const pick = []; for (const g of [today, istDay(new Date(now + 864e5).toISOString()), d2]) { const l = list.find((x) => gunOf(x) === g && !pick.some((y) => y.id === x.id) && lgOk(pick, x)); if (l) pick.push(l); }
       for (const l of list) { if (pick.length >= 4) break; if (!pick.some((y) => y.id === l.id) && lgOk(pick, l)) pick.push(l); } return pick; };
     // 1) MS + Gol 4'lu: birlesik pazarlar (MS & Ust/Alt/KG), ayak >= %50
-    { const pick = pick4(bestOf(cand.filter((x) => x.c && !/^C[UA]/.test(x.mk) && x.p >= 0.5 && x.odd <= 2.6), (l) => l.p)); if (pick.length === 4) push('ms4', "MS + Gol 4'lü", pick, 0); }
+    { const pick = pick4(bestOf(candR('ms4').filter(RL.ms4.f), RL.ms4.sc)); if (pick.length === 4) push('ms4', "MS + Gol 4'lü", pick, 0); }
     // 2) Guvenli 4'lu: ana pazarlar, ayak >= %68
-    { const pick = pick4(bestOf(cand.filter((x) => !x.c && x.p >= 0.68 && x.odd >= 1.15), (l) => l.p)); if (pick.length === 4) push('g4', "Güvenli 4'lü", pick, 0); }
+    { const pick = pick4(bestOf(candR('g4').filter(RL.g4.f), RL.g4.sc)); if (pick.length === 4) push('g4', "Güvenli 4'lü", pick, 0); }
     // 3) yuksek oranli kuponlar: ayak >= %60; hedef orana varana kadar ihtimal x oran'i en yuksek (en degerli) ayaklar eklenir
     const hi = (turlar, filt, sc) => { for (const [tur, hedef] of turlar) { const pick = []; let o = 1;
-      for (const l of bestOf(cand.filter(filt), sc)) { if (o >= hedef) break; if (!lgOk(pick, l)) continue; pick.push(l); o *= l.odd; }
+      const B = bestOf(candR(tur).filter(filt), sc);
+      for (const l of B) { if (o >= hedef) break; if (!lgOk(pick, l) || pick.includes(l)) continue;
+        // hedefi asacak son ayak: hedefin %0-15 ustune dusuren en iyi ayak varsa o secilir (kupon orani hedefe yakin kalir)
+        if (o * l.odd > hedef * 1.15) { const alt = B.find((x) => !pick.includes(x) && lgOk(pick, x) && o * x.odd >= hedef && o * x.odd <= hedef * 1.15); if (alt) { pick.push(alt); o *= alt.odd; break; } }
+        pick.push(l); o *= l.odd; }
       if (o >= hedef) { for (;;) { let w = -1; pick.forEach((l, i) => { if (o / l.odd >= hedef && (w < 0 || l.p < pick[w].p)) w = i; }); if (w < 0 || pick.length <= 3) break; o /= pick[w].odd; pick.splice(w, 1); } push(tur, `${hedef} oran`, pick, hedef); } } };
-    hi([['y60', 60], ['y100', 100], ['y300', 300]], (x) => x.p >= 0.6 && x.odd >= 1.25 && x.odd <= 2.2, (l) => l.p * l.odd * (l.c ? 0.97 : 1));
+    hi([['y60', 60], ['y100', 100], ['y300', 300]], RL.y.f, RL.y.sc);
     // MS + Gol (MS&Ust/Alt, MS&KG, Ust/Alt&KG) yuksek oranli: ayak >= %50, ayak orani 1,4-3
-    hi([['m60', 60], ['m100', 100], ['m300', 300]], (x) => x.c && x.p >= 0.5 && x.odd >= 1.4 && x.odd <= 3, (l) => l.p * l.odd);
-    { const GS = {}; for (const k of ['g6', 'kk2', 'kkeh', 'kkhh']) { const mk = k.toUpperCase(), S = SPECIAL[mk], L = pool3.filter((m) => !(S.ht && !htLeague.get(m.lg)) && S.odd(m.od) > 1).map((m) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[mk] == null) return null;
+    hi([['m60', 60], ['m100', 100], ['m300', 300]], RL.m.f, RL.m.sc);
+    { const GS = {}; for (const k of ['g6', 'kk2', 'kkhh']) { const mk = k.toUpperCase(), S = SPECIAL[mk], L = pool3.filter((m) => !(S.ht && !htLeague.get(m.lg)) && S.odd(m.od) > 1).map((m) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[mk] == null) return null;
           return oaAdj({ id: m.id, io: m.io, mk, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, p: r3(P(mk, pr[mk])), odd: S.odd(m.od), ...(S.mb ? { mbs: iddaa.find((e) => e.io === m.io)?.mb?.[S.mb] ?? null } : {}), ...gpOf(m, mk), res: null }); }).filter(Boolean)
           .filter((l) => !GOLLU_LIST.has(S.key) || !(l.gp?.g != null && l.gp.g < 0.85)).filter((l) => !(k === 'g6' || k === 'kk2') || !(l.gp?.y != null && l.gp.l?.[1] != null && l.gp.y < 0.9 * l.gp.l[1])).sort((x, y) => y.p - x.p);
         const top = []; for (const l of L) if (top.length < 6 && top.filter((x) => x.lg === l.lg).length < 2) top.push(l); if (top.length >= 4) GS[k] = { built: NOW.toISOString(), legs: top.sort((x, y) => y.p - x.p) }; }
+      // geriye donuk: gecmis maclar 3'er gunluk pencerelerde ayni siralamayla (gol profili suzgeci haric) -> en iyi 6 ve 7-30. siralar
+      const GK = {}; try { const W = new Map();
+        for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (!sc || !h.od?.ms || leagues[h.lg]?.nat || Date.parse(h.t) >= now) continue; const pr = marketProbs(h.od, leagues[h.lg]?.f);
+          for (const k of Object.keys(GS)) { const mk = k.toUpperCase(), S = SPECIAL[mk]; if ((S.ht && sc[2] == null) || pr[mk] == null || !(S.odd(h.od) > 1)) continue;
+            const key = k + '|' + Math.floor(Date.parse(h.t) / (3 * 864e5)); if (!W.has(key)) W.set(key, []); W.get(key).push({ p: oaP(mk, S.odd(h.od), P(mk, pr[mk])), y: S.hit(...sc) ? 1 : 0 }); } }
+        for (const k of Object.keys(GS)) { const a = [0, 0, 0], b = [0, 0, 0]; for (const [key, L] of W) { if (!key.startsWith(k + '|')) continue; L.sort((x, y) => y.p - x.p); L.slice(0, 6).forEach((l) => { a[0] += l.y; a[1] += l.p; a[2]++; }); L.slice(6, 30).forEach((l) => { b[0] += l.y; b[1] += l.p; b[2]++; }); }
+          GK[k] = { n: a[2], tuttu: r3(a[0] / Math.max(1, a[2])), bekl: r3(a[1] / Math.max(1, a[2])), n2: b[2], tuttu2: r3(b[0] / Math.max(1, b[2])) }; } } catch (e) { console.warn('gs geri', e.message); }
+      day.gsKal = GK; console.log('gunluk: 3 gunluk gol geriye donuk', JSON.stringify(GK));
       if (Object.keys(GS).length) { day.gs = GS; console.log('gunluk: 3 gunluk gol listeleri', Object.entries(GS).map(([k, v]) => `${k}:${v.legs.length}`).join(' ')); } }
-    if (HS.length) { day.hs = HS; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
+    if (HS.length) { day.hs = HS; day.hsKal = KR; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
     else console.log('gunluk: hafta sonu kuponu kurulamadi', cand.length);
   }
   // 4f) DEGER RADARI: iddaa orani, dunya piyasasinin (Pinnacle ya da piyasa ortalamasi, marji temizlenmis) adil oranindan yuksekse
@@ -759,7 +791,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
       store.sum.t3 = { ...sm(C3), genel: sm(C3.filter((c) => c.tur === 'genel')), kg: sm(C3.filter((c) => c.tur === 'kg')) }; }
     { const CH = ds.flatMap((d) => store.days[d].hs || []).filter((c) => c.res && c.res !== 'V'), hsm = (L) => ({ n: L.length, won: L.filter((c) => c.res === 'W').length, exp: r3(L.reduce((a, c) => a + c.p, 0)), ret: r3(L.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) }), per = {};
       for (const t of ['ms4', 'g4', 'y60', 'y100', 'y300', 'm60', 'm100', 'm300']) per[t] = hsm(CH.filter((c) => c.tur === t)); store.sum.hs = { ...hsm(CH), ...per };
-      store.sum.gs = Object.fromEntries(['g6', 'kk2', 'kkeh', 'kkhh'].map((k) => { const L = ds.map((d) => store.days[d].gs?.[k]).filter((x) => x?.done); return [k, { days: L.length, hits: L.reduce((a, x) => a + x.hits, 0), exp: r3(L.reduce((a, x) => a + x.exp, 0)) }]; }));
+      store.sum.gs = Object.fromEntries(['g6', 'kk2', 'kkhh'].map((k) => { const L = ds.map((d) => store.days[d].gs?.[k]).filter((x) => x?.done); return [k, { days: L.length, hits: L.reduce((a, x) => a + x.hits, 0), exp: r3(L.reduce((a, x) => a + x.exp, 0)) }]; }));
       store.sum.hsAyak = (() => { const L = ds.flatMap((d) => (store.days[d].hs || []).flatMap((c) => c.legs)).filter((l) => l.res === 'W' || l.res === 'L'); return { n: L.length, won: L.filter((l) => l.res === 'W').length, exp: r3(L.reduce((a, l) => a + l.p, 0)) }; })(); }
     store.sum.deger = { n: I.length, won: I.filter((l) => l.res === 'W').length, exp: r3(I.reduce((a, l) => a + l.pa, 0)), ret: r3(I.reduce((a, l) => a + (l.res === 'W' ? l.odd : 0), 0)), ev: r3(I.reduce((a, l) => a + l.ev, 0) / Math.max(1, I.length)) }; }
   // 15 gunluk seriler (banko ve Teyitli 2'li): seri bitince yenisi baslar, kapananlarin ozeti saklanir
