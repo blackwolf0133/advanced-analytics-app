@@ -294,6 +294,11 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     if (Object.keys(W).length) { KONS = { W, by: new WeakMap() }; for (const m of matches) if (m.od) KONS.by.set(m.od, { q: hist.ev[m.id]?.q, pc: hist.ev[m.id]?.pc }); console.log('gunluk: robot konseyi', Object.keys(W).join(', ')); } }
   // gol profili: her baslamamis mac icin (listelerde gosterilir); kabul edilen pazarlarda ihtimale islenir (konseyin baktigi pazarlar haric)
   GPS = null; const GPM = new Map();
+  // (v0.52.3) kgOk en basta tanimlanir: cmbB'nin KG ayagi da kullanir (once asagida tanimliydi, KG ayagi gelince motor cokuyordu)
+  const kgOk = (m, lig) => { const pf = GPM.get(m.id); if (!pf?.ev || !pf?.dep || pf.ev.n < 6 || pf.dep.n < 6) return false;
+    if (lig === 'gevsek') return (pf.p.KGV ?? 0) >= 0.52 && (pf.gol ?? 0) >= 1 && pf.ev.att >= 0.6 && pf.dep.att >= 0.6;
+    if (!(pf.ev.att >= 0.7 && pf.dep.att >= 0.7 && pf.ev.yed >= 0.6 && pf.dep.yed >= 0.6 && (pf.p.KGV ?? 0) >= 0.55)) return false;
+    return !lig || !!golluLig(GPI, m.lg, now); };
   { const W = Object.fromEntries(Object.entries(OG?.golprofil?.karar || {}).filter(([k, o]) => o.kabul && !KONS?.W?.[k.split('~')[0]]).map(([k, o]) => [k, o.w]));
     if (Object.keys(W).length) { GPS = { W, by: new WeakMap() }; console.log('gunluk: gol profili duzeltmesi', Object.keys(W).join(', ')); }
     for (const m of matches) if (m.od && m.st === 'pre' && Date.parse(m.t) > now) { const pf = gpProfil(GPI, m.lg, m.h, m.a, now); if (pf) { GPM.set(m.id, pf); GPS?.by.set(m.od, pf); } } }
@@ -451,10 +456,6 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // Eskiden MS & KG 2,20-3,60 (kupon ~30 oran, ~%2) idi: neredeyse piyango. Simdi kupon ~6-15 oran, hedef ~%10-15.
   // lig: true gollu lig + takim sarti; false yalnizca takim sarti; 'gevsek' (3. basamak, 4 mac cikmazsa): profil KG >= %52 ve
   // iki takimin gol ortalamasi lig ortalamasinin ustunde (gol puani >= 1)
-  const kgOk = (m, lig) => { const pf = GPM.get(m.id); if (!pf?.ev || !pf?.dep || pf.ev.n < 6 || pf.dep.n < 6) return false;
-    if (lig === 'gevsek') return (pf.p.KGV ?? 0) >= 0.52 && (pf.gol ?? 0) >= 1 && pf.ev.att >= 0.6 && pf.dep.att >= 0.6;
-    if (!(pf.ev.att >= 0.7 && pf.dep.att >= 0.7 && pf.ev.yed >= 0.6 && pf.dep.yed >= 0.6 && (pf.p.KGV ?? 0) >= 0.55)) return false;
-    return !lig || !!golluLig(GPI, m.lg, now); };
   // 4'lu yuksek (v4, 11 Aralik): 4'lu KG'nin bir ust basamagi. Ayni gol profili ve gollu lig sartlari; secim basi 1,60-2,40
   // (cogunlukla "2,5 Ust ve KG Var" / "MS ve KG Var"), kupon ~8-20 oran, hedef ~%6-9. 4'lu KG'den sonra kurulur, onun maclarini almaz.
   // Eskiden butun birlesik bahislerden 1,70-2,30 idi (9 gunde 0 tutan, kupon basi ~%4,5).
