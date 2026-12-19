@@ -684,7 +684,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     const candR = (tur) => cand.map((l) => ({ ...l, p: r3(Math.min(0.97, l.p * kr(tur))) }));
     const used = new Set(), bestOf = (arr, sc) => { const by = new Map(); for (const l of arr) { if (used.has(l.id)) continue; const b = by.get(l.id); if (!b || sc(l) > sc(b)) by.set(l.id, l); } return [...by.values()].sort((x, y) => sc(y) - sc(x)); };
     const HS = [], push = (tur, ad, legs, hedef) => { if (!legs.length) return; legs.forEach((l) => used.add(l.id)); const o = legs.reduce((a, l) => a * l.odd, 1), q = legs.reduce((a, l) => a * l.p, 1);
-      HS.push({ tur, ad, at: NOW.toISOString(), hedef, odds: r3(o), p: r3(q), adil: r3(1 / q), legs: legs.sort((x, y) => Date.parse(x.t) - Date.parse(y.t)) }); };
+      HS.push({ tur, ad, at: NOW.toISOString(), hedef, odds: r3(o), p: q < 0.01 ? +q.toPrecision(3) : r3(q), adil: Math.round(1 / q), legs: legs.sort((x, y) => Date.parse(x.t) - Date.parse(y.t)) }); };
     const lgOk = (legs, l) => legs.filter((x) => x.lg === l.lg).length < (legs.length >= 6 ? 3 : 2);
     // 4'luler UC GUNDEN secilir: once her gunun en iyi secimi (varsa), dorduncu en iyi kalan; ayri mac, ayni ligden en fazla 2
     const gunOf = (l) => istDay(l.t), pick4 = (list) => { const pick = []; for (const g of [today, istDay(new Date(now + 864e5).toISOString()), d2]) { const l = list.find((x) => gunOf(x) === g && !pick.some((y) => y.id === x.id) && lgOk(pick, x)); if (l) pick.push(l); }
