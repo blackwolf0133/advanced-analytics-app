@@ -21,9 +21,10 @@ for _k, _mk, _lab in (("msx", "C0A2.5", "MS X ve 2,5 Alt"), ("aky", "CAKY2.5", "
 _T["cmbC"] = {"built": _T["g6"]["built"], "odds": 3.3, "p": 0.33, "legs": [_cl(_g[4], "C1A3.5", "MS 1 ve 3,5 Alt", 1.8, 0.58, 4), _cl(_g[5], "CAKY2.5", "2,5 Alt ve KG Yok", 1.85, 0.57, 5)]}
 _T["guclu"] = {"built": _T["g6"]["built"], "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.25 + i / 20, 0.82 - i * 0.02, i) for i in range(5)]}
 _T["gs"] = {"g6": {"built": _T["g6"]["built"], "legs": [_cl(_g[i], "G6", "6+ gol", 8.0, 0.2 - i * 0.01, i) for i in range(5)]}}
+_T["hsDV"] = {"MS X + 2,5 Üst|5": {"n": 784, "r": 0.977, "rs": 0.956, "ra": 0.902, "rb": 1.012, "g": "MS X + 2,5 Üst", "b": "7,00–14,99"}}
 _T["hsKal"] = {"y": {"n": 1408, "tuttu": 0.668, "bekl": 0.662, "z": 0.48, "r": 1, "kabul": False}}
 _T["hs"] = [{"tur": "ms4", "ad": "MS + Gol 4'lü", "at": _T["g6"]["built"], "odds": 3.8, "p": 0.19, "adil": 5.2, "legs": [_cl(_g[i], "C1U2.5", "MS 1 ve 2,5 Üst", 1.4, 0.65, i) for i in range(4)]},
-    {"tur": "y60", "ad": "60 oran", "hedef": 60, "at": _T["g6"]["built"], "odds": 81.0, "p": 0.004, "adil": 250, "legs": [_cl(_g[i % 6], "1", "MS 1", 1.35, 0.68, i) for i in range(9)]}]
+    {"tur": "az100", "ad": "100 oran · az maç", "hedef": 100, "ev": 0.95, "at": _T["g6"]["built"], "odds": 109.7, "p": 0.014, "adil": 72, "legs": [_cl(_g[i], "C0U2.5", "MS X ve 2,5 Üst", 10.5, 0.115, i) for i in range(2)]}]
 _T["cmbA"] = {"built": _T["g6"]["built"], "odds": 4.6, "p": 0.29, "legs": [_cl(_g[0], "C1U2.5", "MS 1 ve 2,5 Üst", 2.1, 0.55, 0), _cl(_g[1], "C2U2.5", "MS 2 ve 2,5 Üst", 2.2, 0.53, 1)]}
 _T["cmbB"] = {"built": _T["g6"]["built"], "odds": 4.1, "p": 0.3, "legs": [_cl(_g[2], "CUKG2.5", "2,5 Üst ve KG Var", 1.9, 0.56, 2), _cl(_g[3], "C1KG", "MS 1 ve KG Var", 2.15, 0.52, 3)]}
 _T["h4orta"] = {"built": _T["g6"]["built"], "odds": 11.6, "p": 0.19, "legs": [_cl(_g[i], "1X", "ÇŞ 1-X", 1.7 + i / 10, 0.66 - i * 0.02, i) for i in range(4)]}
@@ -59,7 +60,7 @@ try:
         oz = pg.inner_text("#main"); print("OZET:", oz[:700]); assert "Sistem: Teyitli 2'li" in oz and "Günün özeti" in oz and "Teyitli 2'li" in oz and "teyitli · oran sabit" in oz and "Değer radarı" in oz and "Günün güçlü seçimleri" in oz and "ÇŞ 1-X" in oz and "Futbol banko" in oz and "Dün" in oz and "Oyun defterim" in oz
         pg.screenshot(path="/tmp/kombine_ozet.png", full_page=True); pg.locator("#main").screenshot(path="/tmp/kombine_ozet_m.png")
         sec("hs4"); txt = pg.inner_text("#main"); assert "MS + Gol 4'lü" in txt and "%50" in txt and "1 kupondan 1" in txt.replace("her 5", "1 kupondan 1") or "kupondan 1" in txt, txt[:600]
-        sec("hsy"); txt = pg.inner_text("#main"); assert "60 oranlı kupon" in txt and "Geriye dönük test" in txt and "%67" in txt and "%60+" in txt and "çarpıldığı" in txt, txt[:600]
+        sec("hsy"); txt = pg.inner_text("#main"); assert "100 oran · az maç" in txt and "Değerli pazarlar" in txt and "0,98 TL" in txt and "2 maçla" in txt and "Az maç, yüksek oran" in txt, txt[:600]
         sec("hsg"); txt = pg.inner_text("#main"); assert "6+ gol" in txt and "Neden 3 gün" in txt, txt[:500]
         sec("banko"); pg.wait_for_function("document.querySelector('#main').innerText.includes('Banko 2\\'li #1')", timeout=15000)
         txt = pg.inner_text("#main"); print(txt[:900])

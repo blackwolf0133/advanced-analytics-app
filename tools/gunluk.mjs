@@ -653,7 +653,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
   // 4e2) HAFTA SONU / 3 GUNLUK KARISIK KUPONLAR (v0.52): bugun + sonraki iki gunun maclari. Her ayak ayri ayri guven esigini gecer;
   // kuponun TOPLAM ihtimali ayaklarin carpimidir (80-300 oranli kuponda ~%0,5-2) ve oldugu gibi gosterilir. Sabah bir kez kurulur;
   // hicbir maci baslamadiysa ve 6 saatten eskiyse yeniden kurulur (oranlar degisir). Maclar kuponlar arasinda tekrar etmez.
-  const HSV = 3;   // kural surumu: degisince (ilk maci baslamamissa) kuponlar hemen yeniden kurulur
+  const HSV = 4;   // kural surumu: degisince (ilk maci baslamamissa) kuponlar hemen yeniden kurulur
   if (!early && (day.hsV !== HSV && !day.hs?.some((c) => c.legs.some((l) => Date.parse(l.t) <= now)) || !(day.hs?.some((c) => c.legs.some((l) => Date.parse(l.t) <= now)) || (day.hs && now - Date.parse(day.hs[0]?.at) < 6 * 36e5)))) {
     const d2 = istDay(new Date(now + 2 * 864e5).toISOString()), pool3 = matches.filter((m) => m.od && m.st === 'pre' && istDay(m.t) >= today && istDay(m.t) <= d2 && Date.parse(m.t) > now + 40 * 6e4 && !leagues[m.lg]?.nat && !wild(m) && m.io);
     const cand = [];
@@ -667,8 +667,9 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     // ihtimalleri gercek/beklenen orani kadar dusurulur (en fazla %12). Esikler (%60, %68 ...) DUZELTILMIS ihtimale uygulanir.
     const RL = { g4: { f: (x) => !x.c && x.p >= 0.68 && x.odd >= 1.15, sc: (l) => l.p }, ms4: { f: (x) => x.c && !/^C[UA]/.test(x.mk) && x.p >= 0.5 && x.odd <= 2.6, sc: (l) => l.p },
       y: { f: (x) => x.p >= 0.6 && x.odd >= 1.25 && x.odd <= 2.2, sc: (l) => l.p * l.odd * (l.c ? 0.97 : 1) }, m: { f: (x) => x.c && x.p >= 0.5 && x.odd >= 1.4 && x.odd <= 3, sc: (l) => l.p * l.odd } };
+    const BD = [1.5, 2, 2.5, 3.2, 4.5, 7, 15, 1000], BDA = ['1,50–1,99', '2,00–2,49', '2,50–3,19', '3,20–4,49', '4,50–6,99', '7,00–14,99', '15+'], bdOf = (o) => { for (let i = 0; i < BD.length - 1; i++) if (o >= BD[i] && o < BD[i + 1]) return i; return -1; }, DV = {}, DVB = {};
     const KR = {}; try {
-      const H = []; for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (!sc || !h.od?.ms || leagues[h.lg]?.nat || Date.parse(h.t) >= now) continue; const m = { id, t: h.t, lg: h.lg, od: h.od };
+      const H = []; for (const [id, h] of Object.entries(hist.ev)) { const sc = res(id); if (!sc || sc[0] == null || !h.od?.ms || leagues[h.lg]?.nat || Date.parse(h.t) >= now) continue; const m = { id, t: h.t, lg: h.lg, od: h.od };
         const L = []; for (const x of marketLegs(h.od)) { if (x.ht && sc[2] == null) continue; const p = curP(m, x.mk); if (p != null) L.push({ mk: x.mk, odd: x.odd, p, c: 0, y: x.hit(...sc) ? 1 : 0 }); }
         for (const k of CMB) { const l = cmbLeg(m, k); if (l) L.push({ mk: k, odd: l.odd, p: oaP(k, l.odd, l.p), c: 1, y: cmbHit(k, sc[0], sc[1]) ? 1 : 0 }); }
         H.push({ t: Date.parse(h.t), L }); }
@@ -679,6 +680,14 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
         const nM = H.filter((x) => x.L.some(R.f)).length, kabul = z <= -2 && ra < 1 && rb < 1;
         KR[tur] = { n: nM, tuttu: r3(w / Math.max(1, nM)), bekl: r3(e / Math.max(1, nM)), z: r3(z), r: kabul ? r3(Math.max(0.88, w / e)) : 1, kabul }; }
       console.log('gunluk: hafta sonu geriye donuk kalibrasyon', JSON.stringify(KR));
+      // DEGERLI PAZARLAR (v0.53): pazar grubu x oran bandi; gecmiste 1 TL'nin ne dondurdugu (iddaa payi dahil). Iki zaman yarisinda da
+      // >= 0,85 ve toplamda >= 0,93 olan hucreler "degerli" sayilir; az macli yuksek oranli kuponlar yalniz bunlardan kurulur.
+      { const C = new Map(); H.forEach((x, i) => { const hf = i < H.length / 2 ? 0 : 1; for (const l of x.L) { const b = bdOf(l.odd); if (b < 0) continue; const k = grupOf(l.mk) + '|' + b, c = C.get(k) || [[0, 0], [0, 0]]; c[hf][0]++; c[hf][1] += l.y * l.odd; C.set(k, c); } });
+        for (const [k, [a, b]] of C) { const n = a[0] + b[0]; if (a[0] < 35 || b[0] < 35) continue; const r = (a[1] + b[1]) / n, ra = a[1] / a[0], rb = b[1] / b[0];
+          const o = { n, r: r3(r), rs: r3((n * r + 300 * 0.9) / (n + 300)), ra: r3(ra), rb: r3(rb), g: k.split('|')[0], b: BDA[+k.split('|')[1]] };
+          if (r >= 0.93 && ra >= 0.85 && rb >= 0.85) DV[k] = o; else if (r >= 0.87 && ra >= 0.8 && rb >= 0.8) DVB[k] = o; }   // DVB: payi dusuk (adil fiyata yakin) ikinci sinif
+        console.log('gunluk: degerli pazarlar', Object.entries(DV).map(([k, v]) => `${k} ${v.r} (${v.ra}/${v.rb}, n${v.n})`).join(' ; ')); }
+
     } catch (e) { console.warn('hs kalibrasyon', e.message); }
     const kr = (tur) => KR[/^y/.test(tur) ? 'y' : /^m\d/.test(tur) ? 'm' : tur]?.r ?? 1;
     const candR = (tur) => cand.map((l) => ({ ...l, p: r3(Math.min(0.97, l.p * kr(tur))) }));
@@ -694,16 +703,18 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     // 2) Guvenli 4'lu: ana pazarlar, ayak >= %68
     { const pick = pick4(bestOf(candR('g4').filter(RL.g4.f), RL.g4.sc)); if (pick.length === 4) push('g4', "Güvenli 4'lü", pick, 0); }
     // 3) yuksek oranli kuponlar: ayak >= %60; hedef orana varana kadar ihtimal x oran'i en yuksek (en degerli) ayaklar eklenir
-    const hi = (turlar, filt, sc) => { for (const [tur, hedef] of turlar) { const pick = []; let o = 1;
-      const B = bestOf(candR(tur).filter(filt), sc);
-      for (const l of B) { if (o >= hedef) break; if (!lgOk(pick, l) || pick.includes(l)) continue;
-        // hedefi asacak son ayak: hedefin %0-15 ustune dusuren en iyi ayak varsa o secilir (kupon orani hedefe yakin kalir)
-        if (o * l.odd > hedef * 1.15) { const alt = B.find((x) => !pick.includes(x) && lgOk(pick, x) && o * x.odd >= hedef && o * x.odd <= hedef * 1.15); if (alt) { pick.push(alt); o *= alt.odd; break; } }
-        pick.push(l); o *= l.odd; }
-      if (o >= hedef) { for (;;) { let w = -1; pick.forEach((l, i) => { if (o / l.odd >= hedef && (w < 0 || l.p < pick[w].p)) w = i; }); if (w < 0 || pick.length <= 3) break; o /= pick[w].odd; pick.splice(w, 1); } push(tur, `${hedef} oran`, pick, hedef); } } };
-    hi([['y60', 60], ['y100', 100], ['y300', 300]], RL.y.f, RL.y.sc);
-    // MS + Gol (MS&Ust/Alt, MS&KG, Ust/Alt&KG) yuksek oranli: ayak >= %50, ayak orani 1,4-3
-    hi([['m60', 60], ['m100', 100], ['m300', 300]], RL.m.f, RL.m.sc);
+    // AZ MACLI YUKSEK ORAN (v0.53): 2-5 mac. Her ayak "degerli" bir pazar hucresinden; hedef oranin 1-1,35 kati arasina dusen tum
+    // kombinasyonlar (en iyi 14 aday icinden) denenir; gecmis getiri carpimi (1 TL'nin beklenen donusu) en yuksek olan secilir.
+    const dvOf = (l, T) => T[grupOf(l.mk) + '|' + bdOf(l.odd)], azC = (T) => cand.filter((l) => dvOf(l, T)).map((l) => ({ ...l, dv: dvOf(l, T).rs }));
+    const az = (tur, ad, hedef, maxN, C) => { const byCell = {}; for (const l of C.filter((l) => !used.has(l.id) && l.odd <= hedef / 1.4).sort((x, y) => y.p - x.p)) { const k = grupOf(l.mk) + '|' + bdOf(l.odd); if ((byCell[k] ||= []).length < 12) byCell[k].push(l); }
+      const B = Object.values(byCell).flat().sort((x, y) => y.dv - x.dv || y.p - x.p); let best = null;   // her hucreden en olasi 7 aday (farkli oran araliklari kombinasyona girebilsin); kombinasyonda mac tekrar etmez
+      const rec = (i, pick, o) => { if (o >= hedef) { if (o <= hedef * (hedef <= 60 ? 1.5 : 1.35) && pick.length >= 2) { const ev = pick.reduce((a, l) => a * l.dv, 1), q = pick.reduce((a, l) => a * l.p, 1), sc = ev + q * 5 - pick.length * 0.01; if (!best || sc > best.sc) best = { sc, pick: [...pick], ev }; } return; }
+        if (pick.length >= maxN) return; for (let k = i; k < B.length; k++) { const l = B[k]; if (pick.some((x) => x.id === l.id) || !lgOk(pick, l)) continue; pick.push(l); rec(k + 1, pick, o * l.odd); pick.pop(); } };
+      rec(0, [], 1); if (best) { push(tur, ad, best.pick, hedef); HS[HS.length - 1].ev = r3(best.ev); } };
+    // 1) Degerli pazarlar (gecmiste kazandiran hucreler): 2-4 mac
+    for (const [h, n] of [[60, 3], [100, 3], [300, 4]]) az('az' + h, `${h} oran · az maç`, h, n, azC(DV));
+    // 2) MS 1/2 + Gol: beraberliksiz birlesik secimler, yalniz payi dusuk hucrelerden; 60 (en cok 4 mac) ve 100 (en cok 5 mac)
+    { const C2 = azC({ ...DV, ...DVB }).filter((l) => l.c && !/^C0/.test(l.mk)); for (const [h, n] of [[60, 4], [100, 5]]) az('azm' + h, `MS + Gol · ${h} oran`, h, n, C2); }
     { const GS = {}; for (const k of ['g6', 'kk2', 'kkhh']) { const mk = k.toUpperCase(), S = SPECIAL[mk], L = pool3.filter((m) => !(S.ht && !htLeague.get(m.lg)) && S.odd(m.od) > 1).map((m) => { const pr = marketProbs(m.od, leagues[m.lg]?.f); if (pr[mk] == null) return null;
           return oaAdj({ id: m.id, io: m.io, mk, t: m.t, lg: m.lg, ln: leagues[m.lg]?.name, h: m.h, a: m.a, p: r3(P(mk, pr[mk])), odd: S.odd(m.od), ...(S.mb ? { mbs: iddaa.find((e) => e.io === m.io)?.mb?.[S.mb] ?? null } : {}), ...gpOf(m, mk), res: null }); }).filter(Boolean)
           .filter((l) => !GOLLU_LIST.has(S.key) || !(l.gp?.g != null && l.gp.g < 0.85)).filter((l) => !(k === 'g6' || k === 'kk2') || !(l.gp?.y != null && l.gp.l?.[1] != null && l.gp.y < 0.9 * l.gp.l[1])).sort((x, y) => y.p - x.p);
@@ -717,7 +728,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
           GK[k] = { n: a[2], tuttu: r3(a[0] / Math.max(1, a[2])), bekl: r3(a[1] / Math.max(1, a[2])), n2: b[2], tuttu2: r3(b[0] / Math.max(1, b[2])) }; } } catch (e) { console.warn('gs geri', e.message); }
       day.gsKal = GK; console.log('gunluk: 3 gunluk gol geriye donuk', JSON.stringify(GK));
       if (Object.keys(GS).length) { day.gs = GS; console.log('gunluk: 3 gunluk gol listeleri', Object.entries(GS).map(([k, v]) => `${k}:${v.legs.length}`).join(' ')); } }
-    if (HS.length) { day.hs = HS; day.hsKal = KR; day.hsV = HSV; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
+    if (HS.length) { day.hs = HS; day.hsKal = KR; day.hsDV = { ...DV, ...Object.fromEntries(Object.entries(DVB).map(([k, v]) => [k, { ...v, ikinci: 1 }])) }; day.hsV = HSV; console.log('gunluk: hafta sonu', HS.map((c) => `${c.tur} ${c.legs.length}x o${c.odds} p${c.p}`).join(' | ')); }
     else console.log('gunluk: hafta sonu kuponu kurulamadi', cand.length);
   }
   // 4f) DEGER RADARI: iddaa orani, dunya piyasasinin (Pinnacle ya da piyasa ortalamasi, marji temizlenmis) adil oranindan yuksekse
@@ -792,7 +803,7 @@ export async function gunluk({ get, pool, readJson, writeJson, NOW, matches, cal
     { const C3 = ds.flatMap((d) => store.days[d].t3 || []).filter((c) => c.res && c.res !== 'V'), sm = (L) => ({ n: L.length, won: L.filter((c) => c.res === 'W').length, exp: r3(L.reduce((a, c) => a + c.p, 0)), ret: r3(L.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) });
       store.sum.t3 = { ...sm(C3), genel: sm(C3.filter((c) => c.tur === 'genel')), kg: sm(C3.filter((c) => c.tur === 'kg')) }; }
     { const CH = ds.flatMap((d) => store.days[d].hs || []).filter((c) => c.res && c.res !== 'V'), hsm = (L) => ({ n: L.length, won: L.filter((c) => c.res === 'W').length, exp: r3(L.reduce((a, c) => a + c.p, 0)), ret: r3(L.reduce((a, c) => a + (c.res === 'W' ? c.odds : 0), 0)) }), per = {};
-      for (const t of ['ms4', 'g4', 'y60', 'y100', 'y300', 'm60', 'm100', 'm300']) per[t] = hsm(CH.filter((c) => c.tur === t)); store.sum.hs = { ...hsm(CH), ...per };
+      for (const t of ['ms4', 'g4', 'y60', 'y100', 'y300', 'm60', 'm100', 'm300', 'az60', 'az100', 'az300', 'azm60', 'azm100', 'azm300']) per[t] = hsm(CH.filter((c) => c.tur === t)); store.sum.hs = { ...hsm(CH), ...per };
       store.sum.gs = Object.fromEntries(['g6', 'kk2', 'kkhh'].map((k) => { const L = ds.map((d) => store.days[d].gs?.[k]).filter((x) => x?.done); return [k, { days: L.length, hits: L.reduce((a, x) => a + x.hits, 0), exp: r3(L.reduce((a, x) => a + x.exp, 0)) }]; }));
       store.sum.hsAyak = (() => { const L = ds.flatMap((d) => (store.days[d].hs || []).flatMap((c) => c.legs)).filter((l) => l.res === 'W' || l.res === 'L'); return { n: L.length, won: L.filter((l) => l.res === 'W').length, exp: r3(L.reduce((a, l) => a + l.p, 0)) }; })(); }
     store.sum.deger = { n: I.length, won: I.filter((l) => l.res === 'W').length, exp: r3(I.reduce((a, l) => a + l.pa, 0)), ret: r3(I.reduce((a, l) => a + (l.res === 'W' ? l.odd : 0), 0)), ev: r3(I.reduce((a, l) => a + l.ev, 0) / Math.max(1, I.length)) }; }
